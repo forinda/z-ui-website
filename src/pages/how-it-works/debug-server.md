@@ -68,8 +68,9 @@ A hidden window (minimized, on another workspace) gets no frame callbacks, so it
 The server's epoll fd is the window's `watch_fd`: a request wakes the loop out of `wait`.
 
 Malformed JSON, wrong params and unknown methods get JSON-RPC errors (-32700, -32602, -32601). A line over 64 KiB
-closes the connection, as does sending more than 1 MiB ahead; at most 4 clients connect at once; a client that doesn't
-read its replies within 2 s is dropped. A client that closes its end still gets the replies to what it sent
+closes the connection, as does sending more than 1 MiB ahead; at most 4 clients connect at once. Replies are queued
+per client and written as the socket takes them (the epoll fd also watches for `EPOLLOUT` while replies wait), so a
+client slow to read holds up nothing; one that leaves more than 256 MiB of replies unread is dropped. A client that closes its end still gets the replies to what it sent
 (`echo ... | socat` works). Linux only for now.
 
 ## For agents: MCP

@@ -25,15 +25,15 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 |---|---|---|
 | [M1 Show a file](https://github.com/forinda/z-ui/milestone/1) | 22 | 0 |
 | [M2 Scroll and cursor](https://github.com/forinda/z-ui/milestone/2) | 23 | 0 |
-| [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 21 | 8 |
+| [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 25 | 5 |
 | [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 1 | 8 |
 | [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 2 | 13 |
 | [M6 Cross-platform](https://github.com/forinda/z-ui/milestone/6) | 0 | 10 |
 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
-**What's next:** finishing M3 (clipboard and debug-server replies off the UI thread, long input-method commits,
-input order within a frame, kerning, the API reference), then M4: tree-sitter highlighting, theme tokens, ligatures,
+**What's next:** finishing M3 (Caps Lock case against xkbcommon, kerning, the getting started guide, the API
+reference), then M4: tree-sitter highlighting, theme tokens, ligatures,
 CFF fonts, line wrapping and bidirectional text.
 
 ## Needed for general apps
@@ -110,8 +110,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Cursor shapes | <span class="status partial">Partial</span> | Through cursor-shape-v1; no themed (XCursor) fallback when the compositor lacks it. | [#14](https://github.com/forinda/z-ui/issues/14) · [#143](https://github.com/forinda/z-ui/issues/143) |
 | Keyboard | <span class="status partial">Partial</span> | XKB keymap parsed by us, modifiers, key repeat, Caps Lock case mapping. Caps Lock case not yet checked against xkbcommon for special cases (Turkish İ, µ, Georgian). | [#12](https://github.com/forinda/z-ui/issues/12) · [#153](https://github.com/forinda/z-ui/issues/153) · [#181](https://github.com/forinda/z-ui/issues/181) |
 | Dead keys and Compose | <span class="status done">Done</span> | Dead keys accent ASCII letters only; Compose (Multi_key) sequences from the X11 Compose file. | [#151](https://github.com/forinda/z-ui/issues/151) · [#180](https://github.com/forinda/z-ui/issues/180) |
-| Input methods (IME) | <span class="status partial">Partial</span> | text-input-v3, preedit and commit. A commit too large for the event queue is cut. | [#16](https://github.com/forinda/z-ui/issues/16) · [#209](https://github.com/forinda/z-ui/issues/209) |
-| Clipboard | <span class="status partial">Partial</span> | Text copy and paste. On `main` a read can block the event thread; other formats (images, files) are not offered. | [#15](https://github.com/forinda/z-ui/issues/15) · [#208](https://github.com/forinda/z-ui/issues/208) |
+| Input methods (IME) | <span class="status done">Done</span> | text-input-v3, preedit and commit; the longest commits fit the event queue whole. | [#16](https://github.com/forinda/z-ui/issues/16) · [#209](https://github.com/forinda/z-ui/issues/209) |
+| Clipboard | <span class="status partial">Partial</span> | Text copy and paste, never blocking the event thread (pastes read in the background). Other formats (images, files) are not offered. | [#15](https://github.com/forinda/z-ui/issues/15) · [#208](https://github.com/forinda/z-ui/issues/208) |
 | Drag and drop | <span class="status not-planned">Not planned yet</span> | Named in the design as a platform must-have; no story yet. Offers are dropped unread. | [Design](/design) |
 | Touch and tablet | <span class="status not-planned">Not planned yet</span> | One seat, one pointer, one keyboard. |  |
 
@@ -168,7 +168,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 
 | Feature | Status | Notes | Links |
 |---|---|---|---|
-| Debug server | <span class="status partial">Partial</span> | JSON-RPC over a Unix socket: screenshot, tree, click, type, key, scroll, wait_idle. Replies can block the UI loop. | [#99](https://github.com/forinda/z-ui/issues/99) · [#210](https://github.com/forinda/z-ui/issues/210) · [Debug server](/how-it-works/debug-server) |
+| Debug server | <span class="status done">Done</span> | JSON-RPC over a Unix socket: screenshot, tree, click, type, key, scroll, wait_idle. Replies are queued and written as the client reads. | [#99](https://github.com/forinda/z-ui/issues/99) · [#210](https://github.com/forinda/z-ui/issues/210) · [Debug server](/how-it-works/debug-server) |
 | MCP server for agents | <span class="status done">Done</span> | `zui-mcp`: the debug server's methods as MCP tools. | [#100](https://github.com/forinda/z-ui/issues/100) |
 | Golden-image tests | <span class="status done">Done</span> | Render to a bitmap, compare with a PNG, exactly. | [#26](https://github.com/forinda/z-ui/issues/26) |
 | Logging and tracing | <span class="status done">Done</span> | Scoped logs, levels chosen by the app; Wayland wire trace, font choices, frame timing. | [#122](https://github.com/forinda/z-ui/issues/122) · [#123](https://github.com/forinda/z-ui/issues/123) |

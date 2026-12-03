@@ -350,11 +350,17 @@ through the compositor: it hands one client a file descriptor (the write end of 
 - **Copying** (`setClipboard`) makes a `wl_data_source`, offers text in three MIME types
   (`text/plain;charset=utf-8`, `UTF8_STRING`, `text/plain`) and calls `set_selection` with the serial of the latest
   key or button press: compositors refuse a selection that no input asked for. When another client pastes, the
-  source gets `send(mime, fd)`; we write the text and close the fd. Another client copying sends `cancelled`.
+  source gets `send(mime, fd)`; we make the fd non-blocking, write what the pipe takes, and write the rest whenever
+  `wait`'s poll says the fd is writable again (at most four pastes at once), then close it: a paster slow to read
+  stalls nothing, and one that takes nothing for 10 s is given up on. Another client copying sends `cancelled`. A source we destroy (a new copy, cancelled) stays known
+  until a `wl_display.sync` sent after the destroy comes back: a `send` the compositor sent before it saw the
+  destroy still carries an fd, which we take and close (else the next event with an fd would get it).
 - **Pasting** (`readClipboard`). The compositor announces each offer (`data_offer`: a new object id it picked,
   then one `offer(mime)` per type) and then which one is the selection (`selection`, 0 for none). We keep the offers
-  and their best text type; pasting sends `receive(mime, fd)` with a pipe's write end, closes our copy of it, and reads
-  the other end until the source closes it (at most 64 MiB, giving up after 2 s of silence).
+  and their best text type; pasting sends `receive(mime, fd)` with a pipe's write end, closes our copy of it, and
+  returns nothing yet: `wait` reads the other end as the source writes (at most 64 MiB, giving up after 2 s of
+  silence). When the source closes it, a `paste` event is queued; pasting again returns the text, kept until the
+  selection changes. The app pastes on that event (swala remembers that Ctrl+V asked).
 - **Our own selection** pastes from memory: reading a pipe we would also have to write, on the same thread, would
   deadlock.
 
@@ -373,7 +379,9 @@ picked from a candidate window. On Wayland the compositor relays between the app
   candidate window opens beside it) and `commit`. No caret: `disable`, `commit`.
 - The input method answers in batches ended by `done`: `preedit_string` (text being composed, with a caret) and
   `commit_string` (text to type). On `done` we queue a `preedit` event (empty when the batch has none: composition
-  over), only when it changed, and then the committed text as `text` events, split at 30 bytes on UTF-8 boundaries.
+  over), only when it changed, and then the committed text as `text` events, split at 127 bytes on UTF-8 boundaries
+  (`Text.max_text`, the room every event has anyway for a preedit), so two of the longest commits (4 KiB) fit the
+  queue whole.
 - Keys the input method consumes never arrive as `wl_keyboard.key`; the others do, as before.
 
 Preedit carets outside the text or inside a character are hidden; a commit is capped at 4 KiB. Surrounding text isn't
