@@ -31,7 +31,16 @@ export default defineConfig({
       site: { url: origin, name: 'z-ui', image: '/logo.svg' },
       head: {
         titleTemplate: '%s · z-ui',
-        tags: [['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }]],
+        tags: [
+          ['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }],
+          // Google tag (gtag.js): Google Analytics, the same property as learn-zig-with-forinda.
+          ['script', { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-RV6YZYYD1F' }],
+          [
+            'script',
+            {},
+            "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', 'G-RV6YZYYD1F');",
+          ],
+        ],
       },
       // Markdown pages (src/pages/**/*.md), in the docs layout.
       sources: [
