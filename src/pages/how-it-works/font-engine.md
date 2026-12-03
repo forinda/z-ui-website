@@ -70,7 +70,8 @@ collection holds several faces, each parsed on its own" checks both faces.
 | [`name`](https://learn.microsoft.com/typography/opentype/spec/name) | no | `names.zig` | family and style names |
 | [`post`](https://learn.microsoft.com/typography/opentype/spec/post) | no | `parseFace`, `describeFace` | `isFixedPitch` (offset 12): the font says it is monospaced |
 
-`parseFace` also records `CFF `, `kern`, `GPOS` and `GSUB` in `Font.tables` when present, but nothing reads them yet.
+`parseFace` also records `CFF `, `kern`, `GPOS` and `GSUB` in `Font.tables` when present. `kern.zig` reads `GPOS`
+and `kern` (see [Kerning](#kerning)); `CFF ` and `GSUB` are not read yet.
 A font without `cmap` parses and maps every character to glyph 0. A font without `glyf`/`loca` parses but
 `hasOutlines` is false and it draws nothing.
 
@@ -348,6 +349,28 @@ code. The license texts sit beside the files: `src/ui/font/bundled/JetBrainsMono
 bytes only end up in a binary that references them. The tests check that both parse, map Latin letters, rasterize
 every printable ASCII glyph, report their family names, and that mono has one advance width and says so in `post`.
 
+## Kerning
+
+`kern.pair(font, left, right)` is how much closer (negative) or farther two glyphs side by side sit than their
+advances say, in font units: Inter pulls `V` toward `A`. Two tables can hold it:
+
+- **GPOS**, the `kern` feature. The FeatureList names lookups for it; each is a pair adjustment (lookup type 2), or
+  an extension (type 9) holding one through a 32-bit offset. A PairPos subtable starts with a coverage table of first
+  glyphs, then either lists, per first glyph, the second glyphs with their value records, sorted for a binary search
+  (format 1), or splits both glyphs into classes and keeps a class × class matrix of value records (format 2). The
+  first subtable that has the pair wins within a lookup; the lookups add up. Of each value record only the first
+  glyph's `XAdvance` is used.
+- **`kern`**, the older table, read only when GPOS has no `kern` feature (as HarfBuzz does): format 0 subtables of
+  sorted (left, right, value) triples, horizontal ones only.
+
+Every offset is checked; data that doesn't fit is no kerning. Checked against HarfBuzz: Inter and seven system
+fonts give the same values on 4400 pairs, except where HarfBuzz first substitutes a glyph (GSUB, not read here).
+
+`measure.width`/`draw` and `run.shape` add the kerning between neighbours from the same face. Two cases are not
+kerned: a fallback glyph next to the primary face's, and fixed-pitch fonts, so code stays on its column grid. In a
+run the kerning goes into the first glyph's `advance`, so the next glyph starts where its box ends and hit testing
+needs nothing more.
+
 ## Deliberate limits
 
 These are marked in the code, most with `ponytail:` comments:
@@ -355,8 +378,9 @@ These are marked in the code, most with `ponytail:` comments:
 - **No CFF outlines** (`Font.hasOutlines`, issue #34). `.otf` fonts with `CFF ` tables parse but draw nothing;
   `load` and `findFamily` skip them.
 - **No hinting.** Glyph instructions are skipped in `simpleOutline`; outlines are scaled as they are.
-- **No kerning or shaping** (`src/ui/text/measure.zig`). Text advances by `hmtx` widths only; `kern`, `GPOS` and
-  `GSUB` are recorded but unread. The comment calls this fine for monospaced code.
+- **Kerning, not shaping** (`kern.zig`). Script and language systems are ignored, only `XAdvance` is used, and
+  marks between a pair aren't skipped. `GSUB` (ligatures, contextual alternates) is not read: one glyph per code
+  point.
 - **Composite point matching** (`outlineAt`). Components placed by matching point indices instead of offsets are put
   at the origin.
 - **Cache eviction clears everything** (`GlyphCache.get`). One frame of re-rasterizing; LRU if profiles show

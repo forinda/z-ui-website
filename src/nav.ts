@@ -8,7 +8,11 @@ export const sections = pagesNav(sidebar, pages)
 export const theme: ThemeConfig = {
   brand: { text: 'z-ui', logo: '/logo.svg' },
   sections,
-  menuLinks: sections.map((s) => ({ label: s.title, href: s.href })),
+  menuLinks: [
+    ...sections.map((s) => ({ label: s.title, href: s.href })),
+    // zui's API reference: Zig autodoc, published from the z-ui repo (`zig build docs`).
+    { label: 'API reference', href: 'https://forinda.github.io/z-ui/' },
+  ],
   search: true,
   viewTransitions: true,
   pages,

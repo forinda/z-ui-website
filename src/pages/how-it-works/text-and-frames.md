@@ -179,7 +179,8 @@ character" box. Fallback is per code point, so one line can mix glyphs from seve
 
 ### Width and glyph commands
 
-`width(faces, text, size)` adds up the advances of every code point, each from the face `pick` chose. Unmapped and
+`width(faces, text, size)` adds up the advances of every code point, each from the face `pick` chose, plus the
+kerning between neighbours from the same face (`kern`, see [font engine](/how-it-works/font-engine#kerning)). Unmapped and
 invalid input still has a width: it is `.notdef` unless some face maps it (the test font does not map U+FFFD, so bad
 bytes measure as `.notdef` there).
 
@@ -248,7 +249,20 @@ A `Frame` has:
 - `list`: the `DrawList` being built, backed by the arena;
 - `width`, `height`: the window size in pixels;
 - `scale`: pixels per logical unit (1.5 on a 150% display);
-- `redraw`: set it to true to get another frame after this one, for animation.
+- `redraw`: set it to true to get another frame after this one, for animation;
+- `theme`: the colours, spacing, radii and text sizes to draw with (below).
+
+### Theme tokens: `theme.zig`
+
+Widgets draw with named tokens, not numbers: `f.theme.colors.text`, `f.theme.spacing.md`, `f.theme.radii.sm`,
+`f.theme.text.body`. Colours are named by role (`background`, `surface`, `text`, `text_muted`, `accent`, `caret`,
+`selection`, `selection_unfocused`, scrollbar thumbs), so a light theme is the same names with other values. The app
+picks the theme with `ui.theme = .light` (default `.dark`), or builds its own `Theme`; every frame points at it.
+
+The presets are Catppuccin's Mocha (dark) and Latte (light), a few steps adjusted so a test can hold both to WCAG 2.2
+contrast: 4.5:1 for text (and the accent, which links use) on every background it's drawn on, 3:1 for the caret.
+`Theme.contrast(a, b)` computes the ratio from linear-light luminance. The app picks dark or light; following the
+desktop's setting (xdg-desktop-portal, over D-Bus) comes later.
 
 `Frame.add(command)` appends to `list`. Anything from the frame, including the draw list, is valid only until the next
 `begin`.
@@ -265,12 +279,17 @@ A `Frame` has:
    refresh). The next dirty flag is whatever the app left in `frame.redraw`.
 3. `window.wait(null)`: sleep in `poll(2)` until the compositor sends something, and handle it.
 
+Other threads ask for a frame with `ui.wake()` (`wake.zig`): it sets an atomic flag the loop takes at the top of each
+turn, and writes to an eventfd that `wait` polls beside the Wayland socket, so a sleeping loop wakes at once. Many
+wakes before the loop runs are one frame. `take` reads the eventfd before taking the flag: a wake whose write lands
+after the read leaves the fd readable, so the next `wait` returns once and the next `take` reads it.
+
 `canDraw` is the frame callback. `present` asks the compositor for a `wl_surface.frame` callback and commits;
 `canDraw` stays false until the compositor fires it, which it does when it is a good time to draw the next frame
 (vsync, and never while the window is hidden). So the loop draws at most once per display refresh and never draws
 frames nobody sees.
 
-Things that cause a new frame today: the first frame, a resize, a scale change, and `frame.redraw`. When none of these
+Things that cause a new frame today: the first frame, a resize, a scale change, `frame.redraw` and `ui.wake()`. When none of these
 happen, the loop is blocked in `poll` and the app uses no CPU. Input events do not cause redraws yet, because there is
 no input yet.
 
@@ -404,19 +423,19 @@ Each loaded font is added to `ui.glyphs`, and the resulting `Face` list is the f
 multiple of `tab_width * column_w` (4 columns), measured from the start of the text.
 
 Finally `main` maps the file (`Rope.fromFile`), opens a Wayland window titled `<file> - swala` and calls
-`ui.run(&window, &view, View.build)`. swala sets `redraw` only while lines are being counted, so the numbers show
-once known; otherwise it redraws on input, resize or scale change.
+`ui.run(&window, &view, View.build)`. The line counter, on its own thread, calls `ui.wake()` when done
+(`Document.openCounted`), so the numbers show once known; otherwise swala redraws on input, resize or scale change.
+It draws with `f.theme`; `SWALA_THEME=light` picks the light preset.
 
 ## Deliberate limits
 
 These are marked with `ponytail:` comments in the code:
 
-- No kerning and no shaping (`measure.width`): advances only, no `kern`, `GPOS` or `GSUB`. Fine for monospace code;
-  ligatures and kerning come with the shaping story (E3, M4).
+- Kerning but no shaping (`measure.width`): no `GSUB`, so no ligatures; they come with the shaping story (E3, M4).
 - Fallback walks the face list for every code point (`measure.pick`). A per-run cache from code point to face is the
   upgrade if profiles show it.
 - `Ui` imports the Wayland `Window` directly. It becomes the platform seam when Win32 and Cocoa arrive (M6).
-- `Window.wait` polls only the Wayland socket. An eventfd lets other threads wake the loop later (E5 redraw requests).
+- `ui.wake()` wakes a sleeping loop at once only on Linux (eventfd); Win32 and Cocoa get theirs with their backends.
 - swala reads its font setting from environment variables until it has a settings file.
 - Layout has no wrapping (children onto a next line), no percentages, and no text that reflows to its width (heights
   don't depend on widths). Floating layers are separate roots placed at the bounds' corner (`layout.zig`).
