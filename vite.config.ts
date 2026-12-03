@@ -3,10 +3,11 @@ import clarusjs from 'clarusjs/vite'
 import markdown from '@clarusjs/content'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { schemas } from './src/schemas.ts'
-import { sitemap, siteUrl } from './src/sitemap.ts'
 
 // GitHub Pages serves the site under /z-ui-website/ (BASE in the deploy workflow); locally it's at /.
 const base = process.env.BASE ?? '/'
+// Where GitHub Pages serves the site; the base adds the path.
+const origin = 'https://forinda.github.io'
 
 export default defineConfig({
   base,
@@ -19,12 +20,15 @@ export default defineConfig({
         title: 'z-ui',
         summary:
           'z-ui: zui, a lean desktop UI framework written from scratch in Zig 0.17 (Wayland wire protocol, software renderer, own font engine), and swala, the code editor built on it.',
-        site: siteUrl(base).replace(/\/$/, ''),
+        site: new URL(base, origin).href.replace(/\/$/, ''),
       },
     }),
     clarusjs({
       // Moving between pages swaps the page instead of reloading it.
       fragments: true,
+      // The site's address (under the base): canonical URLs and social cards on every page, and at build sitemap.xml
+      // (dated from git) and robots.txt pointing at it.
+      site: { url: origin, name: 'z-ui', image: '/logo.svg' },
       head: {
         titleTemplate: '%s · z-ui',
         tags: [['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }]],
@@ -44,7 +48,5 @@ export default defineConfig({
         }),
       ],
     }),
-    // sitemap.xml and robots.txt, once every page is built (src/sitemap.ts).
-    sitemap(),
   ],
 })
