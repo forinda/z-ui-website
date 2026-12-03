@@ -1,0 +1,33 @@
+/* The site's look: a teal accent in light and dark, Inter for text, JetBrains Mono for headings and code (the two
+   fonts zui bundles). theme-docs reads these variables; the three selectors match its own light/dark switch. */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+:root {
+  --sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --accent: #0f766e;
+  --accent-soft: rgba(20, 184, 166, 0.12);
+  --line-highlight: rgba(20, 184, 166, 0.1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --accent: #2dd4bf;
+    --accent-soft: rgba(45, 212, 191, 0.14);
+    --line-highlight: rgba(45, 212, 191, 0.14);
+  }
+}
+:root[data-theme='dark'] {
+  --accent: #2dd4bf;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --line-highlight: rgba(45, 212, 191, 0.14);
+}
+
+h1,
+h2,
+h3,
+h4,
+.site-header .brand {
+  font-family: var(--mono);
+  letter-spacing: -0.02em;
+}

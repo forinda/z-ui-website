@@ -1,0 +1,2 @@
+# LF everywhere (Windows checkouts too): the formatter and the build expect it.
+* text=auto eol=lf

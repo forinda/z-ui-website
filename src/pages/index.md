@@ -1,0 +1,45 @@
+---
+title: "z-ui"
+description: "A lean, composable, cross-platform desktop UI framework in Zig, built from the ground up, and swala, the code editor built on it."
+---
+
+# z-ui
+
+A lean, composable, cross-platform desktop UI framework in Zig, built from the ground up, driven by **swala**, a
+code editor built on top of it.
+
+::: warning Pre-alpha
+Early design. Nothing usable yet, and nothing is stable. Progress is tracked in the
+[milestones](https://github.com/forinda/z-ui/milestones) and [issues](https://github.com/forinda/z-ui/issues).
+:::
+
+## Why
+
+Editors like VS Code are great but heavy (Electron). z-ui aims to be the foundation for fast, compact desktop apps,
+first target a code editor, without a browser engine underneath.
+
+Everything is written in Zig and talks directly to the OS:
+
+- **Platform:** the Wayland wire protocol over a Unix socket (no libwayland), Win32, Cocoa via the Objective-C runtime.
+- **Rendering:** a software rasterizer first, GPU backends later.
+- **Text:** its own font engine: TrueType and OpenType parsing, rasterization, kerning, ligatures.
+- **UI:** an immediate-style API, state kept by stable ID, flexbox-like layout.
+
+## Two parts, one repository
+
+- **zui** (`src/ui/`) is the framework. It never imports editor code.
+- **swala** (`src/editor/`) is the editor, the product that drives the framework: every milestone ends in something
+  usable in the editor. Once it's ready it moves to its own repository and depends on zui as a package.
+
+## Try it
+
+z-ui needs Zig 0.17 and nothing else: no other tools, no system libraries.
+
+```sh
+git clone https://github.com/forinda/z-ui
+cd z-ui
+zig build test   # all tests (zui and swala)
+zig build run    # run swala
+```
+
+[How it works →](/docs/how-it-works)

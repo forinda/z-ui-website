@@ -1,0 +1,14 @@
+{{--
+  The site footer, in place of the theme's (vite.config.ts: themeDocs components.footer): the theme's line (config.footer,
+  passed in as the slot) and who made the site, under which licenses.
+--}}
+
+<footer class="site-footer">
+  <slot />
+  <p>
+    <a href="https://github.com/forinda/z-ui">z-ui</a> by Felix Orinda. Site pages and art:
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Site code:
+    <a href="https://github.com/forinda/z-ui-website/blob/main/LICENSE">GNU AGPL v3.0 or later</a>. z-ui itself:
+    <a href="https://github.com/forinda/z-ui/blob/main/LICENSE">MPL-2.0</a>.
+  </p>
+</footer>

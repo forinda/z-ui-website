@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - '@clarusjs/content@0.10.0'
+  - '@clarusjs/prettier-plugin@0.3.1'
+  - '@clarusjs/theme-docs@0.9.1'
+  - clarusjs@0.23.0
