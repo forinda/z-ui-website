@@ -1,0 +1,172 @@
+---
+title: "Writing docs"
+description: "How to write z-ui's documentation on this site: where a page goes, frontmatter, groups and order, links, diagrams and callouts, the checks, and keeping docs in step with the code."
+group: "Contributing"
+order: 3
+---
+
+# Writing docs
+
+z-ui's documentation lives here, in the [z-ui-website](https://github.com/forinda/z-ui-website) repository, not in
+the z-ui repository. This page is the authoring guide: where a page goes, how it is linked, how it is checked, and how
+it is written.
+
+## Docs change with the code
+
+A z-ui pull request that changes behaviour comes with a pull request here that documents it. The two link to each
+other: the z-ui pull request names the website pull request ("Docs: forinda/z-ui-website#12"), and the website pull
+request names the z-ui one ("Documents forinda/z-ui#208"). Merge them together, so the site never describes code that
+isn't on `main`, and `main` never has behaviour the site doesn't describe.
+
+A change that doesn't change behaviour (a refactor, a test, a fix that makes the code do what the docs already say)
+needs no website pull request.
+
+## Where a page goes
+
+The site has three sections, each a folder under `src/pages/`:
+
+| Section | Folder | Holds |
+|---|---|---|
+| Guide | `src/pages/guide/` | getting started, contributing, code style, this page |
+| Design | `src/pages/design/` | the design and the roadmap |
+| How it works | `src/pages/how-it-works/` | one page per layer, bottom up, plus swala and the tools |
+
+A page's route is its path under `src/pages/` without `.md`: `src/pages/how-it-works/renderer.md` is
+`/how-it-works/renderer`. An `index.md` is its folder's route: `src/pages/design/index.md` is `/design`. The home
+page is `src/pages/index.md`; it is in no section.
+
+A new layer gets a new page in `src/pages/how-it-works/`. A layer that grows too big for one page (the widgets, say)
+can become a folder of pages with a group of its own.
+
+## Frontmatter
+
+Every page starts with frontmatter:
+
+```yaml
+---
+title: "Renderer"
+description: "One sentence: what the page covers."
+group: "Layers"
+order: 3
+---
+```
+
+- `title`: the page's name in the sidebar and the browser tab. Keep it short ("Renderer"); the page's `#` heading can
+  say more ("How the software renderer works").
+- `description`: one sentence, shown in search results and link previews.
+- `group`: the sidebar group the page sits in, one of its section's groups in `src/groups.ts`.
+- `order`: the page's place in its group. Pages in a group are numbered 1, 2, 3… with no gaps or repeats.
+
+The home page has only `title` and `description`. The build checks the frontmatter against `src/schemas.ts`, and
+`pnpm test` checks the order and that every group belongs to the page's section.
+
+## Groups and sections
+
+The sections and their groups are in `src/groups.ts`, in the order the header and sidebar show them:
+
+```ts
+export const sections = {
+  guide: 'Guide',
+  design: 'Design',
+  'how-it-works': 'How it works',
+} as const
+
+export const groups = {
+  guide: [
+    { title: 'Start', icon: 'rocket' },
+    { title: 'Contributing', icon: 'wrench' },
+  ],
+  // …
+}
+```
+
+- **A group:** add `{ title, icon }` to its section's list, where it should show in the sidebar. The icons are the
+  theme's `GroupIcon` names (`layers`, `code`, `terminal`, `book`, `wrench`, …). Then give pages that `group`, ordered
+  from 1.
+- **A section:** add a key and title to `sections`, its groups to `groups`, a schema for its folder in
+  `src/schemas.ts` (`'<key>/**/*.md': schema(page(groups.<key>…))`), and the folder `src/pages/<key>/`. The section's
+  link in the header goes to its first page: group 1, order 1.
+
+Keep groups few: a group with one page is fine when the page is different in kind (swala's editor core is not a zui
+layer), but don't make a group for every page.
+
+## Links
+
+- **Between pages:** link by route, from the site's root: `[Renderer](/how-it-works/renderer)`, with a heading's
+  anchor if needed: `[the view](/how-it-works/editor-core#the-view)`. Don't write the `/z-ui-website/` prefix; the
+  build adds it. `pnpm test` fails on a link to a page that doesn't exist.
+- **Headings are anchors.** A heading's anchor is made from its text (`## The view` is `#the-view`), so renaming a
+  heading breaks links to it. Search for the old anchor before you rename.
+- **To z-ui's source:** link the file on GitHub, on `main`:
+  `[Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig)`. A folder is `tree` instead of `blob`:
+  `https://github.com/forinda/z-ui/tree/main/src/ui/render/`. Names in running text (a function, a field) stay in
+  backticks without a link.
+- **To specs:** link the spec itself, at the section you follow (an OpenType table, a Wayland protocol's XML, a
+  Unicode annex, an RFC).
+
+## Code and diagrams
+
+Code blocks name their language: `zig`, `sh` for commands, `json`, `ts`. Every block gets a copy button.
+
+Diagrams are drawn in text, in a `text` block, so they read the same in the page, in the Markdown source and in a
+terminal:
+
+````md
+```text
+app code
+  └─ widgets        (plain functions)
+      └─ ui core    (frame, IDs, state store, input routing, focus, layout, theme)
+```
+````
+
+Use box-drawing characters (`─ │ └ ├ ┌ ┐ ┘ ┴ ┬`) and arrows (`→ ←`) for trees, layouts of bytes and flows. Keep a
+diagram under about 100 columns so it fits the page without scrolling.
+
+## Callouts
+
+A callout sets a short note apart from the text:
+
+```md
+::: tip Try it
+Run `zig build run -Ddebug-server` and ask for a screenshot.
+:::
+
+::: warning Not built yet
+Windows and macOS are planned (M6), not built.
+:::
+```
+
+The kinds are `tip`, `info`, `warning` and `danger`; the words after the kind are the callout's title. GitHub-style
+alerts work too (`> [!NOTE]`, `> [!WARNING]`). Use them sparingly: one or two a page, for what a reader must not
+miss.
+
+## House style
+
+z-ui's code is also for learning ("Explain as you go" in
+[AGENTS.md](https://github.com/forinda/z-ui/blob/main/AGENTS.md)), and so are its docs:
+
+- **Plain.** Short sentences, terms explained the first time they're used, no "simply" or "just". Write for a reader
+  who knows Zig but not this layer.
+- **Explain as you go.** Follow the data through the layer (a character from a font file to pixels, a frame from the
+  draw list to the screen), say why each step is the way it is, and work an example with real numbers.
+- **Link the spec it follows.** Each page says which spec the code follows (the Wayland protocol, an OpenType table, a
+  Unicode annex, an RFC) and links it, at the start or in a "Specs" or "Further reading" list at the end.
+- **Say what isn't done.** Pages end with the layer's deliberate limits (the code's `ponytail:` comments) and what
+  lifts them. Don't describe what isn't built as if it were; z-ui is pre-alpha.
+- **Name the code.** Say which file and function does each step, and link the file, so the page can be read next to
+  the code.
+
+## Running the site
+
+You need Node 24 and pnpm.
+
+```sh
+pnpm install
+pnpm dev            # the site at http://localhost:5173, reloading as you edit
+pnpm test           # page rules: frontmatter, groups, order, links
+pnpm check          # templates, frontmatter and types
+pnpm format         # format the site's source (pnpm format:check is what CI runs)
+pnpm build          # the static site, into dist/client
+```
+
+Run `pnpm test`, `pnpm format:check`, `pnpm check` and `pnpm build` before you open a pull request; CI runs the same.

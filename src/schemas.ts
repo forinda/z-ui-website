@@ -1,6 +1,6 @@
 // Frontmatter rules for every page: markdown({ schema }) in vite.config.ts fails the build when one is broken.
 import type { StandardSchema } from '@clarusjs/content'
-import { groups } from './groups.ts'
+import { groups, type SectionKey } from './groups.ts'
 
 type Issue = { message: string; path: string[] }
 type Data = Record<string, unknown>
@@ -40,8 +40,12 @@ const home = (d: Data, issues: Issue[]) => {
   text(d, 'description', issues)
 }
 
+const section = (key: SectionKey) => schema(page(groups[key].map((g) => g.title)))
+
 /** One schema per folder, keyed by the glob vite.config.ts applies it to (the first match wins). */
 export const schemas = {
-  'docs/**/*.md': schema(page(groups.docs.map((g) => g.title))),
+  'guide/**/*.md': section('guide'),
+  'design/**/*.md': section('design'),
+  'how-it-works/**/*.md': section('how-it-works'),
   'index.md': schema(home),
 }

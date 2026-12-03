@@ -42,4 +42,14 @@ zig build test   # all tests (zui and swala)
 zig build run    # run swala
 ```
 
-[How it works →](/docs/how-it-works)
+[Getting started →](/guide/getting-started)
+
+## The docs
+
+- **[Guide](/guide/getting-started)**: [getting started](/guide/getting-started), [contributing](/guide/contributing),
+  [code style](/guide/code-style) and [writing docs](/guide/writing-docs).
+- **[Design](/design)**: what z-ui is for, the decisions and why, and the [roadmap](/design/roadmap).
+- **[How it works](/how-it-works)**: one page per layer, bottom up: [Wayland](/how-it-works/wayland), the
+  [renderer](/how-it-works/renderer), the [font engine](/how-it-works/font-engine),
+  [text and frames](/how-it-works/text-and-frames), then swala's [editor core](/how-it-works/editor-core) and the
+  [debug server](/how-it-works/debug-server).

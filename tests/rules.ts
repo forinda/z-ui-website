@@ -1,4 +1,5 @@
-// The rules every page follows (tests/pages.test.ts runs them on src/pages and on a broken fixture).
+// The rules every page follows (tests/pages.test.ts runs them on src/pages, section by section, and on broken
+// fixtures).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 

@@ -1,7 +1,7 @@
 # z-ui website
 
-The website and docs for [z-ui](https://github.com/forinda/z-ui): **zui**, a lean, composable, cross-platform desktop
-UI framework written from scratch in Zig 0.17, and **swala**, the code editor built on it.
+The website and documentation for [z-ui](https://github.com/forinda/z-ui): **zui**, a lean, composable,
+cross-platform desktop UI framework written from scratch in Zig 0.17, and **swala**, the code editor built on it.
 
 **Read it at [forinda.github.io/z-ui-website](https://forinda.github.io/z-ui-website/).**
 
@@ -25,7 +25,9 @@ pnpm preview        # serve the build
 | Path | Holds |
 |---|---|
 | `src/pages/index.md` | the home page |
-| `src/pages/docs/` | the docs pages, one Markdown file each (frontmatter `group` and `order` place it in the sidebar) |
+| `src/pages/guide/` | getting started, contributing, code style, writing docs |
+| `src/pages/design/` | the design and the roadmap |
+| `src/pages/how-it-works/` | one page per layer, then swala's editor core and the debug server |
 | `src/groups.ts` | the sections and their sidebar groups |
 | `src/nav.ts`, `src/sidebar.ts` | the header, sidebar and theme settings |
 | `src/schemas.ts` | frontmatter rules the build enforces |
@@ -36,7 +38,7 @@ pnpm preview        # serve the build
 CI (`.github/workflows/ci.yml`) runs the tests, the format check, `pnpm check` and the build on every push and pull
 request. Every push to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`), built with `BASE=/z-ui-website/`.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to fix something or add a page.
+This is where z-ui's documentation is written. See [CONTRIBUTING.md](CONTRIBUTING.md) to fix something or add a page.
 
 ## License
 
