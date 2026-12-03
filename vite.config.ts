@@ -3,10 +3,13 @@ import clarusjs from 'clarusjs/vite'
 import markdown from '@clarusjs/content'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { schemas } from './src/schemas.ts'
+import { sitemap, siteUrl } from './src/sitemap.ts'
 
 // GitHub Pages serves the site under /z-ui-website/ (BASE in the deploy workflow); locally it's at /.
+const base = process.env.BASE ?? '/'
+
 export default defineConfig({
-  base: process.env.BASE ?? '/',
+  base,
   plugins: [
     // The sidebar from src/pages (frontmatter `group` + `order`), search, and llms.txt for AI tools.
     themeDocs({
@@ -16,7 +19,7 @@ export default defineConfig({
         title: 'z-ui',
         summary:
           'z-ui: zui, a lean desktop UI framework written from scratch in Zig 0.17 (Wayland wire protocol, software renderer, own font engine), and swala, the code editor built on it.',
-        site: 'https://forinda.github.io/z-ui-website',
+        site: siteUrl(base).replace(/\/$/, ''),
       },
     }),
     clarusjs({
@@ -41,5 +44,7 @@ export default defineConfig({
         }),
       ],
     }),
+    // sitemap.xml and robots.txt, once every page is built (src/sitemap.ts).
+    sitemap(),
   ],
 })
