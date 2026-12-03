@@ -5,6 +5,8 @@ description: "A lean, composable, cross-platform desktop UI framework in Zig, bu
 
 # z-ui
 
+<svg class="hero-mark" xmlns="http://www.w3.org/2000/svg" viewBox="4 4 56 56" width="96" height="96" aria-hidden="true"><path d="M6 12 L54 8 L54 15 L36 30 L44 30 L20 49 L58 52 L10 57 L10 50 L28 35 L20 35 L42 17 L6 16 Z" fill="currentColor" stroke="currentColor" stroke-width="0.6"/></svg>
+
 A lean, composable, cross-platform desktop UI framework in Zig, built from the ground up, driven by **swala**, a
 code editor built on top of it.
 

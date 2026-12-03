@@ -1,5 +1,7 @@
 # z-ui website
 
+<img src="public/logo-wordmark.svg" alt="z-ui" height="64">
+
 The website and documentation for [z-ui](https://github.com/forinda/z-ui): **zui**, a lean, composable,
 cross-platform desktop UI framework written from scratch in Zig 0.17, and **swala**, the code editor built on it.
 
@@ -32,7 +34,7 @@ pnpm preview        # serve the build
 | `src/nav.ts`, `src/sidebar.ts` | the header, sidebar and theme settings |
 | `src/schemas.ts` | frontmatter rules the build enforces |
 | `src/layouts/`, `src/parts/`, `src/styles/` | the page layout, the footer and the site's look |
-| `public/` | static files (the logo) |
+| `public/` | static files: `logo.svg` (the tile: favicon, header, app icon), `logo-mark.svg` (the bare bolt in `currentColor`), `logo-wordmark.svg` (the bolt and "z-ui", for the README and social cards) |
 | `tests/` | page rules the build can't check |
 
 CI (`.github/workflows/ci.yml`) runs the tests, the format check, `pnpm check` and the build on every push and pull

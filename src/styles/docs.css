@@ -77,3 +77,11 @@ h4,
 :root[data-theme='dark'] .status.planned {
   color: #93c5fd;
 }
+
+/* The home page's bolt-z mark (src/pages/index.md, the same path as public/logo-mark.svg), in the accent colour so it
+   follows light and dark. */
+.hero-mark {
+  display: block;
+  color: var(--accent);
+  margin: 8px 0 16px;
+}
