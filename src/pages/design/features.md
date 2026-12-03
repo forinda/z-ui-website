@@ -25,16 +25,15 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 |---|---|---|
 | [M1 Show a file](https://github.com/forinda/z-ui/milestone/1) | 22 | 0 |
 | [M2 Scroll and cursor](https://github.com/forinda/z-ui/milestone/2) | 23 | 0 |
-| [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 25 | 5 |
-| [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 1 | 8 |
+| [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 29 | 1 |
+| [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 3 | 6 |
 | [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 2 | 13 |
 | [M6 Cross-platform](https://github.com/forinda/z-ui/milestone/6) | 0 | 10 |
 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
-**What's next:** finishing M3 (Caps Lock case against xkbcommon, kerning, the getting started guide, the API
-reference), then M4: tree-sitter highlighting, theme tokens, ligatures,
-CFF fonts, line wrapping and bidirectional text.
+**What's next:** M3's last story (the getting started guide), then the rest of M4: tree-sitter highlighting,
+ligatures, CFF fonts, line wrapping and bidirectional text.
 
 ## Needed for general apps
 
@@ -46,10 +45,9 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 - **Windows and macOS.** Linux on Wayland is the only platform (M6). No X11, no Web.
 - **Multiple windows.** One window per app; no story yet.
 - **File dialogs, notifications, tray icons.** No story yet.
-- **Theming and dark mode.** No theme tokens (M4).
-- **Text layout.** No line wrapping, no right-to-left text, no kerning or ligatures, no CFF (`.otf`) fonts (M3–M4).
+- **Following the desktop's dark or light setting.** Theme tokens and both presets exist; the app picks one.
+- **Text layout.** No line wrapping, no right-to-left text, no ligatures, no CFF (`.otf`) fonts (M4).
 - **Drag and drop**, and clipboard formats beyond text. No story yet.
-- **Waking the UI from other threads** (M4), so background work can ask for a redraw.
 - **Accessibility.** The semantic tree exists; no screen reader sees it yet (later epic).
 - **Packaging.** No installers or app bundles (later epic, macOS bundle in M6).
 - **A stable API and its reference docs.** Pre-alpha; `zig build docs` is still to come (M3).
@@ -95,7 +93,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Glyph rasterizing and cache | <span class="status done">Done</span> | Quarter-pixel x positions, cache with a budget. | [GlyphCache.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/GlyphCache.zig) |
 | System fonts and fallback | <span class="status partial">Partial</span> | Linux (XDG dirs) only; per-code-point fallback list. Windows and macOS discovery come with their platforms. | [#35](https://github.com/forinda/z-ui/issues/35) · [#73](https://github.com/forinda/z-ui/issues/73) · [#79](https://github.com/forinda/z-ui/issues/79) |
 | Bundled fonts | <span class="status done">Done</span> | JetBrains Mono and Inter, OFL 1.1. | [#36](https://github.com/forinda/z-ui/issues/36) |
-| Kerning | <span class="status planned">Planned</span> | `kern` and GPOS pair adjustment. | [#32](https://github.com/forinda/z-ui/issues/32) · M3 |
+| Kerning | <span class="status done">Done</span> | GPOS pair adjustment (glyph pairs and classes, through extensions), else the `kern` table; matches HarfBuzz on the fonts tested. Not across fallback fonts or in fixed-pitch ones. | [#32](https://github.com/forinda/z-ui/issues/32) · M3 |
 | Ligatures | <span class="status planned">Planned</span> | GSUB type 4 (code ligatures). | [#33](https://github.com/forinda/z-ui/issues/33) · M4 |
 | UTF-8 and grapheme clusters | <span class="status done">Done</span> | UAX #29, Unicode 17, checked against the Unicode test file. | [#38](https://github.com/forinda/z-ui/issues/38) · [Text and frames](/how-it-works/text-and-frames) |
 | Measuring, shaped runs, hit testing | <span class="status done">Done</span> | Text width, glyph runs with a cache, caret and selection by grapheme. | [#39](https://github.com/forinda/z-ui/issues/39) · [#41](https://github.com/forinda/z-ui/issues/41) · [#42](https://github.com/forinda/z-ui/issues/42) |
@@ -108,7 +106,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 |---|---|---|---|
 | Pointer and scroll | <span class="status done">Done</span> | Motion, buttons, precise and wheel scroll, gathered per pointer frame. | [#11](https://github.com/forinda/z-ui/issues/11) |
 | Cursor shapes | <span class="status partial">Partial</span> | Through cursor-shape-v1; no themed (XCursor) fallback when the compositor lacks it. | [#14](https://github.com/forinda/z-ui/issues/14) · [#143](https://github.com/forinda/z-ui/issues/143) |
-| Keyboard | <span class="status partial">Partial</span> | XKB keymap parsed by us, modifiers, key repeat, Caps Lock case mapping. Caps Lock case not yet checked against xkbcommon for special cases (Turkish İ, µ, Georgian). | [#12](https://github.com/forinda/z-ui/issues/12) · [#153](https://github.com/forinda/z-ui/issues/153) · [#181](https://github.com/forinda/z-ui/issues/181) |
+| Keyboard | <span class="status done">Done</span> | XKB keymap parsed by us, modifiers, key repeat, Caps Lock case matching xkbcommon (checked on real keymaps: Turkish İ, Georgian, µ, ß). | [#12](https://github.com/forinda/z-ui/issues/12) · [#153](https://github.com/forinda/z-ui/issues/153) · [#181](https://github.com/forinda/z-ui/issues/181) |
 | Dead keys and Compose | <span class="status done">Done</span> | Dead keys accent ASCII letters only; Compose (Multi_key) sequences from the X11 Compose file. | [#151](https://github.com/forinda/z-ui/issues/151) · [#180](https://github.com/forinda/z-ui/issues/180) |
 | Input methods (IME) | <span class="status done">Done</span> | text-input-v3, preedit and commit; the longest commits fit the event queue whole. | [#16](https://github.com/forinda/z-ui/issues/16) · [#209](https://github.com/forinda/z-ui/issues/209) |
 | Clipboard | <span class="status partial">Partial</span> | Text copy and paste, never blocking the event thread (pastes read in the background). Other formats (images, files) are not offered. | [#15](https://github.com/forinda/z-ui/issues/15) · [#208](https://github.com/forinda/z-ui/issues/208) |
@@ -126,8 +124,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Scrolling | <span class="status done">Done</span> | Scroll offset per viewport, clipping, scrollbars (drag the thumb, press the track), overlay bars. | [#48](https://github.com/forinda/z-ui/issues/48) · [scroll.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/scroll.zig) |
 | Semantic tree | <span class="status done">Done</span> | Role, label, value, state and bounds for every widget each frame. | [#97](https://github.com/forinda/z-ui/issues/97) · [#171](https://github.com/forinda/z-ui/issues/171) |
 | Floating layers | <span class="status planned">Planned</span> | Popups, tooltips and menus above the rest (z-order). | [#49](https://github.com/forinda/z-ui/issues/49) · M5 |
-| Theme tokens, dark and light | <span class="status planned">Planned</span> | Colours, spacing, radii and fonts as tokens. Apps pick their own colours today. | [#51](https://github.com/forinda/z-ui/issues/51) · M4 |
-| Wake the loop from other threads | <span class="status planned">Planned</span> | Redraw requests from worker threads. Only the Wayland socket is polled today. | [#52](https://github.com/forinda/z-ui/issues/52) · M4 |
+| Theme tokens, dark and light | <span class="status done">Done</span> | Colours by role, spacing, radii and text sizes; dark and light presets held to WCAG AA contrast; every frame carries the app's theme. | [#51](https://github.com/forinda/z-ui/issues/51) · M4 |
+| Wake the loop from other threads | <span class="status done">Done</span> | `Ui.wake` from any thread; an eventfd wakes a sleeping loop on Linux. | [#52](https://github.com/forinda/z-ui/issues/52) · M4 |
 
 ## Widgets
 
@@ -162,7 +160,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | File open and save dialogs | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Notifications | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Tray / status icon | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
-| Theming and dark mode | <span class="status planned">Planned</span> | Theme tokens. | [#51](https://github.com/forinda/z-ui/issues/51) |
+| Theming and dark mode | <span class="status partial">Partial</span> | Theme tokens with dark and light presets; following the desktop's setting (xdg-desktop-portal) is not done. | [#51](https://github.com/forinda/z-ui/issues/51) |
 
 ## Tooling
 
@@ -173,7 +171,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Golden-image tests | <span class="status done">Done</span> | Render to a bitmap, compare with a PNG, exactly. | [#26](https://github.com/forinda/z-ui/issues/26) |
 | Logging and tracing | <span class="status done">Done</span> | Scoped logs, levels chosen by the app; Wayland wire trace, font choices, frame timing. | [#122](https://github.com/forinda/z-ui/issues/122) · [#123](https://github.com/forinda/z-ui/issues/123) |
 | CI on Linux, Windows, macOS | <span class="status done">Done</span> | `zig build test` on all three. | [#2](https://github.com/forinda/z-ui/issues/2) |
-| API reference (autodoc) | <span class="status planned">Planned</span> | `zig build docs` published to GitHub Pages. | [#3](https://github.com/forinda/z-ui/issues/3) · M3 |
+| API reference (autodoc) | <span class="status done">Done</span> | `zig build docs`, published at [forinda.github.io/z-ui](https://forinda.github.io/z-ui/). | [#3](https://github.com/forinda/z-ui/issues/3) · M3 |
 | Example gallery | <span class="status planned">Planned</span> | Hello, widgets demo, mini editor. | [#83](https://github.com/forinda/z-ui/issues/83) · M5 |
 
 ## Packaging

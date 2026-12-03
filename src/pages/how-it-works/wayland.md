@@ -307,6 +307,14 @@ When the seat has a keyboard (`capabilities` bit 2), `Window` asks for a `wl_key
 Keysyms are X11's names for what keys produce. `keysym_table.zig`, generated from X11's `keysymdef.h` by
 `tools/gen_keysyms.zig`, gives each name its value and Unicode code point.
 
+Caps Lock follows xkbcommon. A key whose type maps Lock picks its level by the type. On a level where Lock isn't
+consumed, the keysym is capitalized anyway (xkbcommon's caps transformation). That covers a type that ignores Lock,
+and an entry that `preserve`s it: German AltGr+M gives µ, with Caps Lock Μ. A key without a type is `ALPHABETIC`
+when its first level is a small letter and its second a capital, not only when one is the other's case: Georgian
+`[ა, A]` gives A. Case comes from Unicode's simple mappings (`text/case.zig`), with xkbcommon's two departures: ß
+capitalizes to ẞ, and title case letters (ǅ) don't count as small. Tests run on keymaps xkbcommon compiled (tr, de,
+ge, fr in `testdata/`) against what xkbcommon itself gives for them.
+
 Then come `enter`/`leave` (focus), `modifiers` (the real modifiers down, latched and locked, and the group), and
 `key` (an evdev code, pressed or released). `keyboard.zig` turns a key into two events:
 
