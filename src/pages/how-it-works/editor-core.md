@@ -196,8 +196,11 @@ swala's window (`view.zig`) draws an `Editor` and edits through it, as the local
 - A press on the text places the caret (Shift extends the first selection, Alt adds a cursor); holding it and moving
   selects. The modifiers are the ones held when the button went down, followed through key events in order.
 - Clicks are placed by the last frame's geometry: line from y (the line drawn there: before lines are counted, the
-  view keeps each drawn row's start), column from x (`lines.byteAtColumn`, the nearest place between grapheme
-  clusters). Columns count clusters, as selections do, so clicks, carets and arrow keys agree.
+  view keeps each drawn row's start, moved through edits made since), column from x (the nearest place between
+  grapheme clusters). Columns count clusters, as selections do, so clicks, carets and arrow keys agree.
+- A press is taken in order with the frame's keys and text: zui names the widget a left press went to in
+  `Frame.targets`, as it does for scrolls. A click then typing types at the click; a wheel then a click places the click
+  on what was drawn under the pointer, not on what the wheel scrolled there.
 - After a command, the view scrolls the first caret into view, with a column and the scrollbar's room to spare.
 - The first caret is the frame's `text_area`: input methods open their candidates beside it. What they compose (the
   preedit) is drawn there, underlined, over the text after it; it types nothing until committed.
@@ -246,6 +249,8 @@ doesn't type. Modifiers, locks and `unknown` can't be bound.
 Delete (Ctrl too, by character for now), Enter, Tab (Shift too), Escape (one cursor), Ctrl+A, Ctrl+Z, Ctrl+Shift+Z
 or Ctrl+Y, Ctrl+Alt+Up/Down (add a cursor), Ctrl+S (save), Ctrl+C or Ctrl+Insert (copy), Ctrl+X or Shift+Delete (cut),
 Ctrl+V or Shift+Insert (paste). Copying takes each non-empty selection's text, one per line; cutting then deletes it.
+Another app's text is read in the background: Ctrl+V with nothing yet remembers it asked, and the text goes in at the
+caret when the window's `paste` event says it is in.
 There is no settings file to change them from yet.
 
 ## Documents and saving
