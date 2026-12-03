@@ -29,6 +29,9 @@ export default defineConfig({
       // The site's address (under the base): canonical URLs and social cards on every page, and at build sitemap.xml
       // (dated from git) and robots.txt pointing at it.
       site: { url: origin, name: 'z-ui', image: '/logo.svg' },
+      // The API reference (zig autodoc) is served by the z-ui repository's Pages at forinda.github.io/z-ui/: same
+      // origin as this site, so the link checker would look for it among our pages.
+      links: { ignore: ['/z-ui/'] },
       head: {
         titleTemplate: '%s · z-ui',
         tags: [
