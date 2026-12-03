@@ -28,7 +28,7 @@ The site has three sections, each a folder under `src/pages/`:
 | Section | Folder | Holds |
 |---|---|---|
 | Guide | `src/pages/guide/` | getting started, contributing, code style, this page |
-| Design | `src/pages/design/` | the design and the roadmap |
+| Design | `src/pages/design/` | the design, the roadmap and the features tracker |
 | How it works | `src/pages/how-it-works/` | one page per layer, bottom up, plus swala and the tools |
 
 A page's route is its path under `src/pages/` without `.md`: `src/pages/how-it-works/renderer.md` is
@@ -139,6 +139,31 @@ Windows and macOS are planned (M6), not built.
 The kinds are `tip`, `info`, `warning` and `danger`; the words after the kind are the callout's title. GitHub-style
 alerts work too (`> [!NOTE]`, `> [!WARNING]`). Use them sparingly: one or two a page, for what a reader must not
 miss.
+
+## The Features page
+
+[Features](/design/features) (`src/pages/design/features.md`) is the tracker of what zui has and what it still
+needs. Update it in the same pull request as the change it records:
+
+- **One table per area** (Platform, Rendering, Fonts and text, Input, UI core, Widgets, Accessibility, App plumbing,
+  Tooling, Packaging), one row per feature: feature, status, a short note, links.
+- **Status** is one of four labels, written as a span so it shows as a coloured tag:
+
+  ```md
+  <span class="status done">Done</span>
+  <span class="status partial">Partial</span>
+  <span class="status planned">Planned</span>
+  <span class="status not-planned">Not planned yet</span>
+  ```
+
+  Done is on `main` and usable. Partial is on `main` with a known gap: the note says which. Planned has a story in a
+  milestone. Not planned yet has no story, or is a later epic that isn't scheduled. `pnpm test` fails on any other
+  kind or label.
+- **Be factual.** Mark Done only what `main` has. When unsure, mark Partial and say why in the note.
+- **Links:** the story or epic (`[#55](https://github.com/forinda/z-ui/issues/55)`), the milestone (`M5`), and the
+  source file or the how-it-works page where one exists.
+- **Keep the top in step.** When a row changes, check the "Where we are" milestone counts (from the
+  [milestones](https://github.com/forinda/z-ui/milestones)) and the "Needed for general apps" list.
 
 ## House style
 

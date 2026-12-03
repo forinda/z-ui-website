@@ -9,8 +9,8 @@ A lean, composable, cross-platform desktop UI framework in Zig, built from the g
 code editor built on top of it.
 
 ::: warning Pre-alpha
-Early design. Nothing usable yet, and nothing is stable. Progress is tracked in the
-[milestones](https://github.com/forinda/z-ui/milestones) and [issues](https://github.com/forinda/z-ui/issues).
+Early design. Nothing usable yet, and nothing is stable. See [where it stands](/design/features). Progress is tracked
+in the [milestones](https://github.com/forinda/z-ui/milestones) and [issues](https://github.com/forinda/z-ui/issues).
 :::
 
 ## Why
@@ -48,7 +48,8 @@ zig build run    # run swala
 
 - **[Guide](/guide/getting-started)**: [getting started](/guide/getting-started), [contributing](/guide/contributing),
   [code style](/guide/code-style) and [writing docs](/guide/writing-docs).
-- **[Design](/design)**: what z-ui is for, the decisions and why, and the [roadmap](/design/roadmap).
+- **[Design](/design)**: what z-ui is for, the decisions and why, the [roadmap](/design/roadmap), and
+  [features](/design/features): where the project stands and what's still missing for general apps.
 - **[How it works](/how-it-works)**: one page per layer, bottom up: [Wayland](/how-it-works/wayland), the
   [renderer](/how-it-works/renderer), the [font engine](/how-it-works/font-engine),
   [text and frames](/how-it-works/text-and-frames), then swala's [editor core](/how-it-works/editor-core) and the

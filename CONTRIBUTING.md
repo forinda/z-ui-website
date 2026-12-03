@@ -50,6 +50,9 @@ page (`src/pages/guide/writing-docs.md`). In short:
   section it follows.
 - **Diagrams** are text, in a `text` code block (box-drawing characters, under about 100 columns). **Callouts** are
   `::: tip Title` … `:::` (`tip`, `info`, `warning`, `danger`), or GitHub alerts (`> [!NOTE]`).
+- **The Features page** (`src/pages/design/features.md`) tracks what zui has: one table per area, a status from
+  `<span class="status done">Done</span>`, `partial`/Partial, `planned`/Planned, `not-planned`/Not planned yet
+  (`pnpm test` checks them). Update it with the change it records.
 - **House style:** z-ui's "Explain as you go". Plain sentences, terms explained the first time, the data followed
   through the layer with a worked example, the spec linked, the files named, the deliberate limits listed.
 - **Docs change with the code.** A z-ui pull request that changes behaviour comes with a pull request here. The z-ui

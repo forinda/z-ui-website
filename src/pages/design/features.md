@@ -1,0 +1,185 @@
+---
+title: "Features"
+description: "Where z-ui stands: what zui has built, what is still missing before it can carry a general desktop app, and the milestones, area by area."
+group: "Decisions and plan"
+order: 3
+---
+
+# Features
+
+What zui has today, and what it still needs before it can carry any desktop app, not only swala. Updated as work
+lands; the [roadmap](/design/roadmap) says how the work is planned and the
+[milestones](https://github.com/forinda/z-ui/milestones) have the live state.
+
+## Where we are
+
+::: warning Pre-alpha
+Nothing is stable: APIs, file layout and behaviour change from one pull request to the next. Don't build on zui yet.
+:::
+
+- **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
+  it (selections, undo and redo, copy and paste, input methods) and saves it.
+- **Not yet:** Windows, macOS, widgets beyond the scrollbar, and everything in the gap list below.
+
+| Milestone | Closed | Open |
+|---|---|---|
+| [M1 Show a file](https://github.com/forinda/z-ui/milestone/1) | 22 | 0 |
+| [M2 Scroll and cursor](https://github.com/forinda/z-ui/milestone/2) | 23 | 0 |
+| [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 21 | 8 |
+| [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 1 | 8 |
+| [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 2 | 13 |
+| [M6 Cross-platform](https://github.com/forinda/z-ui/milestone/6) | 0 | 10 |
+
+Counts of stories, as of December 2026. M1 and M2 are done.
+
+**What's next:** finishing M3 (clipboard and debug-server replies off the UI thread, long input-method commits,
+input order within a frame, kerning, the API reference), then M4: tree-sitter highlighting, theme tokens, ligatures,
+CFF fonts, line wrapping and bidirectional text.
+
+## Needed for general apps
+
+What blocks an app that isn't swala, roughly in the order it would hit you:
+
+- **Widgets.** Only the scrollbar exists. No label, button, checkbox, radio, slider, text field, list, tree, tabs,
+  split panes, dropdown, menus, modal dialogs or tooltips (M5).
+- **Floating layers.** No popups, menus or tooltips above other content (M5).
+- **Windows and macOS.** Linux on Wayland is the only platform (M6). No X11, no Web.
+- **Multiple windows.** One window per app; no story yet.
+- **File dialogs, notifications, tray icons.** No story yet.
+- **Theming and dark mode.** No theme tokens (M4).
+- **Text layout.** No line wrapping, no right-to-left text, no kerning or ligatures, no CFF (`.otf`) fonts (M3–M4).
+- **Drag and drop**, and clipboard formats beyond text. No story yet.
+- **Waking the UI from other threads** (M4), so background work can ask for a redraw.
+- **Accessibility.** The semantic tree exists; no screen reader sees it yet (later epic).
+- **Packaging.** No installers or app bundles (later epic, macOS bundle in M6).
+- **A stable API and its reference docs.** Pre-alpha; `zig build docs` is still to come (M3).
+
+## Status key
+
+| Status | Means |
+|---|---|
+| <span class="status done">Done</span> | On `main` and usable. |
+| <span class="status partial">Partial</span> | On `main`, with a known gap (the note says which). |
+| <span class="status planned">Planned</span> | Has a story in a milestone, not built yet. |
+| <span class="status not-planned">Not planned yet</span> | No story yet, or a later epic that isn't scheduled. |
+
+## Platform
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| Linux (Wayland) | <span class="status done">Done</span> | Window, resize, close, title, frame callbacks, idle at 0% CPU, HiDPI (fractional scale). Wire protocol written from scratch, no libwayland. | [#6](https://github.com/forinda/z-ui/issues/6) · [Wayland](/how-it-works/wayland) |
+| Linux (X11) | <span class="status not-planned">Not planned yet</span> | No epic. Wayland only. |  |
+| Windows | <span class="status planned">Planned</span> | Win32 window and message loop, input, DPI, clipboard, IME, fonts. Nothing built yet. | [#69](https://github.com/forinda/z-ui/issues/69) · M6 |
+| macOS | <span class="status planned">Planned</span> | Cocoa through the Objective-C runtime, Retina, IME, menu bar, app bundle. Nothing built yet. | [#74](https://github.com/forinda/z-ui/issues/74) · M6 |
+| Web (WebAssembly) | <span class="status not-planned">Not planned yet</span> | A later epic, not scheduled. | [#86](https://github.com/forinda/z-ui/issues/86) |
+| Headless (no screen) | <span class="status done">Done</span> | Frames drawn into memory, injected input, a clock stepped by tests. | [headless/Window.zig](https://github.com/forinda/z-ui/blob/main/src/ui/platform/headless/Window.zig) |
+| Window decorations | <span class="status planned">Planned</span> | No title bar of our own and no xdg-decoration request yet. | [#17](https://github.com/forinda/z-ui/issues/17) |
+
+## Rendering
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| Software renderer | <span class="status done">Done</span> | Premultiplied ARGB, blending in linear light, coverage rasterizer, clip stack. | [#18](https://github.com/forinda/z-ui/issues/18) · [Renderer](/how-it-works/renderer) |
+| Shapes | <span class="status done">Done</span> | Rects and borders with per-corner radii, lines, anti-aliased. | [DrawList.zig](https://github.com/forinda/z-ui/blob/main/src/ui/render/DrawList.zig) |
+| Shadows | <span class="status done">Done</span> | Box shadows, blur approximated per pixel. | [#23](https://github.com/forinda/z-ui/issues/23) |
+| Images | <span class="status partial">Partial</span> | Scaled into a rect. No mipmaps for large shrinks, filtering not in linear light. | [#24](https://github.com/forinda/z-ui/issues/24) · [#164](https://github.com/forinda/z-ui/issues/164) |
+| Damage (redraw only what changed) | <span class="status partial">Partial</span> | One rectangle around everything that changed. | [#25](https://github.com/forinda/z-ui/issues/25) · [#163](https://github.com/forinda/z-ui/issues/163) |
+| GPU renderer | <span class="status not-planned">Not planned yet</span> | A later epic (Vulkan, Metal, D3D) behind the same draw list. | [#84](https://github.com/forinda/z-ui/issues/84) |
+
+## Fonts and text
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| TrueType fonts (glyf) | <span class="status done">Done</span> | Table directory, `.ttc` collections, cmap 4/12, simple and composite outlines, parsed defensively. | [#27](https://github.com/forinda/z-ui/issues/27) · [Font engine](/how-it-works/font-engine) |
+| OpenType CFF/CFF2 fonts | <span class="status planned">Planned</span> | Fonts with CFF outlines (most `.otf`) are not read. | [#34](https://github.com/forinda/z-ui/issues/34) · M4 |
+| Glyph rasterizing and cache | <span class="status done">Done</span> | Quarter-pixel x positions, cache with a budget. | [GlyphCache.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/GlyphCache.zig) |
+| System fonts and fallback | <span class="status partial">Partial</span> | Linux (XDG dirs) only; per-code-point fallback list. Windows and macOS discovery come with their platforms. | [#35](https://github.com/forinda/z-ui/issues/35) · [#73](https://github.com/forinda/z-ui/issues/73) · [#79](https://github.com/forinda/z-ui/issues/79) |
+| Bundled fonts | <span class="status done">Done</span> | JetBrains Mono and Inter, OFL 1.1. | [#36](https://github.com/forinda/z-ui/issues/36) |
+| Kerning | <span class="status planned">Planned</span> | `kern` and GPOS pair adjustment. | [#32](https://github.com/forinda/z-ui/issues/32) · M3 |
+| Ligatures | <span class="status planned">Planned</span> | GSUB type 4 (code ligatures). | [#33](https://github.com/forinda/z-ui/issues/33) · M4 |
+| UTF-8 and grapheme clusters | <span class="status done">Done</span> | UAX #29, Unicode 17, checked against the Unicode test file. | [#38](https://github.com/forinda/z-ui/issues/38) · [Text and frames](/how-it-works/text-and-frames) |
+| Measuring, shaped runs, hit testing | <span class="status done">Done</span> | Text width, glyph runs with a cache, caret and selection by grapheme. | [#39](https://github.com/forinda/z-ui/issues/39) · [#41](https://github.com/forinda/z-ui/issues/41) · [#42](https://github.com/forinda/z-ui/issues/42) |
+| Line breaking and wrapping | <span class="status planned">Planned</span> | UAX #14 subset. Text is one line per call today. | [#40](https://github.com/forinda/z-ui/issues/40) · M4 |
+| Bidirectional text | <span class="status planned">Planned</span> | Caret and selection in right-to-left runs. Complex-script shaping (Arabic, Indic) and colour emoji are non-goals for now. | [#167](https://github.com/forinda/z-ui/issues/167) · M4 |
+
+## Input
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| Pointer and scroll | <span class="status done">Done</span> | Motion, buttons, precise and wheel scroll, gathered per pointer frame. | [#11](https://github.com/forinda/z-ui/issues/11) |
+| Cursor shapes | <span class="status partial">Partial</span> | Through cursor-shape-v1; no themed (XCursor) fallback when the compositor lacks it. | [#14](https://github.com/forinda/z-ui/issues/14) · [#143](https://github.com/forinda/z-ui/issues/143) |
+| Keyboard | <span class="status partial">Partial</span> | XKB keymap parsed by us, modifiers, key repeat, Caps Lock case mapping. Caps Lock case not yet checked against xkbcommon for special cases (Turkish İ, µ, Georgian). | [#12](https://github.com/forinda/z-ui/issues/12) · [#153](https://github.com/forinda/z-ui/issues/153) · [#181](https://github.com/forinda/z-ui/issues/181) |
+| Dead keys and Compose | <span class="status done">Done</span> | Dead keys accent ASCII letters only; Compose (Multi_key) sequences from the X11 Compose file. | [#151](https://github.com/forinda/z-ui/issues/151) · [#180](https://github.com/forinda/z-ui/issues/180) |
+| Input methods (IME) | <span class="status partial">Partial</span> | text-input-v3, preedit and commit. A commit too large for the event queue is cut. | [#16](https://github.com/forinda/z-ui/issues/16) · [#209](https://github.com/forinda/z-ui/issues/209) |
+| Clipboard | <span class="status partial">Partial</span> | Text copy and paste. On `main` a read can block the event thread; other formats (images, files) are not offered. | [#15](https://github.com/forinda/z-ui/issues/15) · [#208](https://github.com/forinda/z-ui/issues/208) |
+| Drag and drop | <span class="status not-planned">Not planned yet</span> | Named in the design as a platform must-have; no story yet. Offers are dropped unread. | [Design](/design) |
+| Touch and tablet | <span class="status not-planned">Not planned yet</span> | One seat, one pointer, one keyboard. |  |
+
+## UI core
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| Frame loop and per-frame arena | <span class="status done">Done</span> | Input → build → layout → draw list → render → present. | [#44](https://github.com/forinda/z-ui/issues/44) · [#46](https://github.com/forinda/z-ui/issues/46) · [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
+| Widget IDs and state | <span class="status done">Done</span> | Stable IDs from `@src()` and a key; state kept across frames, dropped when unused. | [#45](https://github.com/forinda/z-ui/issues/45) · [store.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/store.zig) |
+| Layout | <span class="status partial">Partial</span> | Flexbox subset: rows, columns, padding, gap, fixed/fit/grow with min/max, align. No wrapping or text reflow. | [#47](https://github.com/forinda/z-ui/issues/47) · [#162](https://github.com/forinda/z-ui/issues/162) |
+| Input routing and focus | <span class="status done">Done</span> | Hover, press, click, held, focus by click and Tab/Shift+Tab, overlays that block. | [#50](https://github.com/forinda/z-ui/issues/50) · [#149](https://github.com/forinda/z-ui/issues/149) |
+| Scrolling | <span class="status done">Done</span> | Scroll offset per viewport, clipping, scrollbars (drag the thumb, press the track), overlay bars. | [#48](https://github.com/forinda/z-ui/issues/48) · [scroll.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/scroll.zig) |
+| Semantic tree | <span class="status done">Done</span> | Role, label, value, state and bounds for every widget each frame. | [#97](https://github.com/forinda/z-ui/issues/97) · [#171](https://github.com/forinda/z-ui/issues/171) |
+| Floating layers | <span class="status planned">Planned</span> | Popups, tooltips and menus above the rest (z-order). | [#49](https://github.com/forinda/z-ui/issues/49) · M5 |
+| Theme tokens, dark and light | <span class="status planned">Planned</span> | Colours, spacing, radii and fonts as tokens. Apps pick their own colours today. | [#51](https://github.com/forinda/z-ui/issues/51) · M4 |
+| Wake the loop from other threads | <span class="status planned">Planned</span> | Redraw requests from worker threads. Only the Wayland socket is polled today. | [#52](https://github.com/forinda/z-ui/issues/52) · M4 |
+
+## Widgets
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| Scrollbar and scroll view | <span class="status done">Done</span> | The only widget so far. | [#57](https://github.com/forinda/z-ui/issues/57) |
+| Label, icon, image, spacer, separator | <span class="status planned">Planned</span> |  | [#54](https://github.com/forinda/z-ui/issues/54) · M5 |
+| Button, checkbox, toggle, radio, slider, progress | <span class="status planned">Planned</span> |  | [#55](https://github.com/forinda/z-ui/issues/55) · M5 |
+| Single-line text field | <span class="status planned">Planned</span> | Selection, clipboard, IME. swala's editor view is its own code, not a reusable widget. | [#56](https://github.com/forinda/z-ui/issues/56) · M5 |
+| Split pane, tabs, panel, status bar | <span class="status planned">Planned</span> |  | [#58](https://github.com/forinda/z-ui/issues/58) · M5 |
+| Virtualized list and tree view | <span class="status planned">Planned</span> |  | [#59](https://github.com/forinda/z-ui/issues/59) · M5 |
+| Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · M5 |
+| Command palette | <span class="status planned">Planned</span> | Fuzzy filter. | [#61](https://github.com/forinda/z-ui/issues/61) · M5 |
+
+## Accessibility
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| Semantic tree | <span class="status done">Done</span> | What each widget is and where; the base for screen readers. Read today by tests and the debug server. | [#97](https://github.com/forinda/z-ui/issues/97) |
+| Screen readers (AT-SPI, UIA, NSAccessibility) | <span class="status not-planned">Not planned yet</span> | A later epic, not scheduled. | [#85](https://github.com/forinda/z-ui/issues/85) |
+| Keyboard navigation | <span class="status partial">Partial</span> | Tab/Shift+Tab focus works; widgets to focus are still to come. | [#50](https://github.com/forinda/z-ui/issues/50) |
+
+## App plumbing
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| HiDPI | <span class="status done">Done</span> | Fractional and integer scales on Wayland; logical sizes for layout, pixels for drawing. | [#13](https://github.com/forinda/z-ui/issues/13) |
+| Window title | <span class="status done">Done</span> | Set from the frame (`Frame.title`). | [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
+| Multiple windows | <span class="status not-planned">Not planned yet</span> | One window per connection. Named in the design as a platform must-have; no story yet. | [Design](/design) |
+| Menus (app menu bar) | <span class="status planned">Planned</span> | Menu bar widget in M5; the native macOS menu bar in M6. | [#60](https://github.com/forinda/z-ui/issues/60) · [#78](https://github.com/forinda/z-ui/issues/78) |
+| Dialogs (modal) | <span class="status planned">Planned</span> | Modal widget in M5. | [#60](https://github.com/forinda/z-ui/issues/60) |
+| File open and save dialogs | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
+| Notifications | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
+| Tray / status icon | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
+| Theming and dark mode | <span class="status planned">Planned</span> | Theme tokens. | [#51](https://github.com/forinda/z-ui/issues/51) |
+
+## Tooling
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| Debug server | <span class="status partial">Partial</span> | JSON-RPC over a Unix socket: screenshot, tree, click, type, key, scroll, wait_idle. Replies can block the UI loop. | [#99](https://github.com/forinda/z-ui/issues/99) · [#210](https://github.com/forinda/z-ui/issues/210) · [Debug server](/how-it-works/debug-server) |
+| MCP server for agents | <span class="status done">Done</span> | `zui-mcp`: the debug server's methods as MCP tools. | [#100](https://github.com/forinda/z-ui/issues/100) |
+| Golden-image tests | <span class="status done">Done</span> | Render to a bitmap, compare with a PNG, exactly. | [#26](https://github.com/forinda/z-ui/issues/26) |
+| Logging and tracing | <span class="status done">Done</span> | Scoped logs, levels chosen by the app; Wayland wire trace, font choices, frame timing. | [#122](https://github.com/forinda/z-ui/issues/122) · [#123](https://github.com/forinda/z-ui/issues/123) |
+| CI on Linux, Windows, macOS | <span class="status done">Done</span> | `zig build test` on all three. | [#2](https://github.com/forinda/z-ui/issues/2) |
+| API reference (autodoc) | <span class="status planned">Planned</span> | `zig build docs` published to GitHub Pages. | [#3](https://github.com/forinda/z-ui/issues/3) · M3 |
+| Example gallery | <span class="status planned">Planned</span> | Hello, widgets demo, mini editor. | [#83](https://github.com/forinda/z-ui/issues/83) · M5 |
+
+## Packaging
+
+| Feature | Status | Notes | Links |
+|---|---|---|---|
+| zui as a Zig package | <span class="status done">Done</span> | The `zui` module is exported from `build.zig` for package consumers. | [build.zig](https://github.com/forinda/z-ui/blob/main/build.zig) |
+| Releases and installers | <span class="status not-planned">Not planned yet</span> | AppImage, .zip/MSIX, .app/.dmg: a later epic, not scheduled. | [#87](https://github.com/forinda/z-ui/issues/87) |
+| macOS app bundle | <span class="status planned">Planned</span> | A build step for `.app`. | [#78](https://github.com/forinda/z-ui/issues/78) · M6 |

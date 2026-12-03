@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { groups, sections, type SectionKey } from '../src/groups.ts'
-import { frontmatter, linkProblems, mdUnder, orderProblems, pageProblems } from './rules.ts'
+import { frontmatter, linkProblems, mdUnder, orderProblems, pageProblems, statusProblems } from './rules.ts'
 
 const PAGES = fileURLToPath(new URL('../src/pages/', import.meta.url))
 const HOME = fileURLToPath(new URL('../src/pages/index.md', import.meta.url))
 const BROKEN = fileURLToPath(new URL('./fixtures/guide/broken-page.md', import.meta.url))
 const GAP = fileURLToPath(new URL('./fixtures/order/', import.meta.url))
+const STATUS = fileURLToPath(new URL('./fixtures/status.md', import.meta.url))
 
 const keys = Object.keys(sections) as SectionKey[]
 const titles = (key: SectionKey) => groups[key].map((g) => g.title)
@@ -62,4 +63,12 @@ test("the rules catch a page in another section's group", () => {
 
 test("the rules catch a gap in a group's order", () => {
   assert.deepEqual(orderProblems(mdUnder(GAP)), ['order: Layers is ordered [1, 3], expected 1..2'])
+})
+
+test('status labels use the Features vocabulary', () => {
+  for (const file of mdUnder(PAGES)) assert.deepEqual(statusProblems(file), [], file)
+})
+
+test('the rules catch an unknown or mislabelled status', () => {
+  assert.deepEqual(statusProblems(STATUS), ['status: "done" labelled "Finished"', 'status: "wip" labelled "WIP"'])
 })

@@ -65,3 +65,18 @@ export function orderProblems(files: string[]): string[] {
       : [`order: ${group} is ordered [${sorted.join(', ')}], expected 1..${sorted.length}`]
   })
 }
+
+/** The Features page's status labels: `<span class="status KIND">Label</span>` with a known kind and its own label. */
+export const STATUSES: Record<string, string> = {
+  done: 'Done',
+  partial: 'Partial',
+  planned: 'Planned',
+  'not-planned': 'Not planned yet',
+}
+
+/** Status labels on a page whose kind is unknown or whose text isn't its kind's label. */
+export function statusProblems(file: string): string[] {
+  return [...prose(body(readFileSync(file, 'utf8'))).matchAll(/<span class="status ([^"]*)">([^<]*)<\/span>/g)]
+    .filter((m) => STATUSES[m[1]!] !== m[2])
+    .map((m) => `status: "${m[1]}" labelled "${m[2]}"`)
+}
