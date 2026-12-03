@@ -1,26 +1,49 @@
-/* The site's look: a teal accent in light and dark, Inter for text, JetBrains Mono for headings and code (the two
-   fonts zui bundles). theme-docs reads these variables; the three selectors match its own light/dark switch. */
+/* The site's look: Zig's orange (#f7a41d, ziglang.org) on warm greys, Inter for text, JetBrains Mono for headings and
+   code (the two fonts zui bundles). theme-docs reads these variables; the three selectors match its own light/dark
+   switch. The greys replace the theme's teal-tinted ones.
+   Contrast (WCAG AA wants 4.5:1 for text): #f7a41d on white is 2.0:1, so light mode's links and accent text use a
+   darker orange, #a3480a: 5.9:1 on --bg, 5.4:1 on --surface, 5.3:1 on --accent-soft. Dark mode uses the brand orange
+   itself: 9.2:1 on --bg, 8.6:1 on --surface, 7.2:1 on --accent-soft. Text: --fg 16.9:1 / 15.8:1, --muted 6.7:1 /
+   7.0:1 on --bg (light / dark). */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
 
 :root {
   --sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --accent: #0f766e;
-  --accent-soft: rgba(20, 184, 166, 0.12);
-  --line-highlight: rgba(20, 184, 166, 0.1);
+  --bg: #fcfcfb;
+  --surface: #f4f3f1;
+  --fg: #1c1a17;
+  --muted: #5f5a53;
+  --rule: #e6e3df;
+  --code-bg: #f4f3f1;
+  --accent: #a3480a;
+  --accent-soft: rgba(247, 164, 29, 0.14);
+  --line-highlight: rgba(247, 164, 29, 0.1);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --accent: #2dd4bf;
-    --accent-soft: rgba(45, 212, 191, 0.14);
-    --line-highlight: rgba(45, 212, 191, 0.14);
+    --bg: #121110;
+    --surface: #1a1917;
+    --fg: #ecebe8;
+    --muted: #a29d96;
+    --rule: #2e2b27;
+    --code-bg: #1a1917;
+    --accent: #f7a41d;
+    --accent-soft: rgba(247, 164, 29, 0.14);
+    --line-highlight: rgba(247, 164, 29, 0.12);
   }
 }
 :root[data-theme='dark'] {
-  --accent: #2dd4bf;
-  --accent-soft: rgba(45, 212, 191, 0.14);
-  --line-highlight: rgba(45, 212, 191, 0.14);
+  --bg: #121110;
+  --surface: #1a1917;
+  --fg: #ecebe8;
+  --muted: #a29d96;
+  --rule: #2e2b27;
+  --code-bg: #1a1917;
+  --accent: #f7a41d;
+  --accent-soft: rgba(247, 164, 29, 0.14);
+  --line-highlight: rgba(247, 164, 29, 0.12);
 }
 
 h1,
@@ -32,7 +55,8 @@ h4,
   letter-spacing: -0.02em;
 }
 
-/* Status labels in the Features tables (src/pages/design/features.md): Done, Partial, Planned, Not planned yet. */
+/* Status labels in the Features tables (src/pages/design/features.md): Done, Partial, Planned, Not planned yet. Each
+   is at least 5:1 on its tint in light and dark. */
 .status {
   display: inline-block;
   white-space: nowrap;
@@ -42,11 +66,11 @@ h4,
   font-weight: 600;
 }
 .status.done {
-  color: #15803d;
+  color: #166534;
   background: rgba(34, 197, 94, 0.14);
 }
 .status.partial {
-  color: #b45309;
+  color: #a3480a;
   background: rgba(245, 158, 11, 0.16);
 }
 .status.planned {
@@ -79,7 +103,7 @@ h4,
 }
 
 /* The home page's bolt-z mark (src/pages/index.md, the same path as public/logo-mark.svg), in the accent colour so it
-   follows light and dark. */
+   follows light and dark: the dark orange on light, Zig's orange on dark. */
 .hero-mark {
   display: block;
   color: var(--accent);
