@@ -40,7 +40,7 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
 - Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
-  plain. Colors are fixed per theme (emphasis and bold are colors, not italic and bold), and lines with
+  plain. Colors come from the theme's syntax styles, but their bold and italic aren't drawn yet, and lines with
   right-to-left text are drawn plain.
 
 swala lives in this repository until it is ready for its own; its code is in

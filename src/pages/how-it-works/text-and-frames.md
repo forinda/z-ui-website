@@ -35,7 +35,8 @@ widget objects to keep in sync with the app's data.
   location. State a frame doesn't use is dropped.
 - **Layout:** a flexbox subset of rows and columns, with padding, gap, fixed, fit and grow sizes, and alignment.
   Wrapped text sizes width first, then height.
-- **Theme:** dark and light presets whose colour tokens are tested for WCAG contrast.
+- **Theme:** dark and light presets whose colour tokens are tested for WCAG contrast, including a style for each
+  kind of code token (keyword, string, comment...) for any code view to colour with.
 - **The semantic tree:** every widget says what it is (role, label, value, state, bounds). Tests and agents read it,
   and later screen readers will.
 - **Headless:** the same app runs in a window with no screen. Frames go to memory, input is injected and time is
