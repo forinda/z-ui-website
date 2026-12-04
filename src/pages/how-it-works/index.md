@@ -17,9 +17,11 @@ One note per layer, written to be read next to the code. Bottom up:
    font discovery and fallback.
 4. [Text and frames](/how-it-works/text-and-frames): UTF-8, grapheme clusters, measuring and drawing text, the per-frame arena
    and the frame loop, layout (rows and columns), and swala as the worked example.
-5. [Editor core](/how-it-works/editor-core): swala's model without a window. The rope, edits as operations, anchors, undo per
+5. [Widgets](/how-it-works/widgets): plain functions drawing into a rect; input, focus and keys; controls, the text
+   field, layers and popups, split panes and tabs.
+6. [Editor core](/how-it-works/editor-core): swala's model without a window. The rope, edits as operations, anchors, undo per
    author, selections, commands.
-6. [Debug server](/how-it-works/debug-server): driving a running app over a Unix socket: screenshots, the semantic tree,
+7. [Debug server](/how-it-works/debug-server): driving a running app over a Unix socket: screenshots, the semantic tree,
    injected input.
 
 Decisions and their reasons are in [Design](/design); what comes next is in [Roadmap](/design/roadmap).
