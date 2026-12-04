@@ -514,8 +514,8 @@ These are marked with `ponytail:` comments in the code:
   Wrapping is greedy, without hyphenation (`wrap.zig`).
 - L1 treats a run's end as a line's end: text is wrapped first, then each line resolved on its own, so a wrapped
   line's direction comes from the line, not its paragraph (`bidi.zig`).
-- swala places carets, selections and clicks by column, which doesn't match lines with right-to-left text
-  ([#272](https://github.com/forinda/z-ui/issues/272), `view.zig`).
+- swala lays out lines with right-to-left text whole only up to 4096 bytes; on longer ones carets, selections and
+  clicks go by column, which doesn't match the glyphs (`view.zig`).
 
 Limits that follow from the code without a `ponytail:` comment:
 
