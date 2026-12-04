@@ -49,6 +49,21 @@ Up and Down move through the matches while typing; Enter or a click chooses; Esc
 field, closing it gives the focus back. The matcher, `zui.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
 
+- **The window's frame:** a title bar with minimize, maximize and close buttons, and borders that resize the window.
+  zui draws them itself when the desktop leaves that to the app (GNOME) and asks the desktop to when it offers (KDE,
+  Sway). Drag the bar to move the window, double-click it to maximize, right-click it for the window menu. A button
+  the desktop doesn't support is hidden; borders go when the window is maximized or tiled.
+
+An app that wants its own title bar, with tabs or menus in it as editors have, says so and places zui's pieces:
+
+```zig
+ui.decorations = .app; // the whole window is content; zui keeps the resize borders
+// in build:
+const controls = try w.windowControls(f, @src(), bar, .{}); // minimize, maximize, close at the right
+try w.dragArea(f, @src(), .{ .x = bar.x, .y = bar.y, .w = bar.w - controls, .h = bar.h }, .{});
+try myTabs(f, bar); // built after the drag area, so it takes the clicks
+```
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs. A focus
@@ -61,6 +76,7 @@ field, closing it gives the focus back. The matcher, `zui.fuzzy`, works alone to
 ## Limits
 
 - The text field has no undo, password masking or caret blink, and lays out left to right.
+- The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - No menus, dropdowns, tooltips or modal dialogs yet ([#60](https://github.com/forinda/z-ui/issues/60)).
 - List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
