@@ -22,7 +22,7 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Many cursors.** Several cursors and selections at once; typing, deleting and moving apply to each.
 - **Commands.** Every action is a named command, also runnable as JSON (`{"insert": {"text": "x"}}`). Keys,
   agents and tests all go through the same commands.
-- **Key bindings** with chords (`ctrl+k ctrl+c`) and familiar defaults.
+- **Key bindings** with chords (`ctrl+k ctrl+c`) and familiar defaults, changed in a `keymap.json` (below).
 - **Safe saving.** swala writes a temp file and renames it over the old one, so a failed save never loses the old
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
@@ -64,6 +64,26 @@ optional, and comments and trailing commas are fine:
   name and its default kept.
 - **From a command.** `{"set_option": {"name": "tab_width", "value": 2}}` changes an option while swala runs.
 - `$SWALA_FONT` overrides `font` for one run. `SWALA_THEME` is no longer read: use `theme`.
+
+## Key bindings
+
+`keymap.json`, beside `config.json`, changes the default keys: name the keys, then what they do.
+
+```jsonc
+{
+  "ctrl+d": { "add_cursor": {} }, // any editor command, as JSON
+  "ctrl+shift+s": "save", // save, copy, cut or paste
+  "ctrl+k ctrl+l": { "set_option": { "name": "line_numbers", "value": false } },
+  "alt+t": { "insert": { "text": "TODO" } },
+  "ctrl+y": null, // unbind
+}
+```
+
+- Keys not named keep their defaults.
+- Saved, applied: swala reloads the file when it changes.
+- A binding swala can't use (keys it doesn't know, a command that doesn't exist, wrong arguments) is reported and
+  left out; the rest still apply. So is a binding that could never run: with `ctrl+k ctrl+c` bound, `ctrl+k` alone
+  waits for the next key.
 
 ## Themes
 
