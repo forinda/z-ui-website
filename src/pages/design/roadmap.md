@@ -63,7 +63,7 @@ Story ↔ milestone assignment lives on GitHub (milestone pages).
 - Outline rasterizer to coverage bitmap (via E2 rasterizer), subpixel x offsets
 - Glyph cache keyed by (font, glyph, size, subpixel)
 - Kerning: `kern` table and GPOS pair adjustment
-- Ligatures: GSUB lookup type 4 (code ligatures `=>`, `!=`)
+- Ligatures: GSUB (ligatures, contextual alternates, code ligatures `=>`, `!=`)
 - CFF/CFF2 outlines (OTF fonts)
 - Font discovery on Linux (scan font dirs, parse names), fallback chain
 - Bundled default fonts (mono + sans, OFL licensed)
@@ -71,7 +71,8 @@ Story ↔ milestone assignment lives on GitHub (milestone pages).
 ## E4 — Text layout `area:text`
 - UTF-8 decode/iterate, grapheme cluster segmentation (UAX #29 tables)
 - Shaped run cache (per line/string)
-- Line breaking and wrapping (UAX #14 subset)
+- Line breaking and wrapping (UAX #14)
+- Bidirectional text (UAX #9): levels, reordering, carets and selections
 - Hit testing: x ↔ cluster, caret positions, selection rects
 - Text measurement API for layout
 

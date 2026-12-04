@@ -32,8 +32,9 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
-**What's next:** M3's last story (the getting started guide), then the rest of M4: tree-sitter highlighting,
-ligatures, CFF fonts, line wrapping and bidirectional text.
+**What's next:** M3's last story (the getting started guide), then the rest of M4: tree-sitter highlighting and
+themes, and carets on swala lines with right-to-left text ([#272](https://github.com/forinda/z-ui/issues/272)). CFF
+fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
 
 ## Needed for general apps
 
@@ -46,7 +47,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 - **Multiple windows.** One window per app; no story yet.
 - **File dialogs, notifications, tray icons.** No story yet.
 - **Following the desktop's dark or light setting.** Theme tokens and both presets exist; the app picks one.
-- **Text layout.** No line wrapping, no right-to-left text, no ligatures, no CFF (`.otf`) fonts (M4).
+- **Text layout.** No complex-script shaping (Arabic joining, Indic reordering, mark positioning); no text widget
+  yet that wraps itself (wrapping and reflowing layout exist, M4).
 - **Drag and drop**, and clipboard formats beyond text. No story yet.
 - **Accessibility.** The semantic tree exists; no screen reader sees it yet (later epic).
 - **Packaging.** No installers or app bundles (later epic, macOS bundle in M6).
@@ -89,16 +91,16 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Feature | Status | Notes | Links |
 |---|---|---|---|
 | TrueType fonts (glyf) | <span class="status done">Done</span> | Table directory, `.ttc` collections, cmap 4/12, simple and composite outlines, parsed defensively. | [#27](https://github.com/forinda/z-ui/issues/27) · [Font engine](/how-it-works/font-engine) |
-| OpenType CFF/CFF2 fonts | <span class="status planned">Planned</span> | Fonts with CFF outlines (most `.otf`) are not read. | [#34](https://github.com/forinda/z-ui/issues/34) · M4 |
+| OpenType CFF/CFF2 fonts | <span class="status done">Done</span> | Type 2 charstrings (subroutines, hints skipped, flex), CID-keyed fonts, CFF2 at its default instance; cubics split into quadratics. Checked on real `.otf` fonts, Noto Sans CJK included. | [#34](https://github.com/forinda/z-ui/issues/34) · [#268](https://github.com/forinda/z-ui/pull/268) · [Font engine](/how-it-works/font-engine#cff-cubic-outlines) |
 | Glyph rasterizing and cache | <span class="status done">Done</span> | Quarter-pixel x positions, cache with a budget. | [GlyphCache.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/GlyphCache.zig) |
 | System fonts and fallback | <span class="status partial">Partial</span> | Linux (XDG dirs) only; per-code-point fallback list. Windows and macOS discovery come with their platforms. | [#35](https://github.com/forinda/z-ui/issues/35) · [#73](https://github.com/forinda/z-ui/issues/73) · [#79](https://github.com/forinda/z-ui/issues/79) |
 | Bundled fonts | <span class="status done">Done</span> | JetBrains Mono and Inter, OFL 1.1. | [#36](https://github.com/forinda/z-ui/issues/36) |
 | Kerning | <span class="status done">Done</span> | GPOS pair adjustment (glyph pairs and classes, through extensions), else the `kern` table; matches HarfBuzz on the fonts tested. Not across fallback fonts or in fixed-pitch ones. | [#32](https://github.com/forinda/z-ui/issues/32) · M3 |
-| Ligatures | <span class="status planned">Planned</span> | GSUB type 4 (code ligatures). | [#33](https://github.com/forinda/z-ui/issues/33) · M4 |
+| Ligatures | <span class="status done">Done</span> | GSUB lookups 1, 2, 4, 5, 6, 7, 8 with the default features; code ligatures in JetBrains Mono, FiraCode, Iosevka… Matches HarfBuzz glyph for glyph on 36 fonts. Off per face. | [#33](https://github.com/forinda/z-ui/issues/33) · [#269](https://github.com/forinda/z-ui/pull/269) · [Font engine](/how-it-works/font-engine#gsub-ligatures-and-code-ligatures) |
 | UTF-8 and grapheme clusters | <span class="status done">Done</span> | UAX #29, Unicode 17, checked against the Unicode test file. | [#38](https://github.com/forinda/z-ui/issues/38) · [Text and frames](/how-it-works/text-and-frames) |
 | Measuring, shaped runs, hit testing | <span class="status done">Done</span> | Text width, glyph runs with a cache, caret and selection by grapheme. | [#39](https://github.com/forinda/z-ui/issues/39) · [#41](https://github.com/forinda/z-ui/issues/41) · [#42](https://github.com/forinda/z-ui/issues/42) |
-| Line breaking and wrapping | <span class="status planned">Planned</span> | UAX #14 subset. Text is one line per call today. | [#40](https://github.com/forinda/z-ui/issues/40) · M4 |
-| Bidirectional text | <span class="status planned">Planned</span> | Caret and selection in right-to-left runs. Complex-script shaping (Arabic, Indic) and colour emoji are non-goals for now. | [#167](https://github.com/forinda/z-ui/issues/167) · M4 |
+| Line breaking and wrapping | <span class="status done">Done</span> | UAX #14, all default rules, Unicode 17, checked against the Unicode test file; greedy wrapping to a width with hanging spaces and emergency breaks. No dictionary breaking for Thai, Lao, Khmer, Myanmar. | [#40](https://github.com/forinda/z-ui/issues/40) · [#270](https://github.com/forinda/z-ui/pull/270) · [Text and frames](/how-it-works/text-and-frames#line-breaks-linebreakzig) |
+| Bidirectional text | <span class="status done">Done</span> | UAX #9, Unicode 17, checked against the Unicode test file; runs in visual order with mirrored brackets; carets with two places at a direction change, selections as several spans. swala still places carets by column on such lines ([#272](https://github.com/forinda/z-ui/issues/272)). Complex-script shaping (Arabic, Indic) and colour emoji are non-goals for now. | [#167](https://github.com/forinda/z-ui/issues/167) · [#273](https://github.com/forinda/z-ui/pull/273) · [Text and frames](/how-it-works/text-and-frames#right-to-left-bidizig) |
 
 ## Input
 
@@ -119,7 +121,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 |---|---|---|---|
 | Frame loop and per-frame arena | <span class="status done">Done</span> | Input → build → layout → draw list → render → present. | [#44](https://github.com/forinda/z-ui/issues/44) · [#46](https://github.com/forinda/z-ui/issues/46) · [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
 | Widget IDs and state | <span class="status done">Done</span> | Stable IDs from `@src()` and a key; state kept across frames, dropped when unused. | [#45](https://github.com/forinda/z-ui/issues/45) · [store.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/store.zig) |
-| Layout | <span class="status partial">Partial</span> | Flexbox subset: rows, columns, padding, gap, fixed/fit/grow with min/max, align. No wrapping or text reflow. | [#47](https://github.com/forinda/z-ui/issues/47) · [#162](https://github.com/forinda/z-ui/issues/162) |
+| Layout | <span class="status partial">Partial</span> | Flexbox subset: rows, columns, padding, gap, fixed/fit/grow with min/max, align; content whose height follows its width (wrapped text). No flex-wrap or percentages. | [#47](https://github.com/forinda/z-ui/issues/47) · [#162](https://github.com/forinda/z-ui/issues/162) · [#271](https://github.com/forinda/z-ui/pull/271) |
 | Input routing and focus | <span class="status done">Done</span> | Hover, press, click, held, focus by click and Tab/Shift+Tab, overlays that block. | [#50](https://github.com/forinda/z-ui/issues/50) · [#149](https://github.com/forinda/z-ui/issues/149) |
 | Scrolling | <span class="status done">Done</span> | Scroll offset per viewport, clipping, scrollbars (drag the thumb, press the track), overlay bars. | [#48](https://github.com/forinda/z-ui/issues/48) · [scroll.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/scroll.zig) |
 | Semantic tree | <span class="status done">Done</span> | Role, label, value, state and bounds for every widget each frame. | [#97](https://github.com/forinda/z-ui/issues/97) · [#171](https://github.com/forinda/z-ui/issues/171) |
