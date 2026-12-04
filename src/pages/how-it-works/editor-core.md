@@ -37,13 +37,37 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   16 MB (`SWALA_SYNTAX_MAX_MB`) and parses over 3 seconds (`SWALA_SYNTAX_BUDGET_MS`) get a small lexer instead,
   which colors comments, strings and numbers on the lines shown. If a grammar ever crashes swala, the next start
   colors that language with the lexer too, and says which file to delete to try the grammar again.
+- **Settings** in a `config.json` you can edit while swala runs: font, theme, tab width, line numbers, per language.
 - **Themes:** dark and light built in, or your own theme file, which can style any capture name a grammar uses
   (`keyword.control.import`) and falls back to its nearest known parent (`keyword`).
 
+## Settings
+
+swala reads `config.json` in `~/.config/swala/` (`$XDG_CONFIG_HOME/swala/` when that's set). Every setting is
+optional, and comments and trailing commas are fine:
+
+```jsonc
+{
+  "font": "JetBrains Mono, monospace", // tried left to right per character
+  "theme": "light", // dark, light, or a theme file (below)
+  "tab_width": 4, // 1 to 16
+  "line_numbers": true,
+  "languages": { "markdown": { "tab_width": 2 } },
+  "file_types": { ".jsonl": "json", "Zonfile": "zig" },
+}
+```
+
+- **Saved, applied.** swala notices when the file changes: the tab width and line numbers change at once, the font
+  and theme the next time swala starts.
+- **Mistakes don't stop it.** A file that isn't valid JSON is reported with its line and column, and the defaults are
+  used; a wrong value (a tab width of 0) is reported by its name and its default kept.
+- **From a command.** `{"set_option": {"name": "tab_width", "value": 2}}` changes an option while swala runs.
+- `$SWALA_FONT` overrides `font` for one run. `SWALA_THEME` is no longer read: use `theme`.
+
 ## Themes
 
-Pick one with `SWALA_THEME`: `dark` (the default), `light`, or the name of a file in `~/.config/swala/themes/`
-(`$XDG_CONFIG_HOME/swala/themes/` when that's set). `SWALA_THEME=mine swala notes.md` reads `mine.json`:
+Pick one with `theme` in config.json: `dark` (the default), `light`, or the name of a file in
+`~/.config/swala/themes/` (`$XDG_CONFIG_HOME/swala/themes/` when that's set). `"theme": "mine"` reads `mine.json`:
 
 ```json
 {
