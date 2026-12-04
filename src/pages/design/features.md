@@ -156,7 +156,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Single-line text field | <span class="status done">Done</span> | Caret and selection by grapheme, word moves, clipboard, input methods, scrolling. Left-to-right layout only. | [#56](https://github.com/forinda/z-ui/issues/56) · [#277](https://github.com/forinda/z-ui/pull/277) |
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
 | Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
-| Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · M5 |
+| Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · zui v0.1.0 |
 | Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.fuzzy`, after fzy), matched letters highlighted; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) |
 
 ## Accessibility
@@ -164,7 +164,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Feature | Status | Notes | Links |
 |---|---|---|---|
 | Semantic tree | <span class="status done">Done</span> | What each widget is and where; the base for screen readers. Read today by tests and the debug server. | [#97](https://github.com/forinda/z-ui/issues/97) |
-| Screen readers (AT-SPI, UIA, NSAccessibility) | <span class="status not-planned">Not planned yet</span> | A later epic, not scheduled. | [#85](https://github.com/forinda/z-ui/issues/85) |
+| Screen readers (AT-SPI, UIA, NSAccessibility) | <span class="status planned">Planned</span> | In zui v1.0: a D-Bus client and AT-SPI on Linux, UI Automation on Windows, NSAccessibility on macOS. | [#85](https://github.com/forinda/z-ui/issues/85) · [#329](https://github.com/forinda/z-ui/issues/329) · [#330](https://github.com/forinda/z-ui/issues/330) · [#331](https://github.com/forinda/z-ui/issues/331) · [#332](https://github.com/forinda/z-ui/issues/332) · zui v1.0 |
 | Keyboard navigation | <span class="status partial">Partial</span> | Tab/Shift+Tab focus; every control works from the keyboard. Arrow keys between radios and focus into popups are still to come. | [#50](https://github.com/forinda/z-ui/issues/50) |
 
 ## App plumbing
@@ -175,7 +175,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Window title | <span class="status done">Done</span> | Set from the frame (`Frame.title`). | [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
 | Multiple windows | <span class="status not-planned">Not planned yet</span> | One window per connection. Named in the design as a platform must-have; no story yet. | [Design](/design) |
 | Menus (app menu bar) | <span class="status planned">Planned</span> | Menu bar widget in zui v0.1.0; the native macOS menu bar in zui v1.0. | [#60](https://github.com/forinda/z-ui/issues/60) · [#78](https://github.com/forinda/z-ui/issues/78) |
-| Dialogs (modal) | <span class="status planned">Planned</span> | Modal widget in M5. | [#60](https://github.com/forinda/z-ui/issues/60) |
+| Dialogs (modal) | <span class="status planned">Planned</span> | Modal widget in zui v0.1.0. | [#60](https://github.com/forinda/z-ui/issues/60) |
 | File open and save dialogs | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Notifications | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Tray / status icon | <span class="status not-planned">Not planned yet</span> | No story yet. |  |

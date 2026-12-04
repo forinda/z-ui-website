@@ -59,6 +59,6 @@ It shows:
 
 ## Limits
 
-- The examples run on Linux with Wayland, as zui does today; other platforms come in M6.
+- The examples run on Linux with Wayland, as zui does today; Windows and macOS come in zui v1.0.
 - Layout is done by hand with rectangles. The flexbox layout (`Layout`) is there, and an example of it is still to
   come.
