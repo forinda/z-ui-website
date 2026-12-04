@@ -34,7 +34,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
-**What's next:** M5, the workbench: project search, docking. CFF fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
+**What's next:** M5, the workbench: git status and diffs (E21), docking. Project search is built. CFF fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
 
 ## Needed for general apps
 
@@ -131,6 +131,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Keymap file | <span class="status done">Done</span> | `keymap.json` beside `config.json`: keys and chords bound to editor commands, save/copy/cut/paste or `set_option`, `null` unbinds; layered over the defaults, bad bindings reported and left out, reloaded when it changes. | [#264](https://github.com/forinda/z-ui/issues/264) · M5 |
 | Command registry and `swala --remote` | <span class="status done">Done</span> | Every command listed with a description and a JSON Schema of its arguments; `swala --remote <command> [json]` runs one in the running swala over a Unix socket (JSON-RPC 2.0), as any author. Opening files remotely waits for several documents. | [#265](https://github.com/forinda/z-ui/issues/265) · M5 |
 | Find and replace | <span class="status done">Done</span> | Find bar (Ctrl+F, Ctrl+H): case, whole word, regex; count, highlights and scrollbar marks; replace one or all with `$1`/`${name}` groups; select every match. Searches on a worker thread, so frames keep their pace on a 1 GB file. | [#243](https://github.com/forinda/z-ui/issues/243) · [Find and replace](/how-it-works/editor-core#find-and-replace) · M5 |
+| Project search | <span class="status done">Done</span> | Ctrl+Shift+F: every file in the folder as ripgrep picks them (ignore files, hidden and binary files skipped, globs), on worker threads; results stream in, Enter opens the file at the match. Replace across files with a preview, one undo step per file, files changed since the search left alone. `search_project`, `project_results`, `replace_project` for agents. | [#244](https://github.com/forinda/z-ui/issues/244) · [Project search](/how-it-works/editor-core#project-search) · M5 |
 | Theme files | <span class="status done">Done</span> | JSON themes in the config directory (`theme` in config.json): inherit a preset or another file, name colors, set the window's colors and style any capture name, matched by its longest dotted prefix. Mistakes are logged with their place and left out. | [#257](https://github.com/forinda/z-ui/issues/257) · [Themes](/how-it-works/editor-core#themes) · M4 |
 | Syntax styles in the theme | <span class="status done">Done</span> | A colour, bold and italic for each kind of code token (keyword, string, comment... and Markdown's headings, links); every colour at 4.5:1 on the background. Any code view can use them. | [#256](https://github.com/forinda/z-ui/issues/256) · M4 |
 | Wake the loop from other threads | <span class="status done">Done</span> | `Ui.wake` from any thread; an eventfd wakes a sleeping loop on Linux. | [#52](https://github.com/forinda/z-ui/issues/52) · M4 |
