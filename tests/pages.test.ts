@@ -8,6 +8,7 @@ import { groups, sections, type SectionKey } from '../src/groups.ts'
 import { frontmatter, linkProblems, mdUnder, orderProblems, pageProblems, statusProblems } from './rules.ts'
 
 const PAGES = fileURLToPath(new URL('../src/pages/', import.meta.url))
+const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url))
 const HOME = fileURLToPath(new URL('../src/pages/index.md', import.meta.url))
 const BROKEN = fileURLToPath(new URL('./fixtures/guide/broken-page.md', import.meta.url))
 const GAP = fileURLToPath(new URL('./fixtures/order/', import.meta.url))
@@ -46,14 +47,15 @@ test('pages are ordered 1..n within each group, and every group has pages', () =
 })
 
 test('every link to a page on this site points at a page that exists', () => {
-  for (const file of mdUnder(PAGES)) assert.deepEqual(linkProblems(file, PAGES), [], file)
+  for (const file of mdUnder(PAGES)) assert.deepEqual(linkProblems(file, PAGES, PUBLIC), [], file)
 })
 
 test('the rules catch a broken page', () => {
-  const problems = [...pageProblems(BROKEN, titles('guide')), ...linkProblems(BROKEN, PAGES)].join('\n')
-  for (const rule of ['title:', 'description:', 'group:', 'order:', 'link: /guide/no-such-page']) {
+  const problems = [...pageProblems(BROKEN, titles('guide')), ...linkProblems(BROKEN, PAGES, PUBLIC)].join('\n')
+  for (const rule of ['title:', 'description:', 'group:', 'order:', 'link: /guide/no-such-page', 'link: /no-such-image.png']) {
     assert.ok(problems.includes(rule), `expected "${rule}" in:\n${problems}`)
   }
+  assert.ok(!problems.includes('/logo.svg'), problems)
 })
 
 test("the rules catch a page in another section's group", () => {

@@ -1,6 +1,6 @@
 ---
 title: "Getting started"
-description: "Build z-ui and run its tests and swala, the editor, with Zig 0.17 and nothing else; how the repository is laid out."
+description: "Build z-ui with Zig 0.17 and nothing else, run swala and the examples, and write a first app on zui: a window with text and a button."
 group: "Start"
 order: 1
 ---
@@ -11,8 +11,9 @@ z-ui is a lean, composable, cross-platform desktop UI framework in Zig, built fr
 **swala**, a code editor built on top of it.
 
 ::: warning Status
-Early design. Nothing usable yet. Progress is tracked in [milestones](https://github.com/forinda/z-ui/milestones) and
-[issues](https://github.com/forinda/z-ui/issues) (epics and stories).
+Pre-alpha: nothing is stable, and APIs change from one commit to the next. Apps run on Linux (Wayland) only; Windows
+and macOS come later. Progress is tracked in [milestones](https://github.com/forinda/z-ui/milestones) and
+[issues](https://github.com/forinda/z-ui/issues).
 :::
 
 The framework (`zui`, `src/ui/`) and swala (`src/editor/`) live together for now. Once swala is ready it moves to its
@@ -26,23 +27,135 @@ manager.
 ```sh
 git clone https://github.com/forinda/z-ui
 cd z-ui
-zig build test                 # all tests (zui + swala)
-zig build run                  # run swala
-zig build run -Ddebug-server   # swala with the debug server
-zig fmt src tools build.zig    # format; CI checks with --check
-zig build docs                 # API docs into zig-out/docs (once E0 lands)
+zig build test                        # all tests (zui + swala)
+zig build run -- README.md            # run swala on a file
+zig build run -Ddebug-server          # swala with the debug server
+zig build hello                       # run the hello example (also: todo, widgets)
+zig fmt src tools examples build.zig  # format; CI checks with --check
+zig build docs                        # API reference into zig-out/docs
 ```
+
+The API reference is also published at [forinda.github.io/z-ui](https://forinda.github.io/z-ui/).
 
 `-Ddebug-server` lets a test, a script or an agent drive the running editor over a Unix socket: see
 [Debug server](/how-it-works/debug-server).
 
-Run `zig fmt --check src tools build.zig` and `zig build test` before calling work done.
+Run `zig fmt --check src tools examples build.zig` and `zig build test` before calling work done.
+
+## Your first app
+
+A window with a line of text and a button that counts its clicks. It's
+[`examples/hello.zig`](https://github.com/forinda/z-ui/blob/main/examples/hello.zig) in the repository.
+
+Start a project and add zui to it. `zig fetch` records the commit it got, so your build stays put until you fetch
+again:
+
+```sh
+mkdir hello && cd hello
+zig init --minimal
+zig fetch --save git+https://github.com/forinda/z-ui
+```
+
+In `build.zig`, build an executable that imports the `zui` module:
+
+```zig
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const zui = b.dependency("z_ui", .{ .target = target, .optimize = optimize }).module("zui");
+
+    const exe = b.addExecutable(.{
+        .name = "hello",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "zui", .module = zui }},
+        }),
+    });
+    b.installArtifact(exe);
+    const run = b.addRunArtifact(exe);
+    b.step("run", "Run the app").dependOn(&run.step);
+}
+```
+
+Then `src/main.zig`:
+
+```zig
+const std = @import("std");
+const zui = @import("zui");
+
+/// zui logs every Wayland message at `debug`; keep the terminal quiet.
+pub const std_options: std.Options = .{ .log_level = .info };
+
+const App = struct {
+    clicks: u32 = 0,
+
+    pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        f.title = "hello";
+        const pad = f.theme.spacing.xl * f.scale;
+        const h = zui.widgets.controlHeight(f);
+
+        var buf: [64]u8 = undefined;
+        const text = switch (app.clicks) {
+            0 => "Hello from zui.",
+            1 => "Clicked once.",
+            else => try std.fmt.bufPrint(&buf, "Clicked {d} times.", .{app.clicks}),
+        };
+        try zui.widgets.label(f, .{ .x = pad, .y = pad, .w = f.width - 2 * pad, .h = h }, text, .{});
+
+        const button: zui.DrawList.Rect = .{ .x = pad, .y = pad + h + pad / 2, .w = 120 * f.scale, .h = h };
+        if (try zui.widgets.button(f, @src(), button, "Click me", .{ .kind = .primary })) app.clicks += 1;
+    }
+};
+
+pub fn main(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const env = init.environ_map;
+
+    var ui = zui.Ui.init(gpa);
+    defer ui.deinit();
+    var sans = try zui.Font.parse(zui.fonts.sans);
+    var faces = [_]zui.text.Face{.{ .font = &sans, .id = try ui.glyphs.addFont(sans) }};
+    ui.faces = &faces;
+
+    var socket_buf: [108]u8 = undefined;
+    const socket = try zui.wayland.Connection.socketPath(&socket_buf, env.get("XDG_RUNTIME_DIR"), env.get("WAYLAND_DISPLAY"));
+    var window = try zui.wayland.Window.open(gpa, try zui.wayland.Connection.connect(socket), "hello");
+    defer window.close();
+
+    var app: App = .{};
+    try ui.run(init.io, &window, &app, App.build);
+}
+```
+
+`zig build run` opens the window. The result is one static binary: zui needs no libc and no system libraries.
+
+What the code does:
+
+- **Immediate mode.** `ui.run` calls `build` whenever something changed: input, a resize, a request from another
+  thread. `build` draws the whole window from the app's state, and each widget returns what happened to it, so
+  `button` is true on the frame it's clicked. Your data stays in your struct; zui keeps only what widgets need
+  between frames (hover, focus, a text field's caret).
+- **Identity.** `@src()` names the button by its place in your code, so zui knows it's the same button from frame to
+  frame. Widgets built in a loop also take a `key` option.
+- **Pixels.** Rectangles are in pixels. The theme's spacings and text sizes are logical, so multiply them by
+  `f.scale` (2 on a HiDPI screen); `controlHeight` already does.
+- **Fonts.** Widgets draw text with `ui.faces`. zui bundles Inter (`fonts.sans`) and JetBrains Mono (`fonts.mono`)
+  and can [find system fonts](/how-it-works/font-engine).
+- **Testable.** The same app runs on a [headless window](/how-it-works/text-and-frames) with injected clicks; the
+  example's test does that.
+
+Next: the [widgets](/how-it-works/widgets) there are, and how [frames and layout](/how-it-works/text-and-frames) work.
 
 ## Layout
 
 ```text
 src/ui/     zui framework (never imports editor code)
 src/editor/ swala, the editor app
+examples/   small apps on zui, each `zig build <name>`
 tools/      generators for Unicode tables
 ```
 
@@ -52,6 +165,7 @@ full layout, file by file, and the rules the code follows.
 
 ## More
 
+- [Examples](/guide/examples): a to-do list and a tour of every widget
 - [Contributing](/guide/contributing)
 - [Code style](/guide/code-style)
 - [Writing docs](/guide/writing-docs)

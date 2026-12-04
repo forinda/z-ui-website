@@ -1,0 +1,62 @@
+---
+title: "Examples"
+description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, and a tour of every widget. What each shows and how to run it."
+group: "Start"
+order: 2
+---
+
+# Examples
+
+Each example is one file in [`examples/`](https://github.com/forinda/z-ui/tree/main/examples), run with
+`zig build <name>` (Linux, Wayland). Each comes with a test that drives it headless, clicking and typing, so they keep
+working as zui changes.
+
+## hello
+
+```sh
+zig build hello
+```
+
+A label and a button counting clicks: the app from [Getting started](/guide/getting-started), explained there line by
+line.
+
+## todo
+
+```sh
+zig build todo
+```
+
+![The todo example: a text field with an Add button, two items with checkboxes, one checked, and "1 of 2 done" in the status bar](/examples/todo.png)
+
+A to-do list: type into the field and press Enter or **Add**, check items off, and the status bar counts what's done.
+It shows:
+
+- the app owning its data (the list, the text being typed), which widgets read and change each frame;
+- a text field with a placeholder, Enter to submit;
+- one checkbox per item, told apart by a key;
+- painting the window's background (zui draws only what you build).
+
+## widgets
+
+```sh
+zig build widgets
+```
+
+![The widgets example: a Controls sidebar with buttons, a checkbox, a switch, radios and a slider, beside tabs and a panel with an open Insert popup](/examples/widgets.png)
+
+Every widget in one window: a sidebar of controls (buttons, a disabled one, a checkbox, a switch, radios, a slider
+driving a progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, and a status bar. Drag
+the divider to resize the sidebar, press Tab to walk the focus, and turn on **Light theme** to switch theme.
+
+It shows:
+
+- splitting a window into panes;
+- choosing the theme per frame;
+- wrapped text and its size;
+- a popup that closes on Escape or a click outside.
+
+## Limits
+
+- The examples run on Linux with Wayland, as zui does today; other platforms come in M6.
+- Layout is done by hand with rectangles. The flexbox layout (`Layout`) is there, and an example of it is still to
+  come.

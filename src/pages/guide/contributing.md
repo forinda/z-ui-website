@@ -29,7 +29,7 @@ You need [Zig 0.17](https://ziglang.org/download/). Nothing else: no system libr
 ```sh
 zig build test   # all tests
 zig build run    # run swala, the editor
-zig fmt src tools build.zig
+zig fmt src tools examples build.zig
 ```
 
 | Path | What |
@@ -67,7 +67,7 @@ what `zig fmt` can't check.
 ## Pull request checklist
 
 - [ ] Tests added or updated, and `zig build test` passes
-- [ ] `zig fmt --check src tools build.zig` is clean
+- [ ] `zig fmt --check src tools examples build.zig` is clean
 - [ ] Public declarations have `///` doc comments; new files have a `//!` header and the MPL header
 - [ ] Docs updated if a design decision changed ([Design](/design), README), with a matching pull request on the
   [website](https://github.com/forinda/z-ui-website) if behaviour changed (see [Writing docs](/guide/writing-docs))
