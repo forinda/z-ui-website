@@ -33,6 +33,40 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   edit reparses only what changed. Until the new parse is in, the old colors move with your edits. JSON, Zig and Markdown, with
   code blocks in Markdown highlighted in their own language. The language comes from the file's extension, else its
   first line (`#!`, or an Emacs or Vim modeline).
+- **Safe with any file.** Grammars are C code run over whatever you open, so they're kept on a leash. Files over
+  16 MB (`SWALA_SYNTAX_MAX_MB`) and parses over 3 seconds (`SWALA_SYNTAX_BUDGET_MS`) get a small lexer instead,
+  which colors comments, strings and numbers on the lines shown. If a grammar ever crashes swala, the next start
+  colors that language with the lexer too, and says which file to delete to try the grammar again.
+- **Themes:** dark and light built in, or your own theme file, which can style any capture name a grammar uses
+  (`keyword.control.import`) and falls back to its nearest known parent (`keyword`).
+
+## Themes
+
+Pick one with `SWALA_THEME`: `dark` (the default), `light`, or the name of a file in `~/.config/swala/themes/`
+(`$XDG_CONFIG_HOME/swala/themes/` when that's set). `SWALA_THEME=mine swala notes.md` reads `mine.json`:
+
+```json
+{
+  "inherits": "dark",
+  "palette": { "pink": "#f5c2e7" },
+  "ui": { "background": "#11111b", "accent": "pink" },
+  "syntax": {
+    "keyword": "pink",
+    "comment": { "italic": false },
+    "keyword.control.import": { "color": "#cba6f7", "bold": true }
+  }
+}
+```
+
+- `inherits`: `dark`, `light` or another theme file; everything the file doesn't set comes from it.
+- `palette`: names for colors, usable anywhere a color goes.
+- `ui`: the window's colors: `background`, `surface`, `text`, `text_muted`, `accent`, `caret`, `selection`,
+  `selection_unfocused`, `border`, `control`, `control_hover`, `on_accent`, `scrollbar`, `scrollbar_hot`.
+- `syntax`: a color, or `color`, `bold` and `italic`, for a kind of token (`keyword`, `string`, `comment`, `function`,
+  `type`, `heading`...) or any capture name. Colors are `#rrggbb` or `#rrggbbaa`.
+
+A mistake in the file (a key swala doesn't know, a bad color) is logged with its place, `syntax.string`, and
+left out; the rest still applies. A file that isn't JSON falls back to dark, with a warning.
 
 ## Limits
 
@@ -40,7 +74,7 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
 - Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
-  plain. Colors are fixed per theme (emphasis and bold are colors, not italic and bold), and lines with
+  plain. Colors come from the theme, but its bold and italic aren't drawn yet, and lines with
   right-to-left text are drawn plain.
 
 swala lives in this repository until it is ready for its own; its code is in
