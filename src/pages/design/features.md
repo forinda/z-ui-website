@@ -34,7 +34,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
-**What's next:** M5, the workbench: find and replace, project search, config and keymap files, docking. CFF fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
+**What's next:** M5, the workbench: project search, docking. CFF fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
 
 ## Needed for general apps
 
@@ -127,7 +127,11 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Floating layers | <span class="status done">Done</span> | Layers drawn and routed over the base by z, then push order; popups placed by their anchor, closed by Escape or a press outside. | [#49](https://github.com/forinda/z-ui/issues/49) · [#278](https://github.com/forinda/z-ui/pull/278) |
 | Theme tokens, dark and light | <span class="status done">Done</span> | Colours by role, spacing, radii and text sizes; dark and light presets held to WCAG AA contrast; every frame carries the app's theme. | [#51](https://github.com/forinda/z-ui/issues/51) · M4 |
 | Syntax safety limits | <span class="status done">Done</span> | A size cap and a time budget per parse, past which a small lexer colors comments, strings and numbers instead; a grammar that crashed swala is turned off at the next start (a flag per language in `~/.local/state/swala`). | [#259](https://github.com/forinda/z-ui/issues/259) · M4 |
-| Theme files | <span class="status done">Done</span> | JSON themes in the config directory (`SWALA_THEME`): inherit a preset or another file, name colors, set the window's colors and style any capture name, matched by its longest dotted prefix. Mistakes are logged with their place and left out. | [#257](https://github.com/forinda/z-ui/issues/257) · [Themes](/how-it-works/editor-core#themes) · M4 |
+| Config file | <span class="status done">Done</span> | `config.json` in the config directory, comments and trailing commas allowed: font, theme, tab width, line numbers, per-language tab width, file types. Reloaded when it changes; `set_option` changes options from a command. | [#263](https://github.com/forinda/z-ui/issues/263) · M5 |
+| Keymap file | <span class="status done">Done</span> | `keymap.json` beside `config.json`: keys and chords bound to editor commands, save/copy/cut/paste or `set_option`, `null` unbinds; layered over the defaults, bad bindings reported and left out, reloaded when it changes. | [#264](https://github.com/forinda/z-ui/issues/264) · M5 |
+| Command registry and `swala --remote` | <span class="status done">Done</span> | Every command listed with a description and a JSON Schema of its arguments; `swala --remote <command> [json]` runs one in the running swala over a Unix socket (JSON-RPC 2.0), as any author. Opening files remotely waits for several documents. | [#265](https://github.com/forinda/z-ui/issues/265) · M5 |
+| Find and replace | <span class="status done">Done</span> | Find bar (Ctrl+F, Ctrl+H): case, whole word, regex; count, highlights and scrollbar marks; replace one or all with `$1`/`${name}` groups; select every match. Searches on a worker thread, so frames keep their pace on a 1 GB file. | [#243](https://github.com/forinda/z-ui/issues/243) · [Find and replace](/how-it-works/editor-core#find-and-replace) · M5 |
+| Theme files | <span class="status done">Done</span> | JSON themes in the config directory (`theme` in config.json): inherit a preset or another file, name colors, set the window's colors and style any capture name, matched by its longest dotted prefix. Mistakes are logged with their place and left out. | [#257](https://github.com/forinda/z-ui/issues/257) · [Themes](/how-it-works/editor-core#themes) · M4 |
 | Syntax styles in the theme | <span class="status done">Done</span> | A colour, bold and italic for each kind of code token (keyword, string, comment... and Markdown's headings, links); every colour at 4.5:1 on the background. Any code view can use them. | [#256](https://github.com/forinda/z-ui/issues/256) · M4 |
 | Wake the loop from other threads | <span class="status done">Done</span> | `Ui.wake` from any thread; an eventfd wakes a sleeping loop on Linux. | [#52](https://github.com/forinda/z-ui/issues/52) · M4 |
 
