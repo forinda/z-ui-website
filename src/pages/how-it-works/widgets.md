@@ -105,8 +105,9 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 
 - The text field has no undo, password masking or caret blink, and lays out left to right.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
-- Menus have no submenus ([#338](https://github.com/forinda/z-ui/issues/338)), and no keyboard way to open them: F10
-  or Alt for the menu bar, the Menu key for a context menu ([#339](https://github.com/forinda/z-ui/issues/339)).
+- Menus have no submenus ([#338](https://github.com/forinda/z-ui/issues/338)). A dropdown opens from the keyboard
+  (Space, Enter, Down), but the menu bar and context menus don't yet: F10 or Alt for the menu bar, the Menu key for a
+  context menu ([#339](https://github.com/forinda/z-ui/issues/339)).
   Tooltips show for the pointer, not for keyboard focus ([#340](https://github.com/forinda/z-ui/issues/340)).
 - List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
