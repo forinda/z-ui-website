@@ -19,7 +19,9 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 
 - **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
   it (selections, undo and redo, copy and paste, input methods) and saves it.
-- **Not yet:** Windows, macOS, widgets beyond the scrollbar, and everything in the gap list below.
+- **Widgets:** labels, buttons, checkboxes, switches, radios, sliders, progress bars, a text field, popups, split
+  panes, tabs, panels and a status bar.
+- **Not yet:** Windows, macOS, lists and trees, menus and dialogs, and everything in the gap list below.
 
 | Milestone | Closed | Open |
 |---|---|---|
@@ -27,7 +29,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 | [M2 Scroll and cursor](https://github.com/forinda/z-ui/milestone/2) | 23 | 0 |
 | [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 29 | 1 |
 | [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 3 | 6 |
-| [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 2 | 13 |
+| [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 7 | 8 |
 | [M6 Cross-platform](https://github.com/forinda/z-ui/milestone/6) | 0 | 10 |
 
 Counts of stories, as of December 2026. M1 and M2 are done.
@@ -40,15 +42,13 @@ fonts, ligatures, line wrapping, reflowing layout and bidirectional text are bui
 
 What blocks an app that isn't swala, roughly in the order it would hit you:
 
-- **Widgets.** Only the scrollbar exists. No label, button, checkbox, radio, slider, text field, list, tree, tabs,
-  split panes, dropdown, menus, modal dialogs or tooltips (M5).
-- **Floating layers.** No popups, menus or tooltips above other content (M5).
+- **Widgets.** The basics are built (labels to text fields, popups, split panes and tabs; see
+  [Widgets](/how-it-works/widgets)). No list, tree, dropdown, menus, modal dialogs or tooltips yet (M5).
 - **Windows and macOS.** Linux on Wayland is the only platform (M6). No X11, no Web.
 - **Multiple windows.** One window per app; no story yet.
 - **File dialogs, notifications, tray icons.** No story yet.
 - **Following the desktop's dark or light setting.** Theme tokens and both presets exist; the app picks one.
-- **Text layout.** No complex-script shaping (Arabic joining, Indic reordering, mark positioning); no text widget
-  yet that wraps itself (wrapping and reflowing layout exist, M4).
+- **Text layout.** No complex-script shaping (Arabic joining, Indic reordering, mark positioning).
 - **Drag and drop**, and clipboard formats beyond text. No story yet.
 - **Accessibility.** The semantic tree exists; no screen reader sees it yet (later epic).
 - **Packaging.** No installers or app bundles (later epic, macOS bundle in M6).
@@ -122,10 +122,10 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Frame loop and per-frame arena | <span class="status done">Done</span> | Input → build → layout → draw list → render → present. | [#44](https://github.com/forinda/z-ui/issues/44) · [#46](https://github.com/forinda/z-ui/issues/46) · [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
 | Widget IDs and state | <span class="status done">Done</span> | Stable IDs from `@src()` and a key; state kept across frames, dropped when unused. | [#45](https://github.com/forinda/z-ui/issues/45) · [store.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/store.zig) |
 | Layout | <span class="status partial">Partial</span> | Flexbox subset: rows, columns, padding, gap, fixed/fit/grow with min/max, align; content whose height follows its width (wrapped text). No flex-wrap or percentages. | [#47](https://github.com/forinda/z-ui/issues/47) · [#162](https://github.com/forinda/z-ui/issues/162) · [#271](https://github.com/forinda/z-ui/pull/271) |
-| Input routing and focus | <span class="status done">Done</span> | Hover, press, click, held, focus by click and Tab/Shift+Tab, overlays that block. | [#50](https://github.com/forinda/z-ui/issues/50) · [#149](https://github.com/forinda/z-ui/issues/149) |
+| Input routing and focus | <span class="status done">Done</span> | Hover, press, click, held, focus by click and Tab/Shift+Tab, overlays that block; keys and text go to the widget focused when each came. | [#50](https://github.com/forinda/z-ui/issues/50) · [#149](https://github.com/forinda/z-ui/issues/149) |
 | Scrolling | <span class="status done">Done</span> | Scroll offset per viewport, clipping, scrollbars (drag the thumb, press the track), overlay bars. | [#48](https://github.com/forinda/z-ui/issues/48) · [scroll.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/scroll.zig) |
 | Semantic tree | <span class="status done">Done</span> | Role, label, value, state and bounds for every widget each frame. | [#97](https://github.com/forinda/z-ui/issues/97) · [#171](https://github.com/forinda/z-ui/issues/171) |
-| Floating layers | <span class="status planned">Planned</span> | Popups, tooltips and menus above the rest (z-order). | [#49](https://github.com/forinda/z-ui/issues/49) · M5 |
+| Floating layers | <span class="status done">Done</span> | Layers drawn and routed over the base by z, then push order; popups placed by their anchor, closed by Escape or a press outside. | [#49](https://github.com/forinda/z-ui/issues/49) · [#278](https://github.com/forinda/z-ui/pull/278) |
 | Theme tokens, dark and light | <span class="status done">Done</span> | Colours by role, spacing, radii and text sizes; dark and light presets held to WCAG AA contrast; every frame carries the app's theme. | [#51](https://github.com/forinda/z-ui/issues/51) · M4 |
 | Wake the loop from other threads | <span class="status done">Done</span> | `Ui.wake` from any thread; an eventfd wakes a sleeping loop on Linux. | [#52](https://github.com/forinda/z-ui/issues/52) · M4 |
 
@@ -133,11 +133,11 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 
 | Feature | Status | Notes | Links |
 |---|---|---|---|
-| Scrollbar and scroll view | <span class="status done">Done</span> | The only widget so far. | [#57](https://github.com/forinda/z-ui/issues/57) |
-| Label, icon, image, spacer, separator | <span class="status planned">Planned</span> |  | [#54](https://github.com/forinda/z-ui/issues/54) · M5 |
-| Button, checkbox, toggle, radio, slider, progress | <span class="status planned">Planned</span> |  | [#55](https://github.com/forinda/z-ui/issues/55) · M5 |
-| Single-line text field | <span class="status planned">Planned</span> | Selection, clipboard, IME. swala's editor view is its own code, not a reusable widget. | [#56](https://github.com/forinda/z-ui/issues/56) · M5 |
-| Split pane, tabs, panel, status bar | <span class="status planned">Planned</span> |  | [#58](https://github.com/forinda/z-ui/issues/58) · M5 |
+| Scrollbar and scroll view | <span class="status done">Done</span> | Drag the thumb, press the track, overlay bars. | [#57](https://github.com/forinda/z-ui/issues/57) |
+| Label, icon, image, spacer, separator | <span class="status done">Done</span> | Labels cut with an ellipsis or wrapped, in their paragraph's direction; sizes for layout. | [#54](https://github.com/forinda/z-ui/issues/54) · [#274](https://github.com/forinda/z-ui/pull/274) |
+| Button, checkbox, toggle, radio, slider, progress | <span class="status done">Done</span> | WAI-ARIA keys; focus ring; disabled. | [#55](https://github.com/forinda/z-ui/issues/55) · [#276](https://github.com/forinda/z-ui/pull/276) |
+| Single-line text field | <span class="status done">Done</span> | Caret and selection by grapheme, word moves, clipboard, input methods, scrolling. Left-to-right layout only. | [#56](https://github.com/forinda/z-ui/issues/56) · [#277](https://github.com/forinda/z-ui/pull/277) |
+| Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
 | Virtualized list and tree view | <span class="status planned">Planned</span> |  | [#59](https://github.com/forinda/z-ui/issues/59) · M5 |
 | Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · M5 |
 | Command palette | <span class="status planned">Planned</span> | Fuzzy filter. | [#61](https://github.com/forinda/z-ui/issues/61) · M5 |
@@ -148,7 +148,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 |---|---|---|---|
 | Semantic tree | <span class="status done">Done</span> | What each widget is and where; the base for screen readers. Read today by tests and the debug server. | [#97](https://github.com/forinda/z-ui/issues/97) |
 | Screen readers (AT-SPI, UIA, NSAccessibility) | <span class="status not-planned">Not planned yet</span> | A later epic, not scheduled. | [#85](https://github.com/forinda/z-ui/issues/85) |
-| Keyboard navigation | <span class="status partial">Partial</span> | Tab/Shift+Tab focus works; widgets to focus are still to come. | [#50](https://github.com/forinda/z-ui/issues/50) |
+| Keyboard navigation | <span class="status partial">Partial</span> | Tab/Shift+Tab focus; every control works from the keyboard. Arrow keys between radios and focus into popups are still to come. | [#50](https://github.com/forinda/z-ui/issues/50) |
 
 ## App plumbing
 
