@@ -27,12 +27,17 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
+- **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
+  thread of its own: typing never waits for it. Only the lines on screen are highlighted, so a big file costs no more
+  than a small one. Until the new parse is in, the old colors move with your edits.
 
 ## Limits
 
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
+- Highlighting knows JSON only, picked by the `.json` extension; Zig and Markdown come next. Colors are fixed per
+  theme, and lines with right-to-left text are drawn plain.
 
 swala lives in this repository until it is ready for its own; its code is in
 [`src/editor/`](https://github.com/forinda/z-ui/tree/main/src/editor).
