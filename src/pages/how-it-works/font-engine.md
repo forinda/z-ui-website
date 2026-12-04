@@ -402,7 +402,8 @@ operator we don't run) is cached as having no ink and the rest of the frame draw
 
 The rasterizer takes lines and quadratics, so `Quadratics` splits each cubic into quadratic pieces. One quadratic is
 off from a cubic by at most √3/36 · |p₃ − 3c₂ + 3c₁ − p₀|, and n pieces divide that by n³, so the converter picks the
-smallest n that keeps the error within 0.2 font units (a fiftieth of a pixel at 100 px per em), up to 16.
+smallest n that keeps the error within 0.2 font units, up to 16: 0.2 × size ÷ units per em pixels, a fiftieth of a
+pixel for a 1000-unit em at 100 px.
 
 A CFF glyph has no box of its own (computing one means running its charstring), so `glyphBox` returns the font's
 box from `head`: damage areas are a little larger than they need be.

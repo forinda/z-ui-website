@@ -33,10 +33,8 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
 **What's next:** M3's last story (the getting started guide), then the rest of M4: tree-sitter highlighting and
-themes. CFF fonts, ligatures, line wrapping and bidirectional text are in review
-([#268](https://github.com/forinda/z-ui/pull/268), [#269](https://github.com/forinda/z-ui/pull/269),
-[#270](https://github.com/forinda/z-ui/pull/270), [#271](https://github.com/forinda/z-ui/pull/271) and the bidi pull
-request for [#167](https://github.com/forinda/z-ui/issues/167)).
+themes, and carets on swala lines with right-to-left text ([#272](https://github.com/forinda/z-ui/issues/272)). CFF
+fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
 
 ## Needed for general apps
 
@@ -102,7 +100,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | UTF-8 and grapheme clusters | <span class="status done">Done</span> | UAX #29, Unicode 17, checked against the Unicode test file. | [#38](https://github.com/forinda/z-ui/issues/38) · [Text and frames](/how-it-works/text-and-frames) |
 | Measuring, shaped runs, hit testing | <span class="status done">Done</span> | Text width, glyph runs with a cache, caret and selection by grapheme. | [#39](https://github.com/forinda/z-ui/issues/39) · [#41](https://github.com/forinda/z-ui/issues/41) · [#42](https://github.com/forinda/z-ui/issues/42) |
 | Line breaking and wrapping | <span class="status done">Done</span> | UAX #14, all default rules, Unicode 17, checked against the Unicode test file; greedy wrapping to a width with hanging spaces and emergency breaks. No dictionary breaking for Thai, Lao, Khmer, Myanmar. | [#40](https://github.com/forinda/z-ui/issues/40) · [#270](https://github.com/forinda/z-ui/pull/270) · [Text and frames](/how-it-works/text-and-frames#line-breaks-linebreakzig) |
-| Bidirectional text | <span class="status done">Done</span> | UAX #9, Unicode 17, checked against the Unicode test file; runs in visual order with mirrored brackets; carets with two places at a direction change, selections as several spans. Complex-script shaping (Arabic, Indic) and colour emoji are non-goals for now. | [#167](https://github.com/forinda/z-ui/issues/167) · [Text and frames](/how-it-works/text-and-frames#right-to-left-bidizig) |
+| Bidirectional text | <span class="status done">Done</span> | UAX #9, Unicode 17, checked against the Unicode test file; runs in visual order with mirrored brackets; carets with two places at a direction change, selections as several spans. swala still places carets by column on such lines ([#272](https://github.com/forinda/z-ui/issues/272)). Complex-script shaping (Arabic, Indic) and colour emoji are non-goals for now. | [#167](https://github.com/forinda/z-ui/issues/167) · [#273](https://github.com/forinda/z-ui/pull/273) · [Text and frames](/how-it-works/text-and-frames#right-to-left-bidizig) |
 
 ## Input
 

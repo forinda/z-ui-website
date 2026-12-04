@@ -222,6 +222,8 @@ its first glyph's x to the next cluster's (the last one to the run's width).
   start; past the end, the end of the line.
 - `carets(run, text, at)`: the caret's x, and a second place for it where the direction changes (see below).
 - `hit(run, text, x)`: the place a click at `x` lands on: the nearest cluster, then the half of it the click is in.
+  It is a `Place`: the byte, and whether the caret shows at the trailing edge of the cluster before it, so
+  `caretAt(run, text, place)` draws it where the click was, also where the direction changes.
 - `selection(gpa, run, text, a, b)`: the spans on screen between two carets, in either order, merged where they
   touch.
 
@@ -259,7 +261,8 @@ passes.
 than `max_width`. It is greedy, as browsers and editors are: take break opportunities while the line fits, end it at
 the last one that did. Spaces at a line's end hang past the width and don't count toward it; a newline always ends a
 line. A word wider than the whole width is cut between grapheme clusters (an emergency break), at least one cluster
-per line, so wrapping always moves on.
+per line, so wrapping always moves on: a single cluster wider than `max_width` gets a line of its own, wider than
+`max_width`.
 
 Widths come from prefix sums of the glyphs' advances in text order, so they are right for right-to-left text too,
 whose glyphs are drawn in another order.
@@ -271,7 +274,8 @@ Hebrew and Arabic read right to left, and mixed with Latin or numbers each piece
 Algorithm](https://www.unicode.org/reports/tr9/tr9-52.html) (UAX #9) sorts this out in two steps:
 
 1. **Levels.** `bidi.resolve` gives every character an embedding level: even is left to right, odd right to left.
-   The paragraph's level comes from its first strong letter. Explicit marks (embeddings, overrides, isolates) push
+   The paragraph's level comes from its first strong letter, unless the caller fixes it (swala does: code reads
+   left to right). A paragraph separator starts a new paragraph. Explicit marks (embeddings, overrides, isolates) push
    levels up; weak characters (numbers, separators) and neutral ones (spaces, punctuation) take the direction of
    what is around them; paired brackets take one direction for both (rule N0).
 2. **Order.** `bidi.reorder` turns a line's levels into display order: from the highest level down to the lowest
@@ -282,8 +286,8 @@ character classes, bracket pairs and mirrors are generated tables (`tools/gen_bi
 Unicode's `BidiCharacterTest.txt` pass.
 
 `run.shape` resolves the levels when the text has right-to-left characters (left-to-right text skips all of it),
-shapes each stretch of one level and face on its own (no kerning across a direction change), then places the glyphs
-in visual order. Each glyph keeps its `level` and its source byte, which is what hit testing reads.
+shapes each stretch of one level and face on its own (no kerning across a direction change; within a right-to-left
+stretch, pairs are kerned as they show), then places the glyphs in visual order. Each glyph keeps its `level` and its source byte, which is what hit testing reads.
 
 ## A frame: `Ui.zig`
 
@@ -508,7 +512,10 @@ These are marked with `ponytail:` comments in the code:
   at the bounds' corner (`layout.zig`).
 - Line breaking has no dictionaries: Thai, Lao, Khmer and Myanmar words don't break inside (`linebreak.zig`).
   Wrapping is greedy, without hyphenation (`wrap.zig`).
-- Each line is its own bidi paragraph, and its direction always comes from its text (`run.zig`).
+- L1 treats a run's end as a line's end: text is wrapped first, then each line resolved on its own, so a wrapped
+  line's direction comes from the line, not its paragraph (`bidi.zig`).
+- swala places carets, selections and clicks by column, which doesn't match lines with right-to-left text
+  ([#272](https://github.com/forinda/z-ui/issues/272), `view.zig`).
 
 Limits that follow from the code without a `ponytail:` comment:
 
@@ -519,8 +526,7 @@ Limits that follow from the code without a `ponytail:` comment:
 ## What comes next
 
 Layout is solved by whoever builds the frame, then drawn: widgets don't yet lay themselves out into a shared tree.
-The [roadmap](/design/roadmap) lists what follows: in E6, widgets built on the layout engine, text fields and labels
-that wrap among them.
+The [roadmap](/design/roadmap) lists what follows: in E6, widgets built on the layout engine.
 
 ## Specs
 
