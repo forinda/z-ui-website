@@ -40,15 +40,16 @@ export function pageProblems(file: string, groups: readonly string[] | null): st
   return problems
 }
 
-/** Links to pages on this site (`](/...)`) whose page doesn't exist under `pagesDir`. */
-export function linkProblems(file: string, pagesDir: string): string[] {
+/** Links to this site (`](/...)`) with neither a page under `pagesDir` nor a file under `publicDir` (images). */
+export function linkProblems(file: string, pagesDir: string, publicDir: string): string[] {
   return [...prose(body(readFileSync(file, 'utf8'))).matchAll(/\]\((\/[^)#\s]*)/g)]
     .map((m) => m[1]!.replace(/\/$/, ''))
     .filter((route) => {
       const page = route === '' ? 'index' : route.slice(1)
+      if (/\.\w+$/.test(page)) return !existsSync(join(publicDir, page))
       return !existsSync(join(pagesDir, `${page}.md`)) && !existsSync(join(pagesDir, page, 'index.md'))
     })
-    .map((route) => `link: ${route} has no page`)
+    .map((route) => `link: ${route} has no page or file`)
 }
 
 /** Pages of each group ordered 1..n with no gaps or repeats. */

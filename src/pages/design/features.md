@@ -174,6 +174,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | CI on Linux, Windows, macOS | <span class="status done">Done</span> | `zig build test` on all three. | [#2](https://github.com/forinda/z-ui/issues/2) |
 | API reference (autodoc) | <span class="status done">Done</span> | `zig build docs`, published at [forinda.github.io/z-ui](https://forinda.github.io/z-ui/). | [#3](https://github.com/forinda/z-ui/issues/3) · M3 |
 | Getting started guide | <span class="status done">Done</span> | A first app on zui, from `zig fetch` to a window; the code is `examples/hello.zig`, tested. | [#81](https://github.com/forinda/z-ui/issues/81) · [Getting started](/guide/getting-started) · M3 |
+| Example gallery | <span class="status done">Done</span> | `todo` (a to-do list) and `widgets` (every widget in one window) beside `hello`, each tested headless. | [#83](https://github.com/forinda/z-ui/issues/83) · [Examples](/guide/examples) · M3 |
 | Example gallery | <span class="status planned">Planned</span> | Hello is in; a widgets demo and a mini editor come next. | [#83](https://github.com/forinda/z-ui/issues/83) · M5 |
 
 ## Packaging

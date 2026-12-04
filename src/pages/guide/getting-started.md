@@ -30,7 +30,7 @@ cd z-ui
 zig build test                        # all tests (zui + swala)
 zig build run -- README.md            # run swala on a file
 zig build run -Ddebug-server          # swala with the debug server
-zig build hello                       # run the hello example
+zig build hello                       # run the hello example (also: todo, widgets)
 zig fmt src tools examples build.zig  # format; CI checks with --check
 zig build docs                        # API reference into zig-out/docs
 ```
@@ -165,6 +165,7 @@ full layout, file by file, and the rules the code follows.
 
 ## More
 
+- [Examples](/guide/examples): a to-do list and a tour of every widget
 - [Contributing](/guide/contributing)
 - [Code style](/guide/code-style)
 - [Writing docs](/guide/writing-docs)
