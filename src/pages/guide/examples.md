@@ -45,7 +45,8 @@ zig build widgets
 ![The widgets example: a Controls sidebar with buttons, a checkbox, a switch, radios and a slider, beside tabs and a panel with an open Insert popup](/examples/widgets.png)
 
 Every widget in one window: a sidebar of controls (buttons, a disabled one, a checkbox, a switch, radios, a slider
-driving a progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, and a status bar. Drag
+driving a progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, and a status bar. The
+**Files** tab holds a small file tree to open and close with clicks or the arrow keys. Drag
 the divider to resize the sidebar, press Tab to walk the focus, and turn on **Light theme** to switch theme.
 
 It shows:
@@ -53,7 +54,8 @@ It shows:
 - splitting a window into panes;
 - choosing the theme per frame;
 - wrapped text and its size;
-- a popup that closes on Escape or a click outside.
+- a popup that closes on Escape or a click outside;
+- a tree built on the virtualized list.
 
 ## Limits
 

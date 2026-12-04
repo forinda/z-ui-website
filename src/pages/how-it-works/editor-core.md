@@ -27,6 +27,10 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
 - **Find and replace** (Ctrl+F, Ctrl+H), on a worker thread: typing stays smooth on a 1 GB file (below).
+- **Project search** (Ctrl+Shift+F): every file in the folder, as ripgrep picks them, on worker threads; replace
+  across files with a preview ([below](#project-search)).
+- **Command palette** (Ctrl+Shift+P): type a few letters of a command (`selall` finds `select_all`), see its key,
+  press Enter to run it.
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
@@ -88,7 +92,7 @@ swala --remote save
   your caret, and your Ctrl+Z never undoes its work.
 - **Works while hidden.** Commands run even when the window is minimized.
 
-Not yet: opening another file this way (swala shows one file for now).
+Not yet: opening a file this way (project search opens files; swala shows one at a time).
 
 ## Find and replace
 
@@ -114,6 +118,45 @@ with a replacement field.
 The same actions are commands (`find`, `find_next`, `replace_all`, ...), so `swala --remote` and `keymap.json`
 reach them too; `open_find` and `open_replace` bind keys to the bar.
 
+## Project search
+
+Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in. With a
+one-line selection, the selection is the query; otherwise the last query is selected, ready to type over.
+
+- **Which files:** those ripgrep would search. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, hidden
+  files and binary files are skipped. The files field narrows it: `*.zig` keeps only those, `!vendor` leaves a
+  folder out.
+- **Options:** match case, whole word and regular expressions, as in the find bar.
+- **Results** stream in as worker threads find them, grouped by file, each with its line. Typing starts a new search
+  and stops the old one, so the window never waits. Files you have open are searched as you see them, unsaved edits
+  included.
+- **Open a result:** Up and Down move through the matches, Enter (or a click) opens the file with the match
+  selected. Files you open stay open, with their edits, when you move to another.
+- **Replace across files:** type a replacement and every row shows the change next to the match (`$1` and
+  `${name}` fill from groups). Replace all (Ctrl+Alt+Enter) changes each file in one undo step. A file that changed
+  since the search, on disk or in its buffer, is left alone and counted. Files with no unsaved edits are saved.
+- **Speed:** on a release build, 19,500 files (234 MB) take 0.08 s with no matches, about twice ripgrep's time.
+
+| Keys | Where | Does |
+|---|---|---|
+| Ctrl+Shift+F | anywhere | open the panel |
+| Up, Down | query | previous, next match |
+| Enter | query | open the selected match |
+| Ctrl+Alt+Enter | query, replacement | replace all |
+| Escape | panel | close it and stop the search |
+
+Agents use the same search: `search_project` (`query`, `regex`, `case_sensitive`, `whole_word`, `files`) starts
+it and returns at once. `project_results` answers with the matches so far (path, line, column and text), `searched`
+(files searched), `more` (matches past the cap, not listed) and `done`: while `done` is false, the search is still
+running and more matches may come, so call it again. `replace_project` (`with`) needs a finished search; it answers
+with what it changed and what it left alone:
+
+```sh
+swala --remote search_project '{"query": "TODO", "files": "*.zig"}'
+swala --remote project_results   # {"done": false, ...}: still searching, ask again
+swala --remote project_results   # {"done": true, "searched": 412, "more": 0, "matches": [...]}
+```
+
 ## Key bindings
 
 `keymap.json`, beside `config.json`, changes the default keys: name the keys, then what they do.
@@ -129,6 +172,8 @@ reach them too; `open_find` and `open_replace` bind keys to the bar.
 ```
 
 - Keys not named keep their defaults.
+- `"open_palette"` binds a key to the command palette (Ctrl+Shift+P by default). The palette offers the commands
+  that need no arguments and shows each one's key.
 - Saved, applied: swala reloads the file when it changes.
 - A binding swala can't use (keys it doesn't know, a command that doesn't exist, wrong arguments) is reported and
   left out; the rest still apply. So is a binding that could never run: with `ctrl+k ctrl+c` bound, `ctrl+k` alone
@@ -168,6 +213,9 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
 - Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file.
+- Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
+  10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
+  preview fills groups from the match's line only.
   Scrollbar marks are placed by byte, so they drift on files whose lines differ much in length.
 - Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
   plain. Colors come from the theme, but its bold and italic aren't drawn yet, and lines with

@@ -123,6 +123,23 @@ Story ↔ milestone assignment lives on GitHub (milestone pages).
 - "How it works" note per layer (Wayland, rasterizer, font engine, layout)
 - Example gallery (hello, widgets demo, mini editor)
 
+## E20 — Performance: speed everywhere
+Speed is a consideration in every epic; this one gives it numbers. Each part gets a benchmark and a budget.
+- Benchmark harness: `zig build bench`, results as JSON
+- Budgets in CI: a change slower than `main` fails
+- Startup to first frame
+- Frame time while typing and scrolling, at 4K, on big files
+- Numbers readable from outside (debug server `stats`)
+
+## E21 — Git, from scratch `area:editor`
+swala reads repositories itself (no libgit2) and must not lose to the `git` CLI on a big repository.
+- Repository reader: refs, loose objects, packfiles, the index
+- Status: index against the working tree, untracked files through the project search's walk
+- Diff engine: Myers and histogram, word diffs
+- Gutter marks for changes since HEAD, live as you type
+- Diff view, inline and side by side
+- Later: staging hunks, blame
+
 ## Later (epics opened, not scheduled)
 - E11 GPU renderer (Vulkan/Metal/D3D) `area:render`
 - E12 Accessibility (AT-SPI, UIA, NSAccessibility) `area:a11y`
