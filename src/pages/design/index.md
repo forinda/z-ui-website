@@ -47,7 +47,12 @@ control beat time-to-market.
 ## Constraints
 - Zig 0.17. Only OS-provided interfaces are used: Wayland wire protocol over a
   Unix socket (no libwayland), Win32/GDI, Cocoa via the Objective-C runtime.
-- Only third-party C dependency allowed: tree-sitter (editor, later).
+- One third-party dependency: tree-sitter, for swala only. Its C runtime and grammars are vendored at pinned
+  versions and built from source by Zig; libc is linked into swala and nothing else. zui stays free of
+  dependencies and of libc. Chosen after measuring it on Zig's standard library
+  ([#251](https://github.com/forinda/z-ui/issues/251)): reparsing after an edit takes a few milliseconds and
+  highlighting the visible lines a fraction of one, parses can be cancelled at once, and it reads the rope in
+  place. Trees take about 35 times the text in memory, so big files get a size cap and a simple fallback.
 - License: MPL-2.0 (file-level copyleft, notices must be kept, commercial use allowed).
 
 ## Approaches considered
