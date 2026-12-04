@@ -20,6 +20,8 @@ zig build bench > results.jsonl      # keep the numbers
 
 - **Always a release build,** whatever `-Doptimize` says: debug numbers mislead.
 - **Headless:** the editor's real view in a window with no screen, 1920×1080. No compositor needed.
+- **Frames are timed as the frame loop times them:** build, render and present (zui keeps them in
+  `Ui.last_frame`), with the file's lines already counted.
 - **Warm-up runs, then samples.** Each benchmark reports the median of its samples (one slow run moves it
   little), the fastest and slowest, and the spread: how much the samples agree.
 - **One JSON line per result** on stdout (`name`, `metric`, `value`, `unit`, `runs`, `min`, `max`, `spread`), a table
@@ -47,13 +49,13 @@ An 11th-gen Intel Core i7-1185G7 (8 threads), Linux, December 2026:
 
 | Benchmark | Median |
 |---|---|
-| Typing, 1 MB / 100 MB / 1 GB | 3.3 / 3.0 / 3.0 ms a frame |
-| Scrolling a page, any size | 16 ms a frame |
-| Startup, 1 MB file | 43 ms |
+| Typing, 1 MB / 100 MB / 1 GB | 3.0 / 2.9 / 3.5 ms a frame |
+| Scrolling a page, any size | 16 to 17 ms a frame |
+| Startup, 1 MB file | 44 ms |
 | Heap, 1 GB file open / after 1,000 edits | 13 KB / 529 KB |
-| Find, literal / regex | 280 / 42 MB/s |
-| Project search, 5,000 files | 632 ms (165,000 matches) |
-| Reparse after an edit, 1 MB | 22 ms |
+| Find, literal / regex | 270 / 42 MB/s |
+| Project search, 5,000 files | 686 ms (165,000 matches) |
+| Reparse after an edit, 1 MB | 26 ms |
 
 Typing costs the same on a 1 GB file as on a 1 MB one. Scrolling a page takes a whole frame at 60 Hz, and find is
 far from memory speed. Those are the first targets.
