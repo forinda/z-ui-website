@@ -16,8 +16,8 @@ and macOS come later. Progress is tracked in [milestones](https://github.com/for
 [issues](https://github.com/forinda/z-ui/issues).
 :::
 
-The framework (`zui`, `src/ui/`) and swala (`src/editor/`) live together for now. Once swala is ready it moves to its
-own repo; zui stays here.
+This repository holds the framework (`zui`, `src/ui/`) and its examples. swala, the editor, lives in its own:
+[forinda/swala](https://github.com/forinda/swala).
 
 ## Build
 
@@ -27,9 +27,7 @@ manager.
 ```sh
 git clone https://github.com/forinda/z-ui
 cd z-ui
-zig build test                        # all tests (zui + swala)
-zig build run -- README.md            # run swala on a file
-zig build run -Ddebug-server          # swala with the debug server
+zig build test                        # all tests (zui and the examples)
 zig build hello                       # run the hello example (also: todo, widgets)
 zig fmt src tools examples build.zig  # format; CI checks with --check
 zig build docs                        # API reference into zig-out/docs
@@ -37,7 +35,7 @@ zig build docs                        # API reference into zig-out/docs
 
 The API reference is also published at [forinda.github.io/z-ui](https://forinda.github.io/z-ui/).
 
-`-Ddebug-server` lets a test, a script or an agent drive the running editor over a Unix socket: see
+An app can turn on zui's debug server, so a test, a script or an agent drives it over a Unix socket: see
 [Debug server](/how-it-works/debug-server).
 
 Run `zig fmt --check src tools examples build.zig` and `zig build test` before calling work done.
@@ -153,8 +151,7 @@ Next: the [widgets](/how-it-works/widgets) there are, and how [frames and layout
 ## Layout
 
 ```text
-src/ui/     zui framework (never imports editor code)
-src/editor/ swala, the editor app
+src/ui/     zui framework
 examples/   small apps on zui, each `zig build <name>`
 tools/      generators for Unicode tables
 ```

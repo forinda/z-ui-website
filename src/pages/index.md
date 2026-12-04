@@ -27,11 +27,11 @@ Everything is written in Zig and talks directly to the OS:
 - **Text:** its own font engine: TrueType and OpenType parsing, rasterization, kerning, ligatures.
 - **UI:** an immediate-style API, state kept by stable ID, flexbox-like layout.
 
-## Two parts, one repository
+## Two parts
 
-- **zui** (`src/ui/`) is the framework. It never imports editor code.
-- **swala** (`src/editor/`) is the editor, the product that drives the framework: every milestone ends in something
-  usable in the editor. Once it's ready it moves to its own repository and depends on zui as a package.
+- **zui** ([forinda/z-ui](https://github.com/forinda/z-ui)) is the framework, a Zig package any app can use.
+- **swala** ([forinda/swala](https://github.com/forinda/swala)) is the editor, the product that drives the framework.
+  It builds on zui as a package, like any app.
 
 ## Try it
 
@@ -40,8 +40,8 @@ z-ui needs Zig 0.17 and nothing else: no other tools, no system libraries.
 ```sh
 git clone https://github.com/forinda/z-ui
 cd z-ui
-zig build test   # all tests (zui and swala)
-zig build run    # run swala
+zig build test   # all tests
+zig build hello  # a first app (also: todo, widgets)
 ```
 
 [Getting started →](/guide/getting-started)

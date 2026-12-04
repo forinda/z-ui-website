@@ -28,20 +28,20 @@ You need [Zig 0.17](https://ziglang.org/download/). Nothing else: no system libr
 
 ```sh
 zig build test   # all tests
-zig build run    # run swala, the editor
+zig build hello  # run an example (hello, todo, widgets)
 zig fmt src tools examples build.zig
 ```
 
 | Path | What |
 |---|---|
-| `src/ui/` | zui, the framework. Never imports `src/editor/` |
+| `src/ui/` | zui, the framework |
 | `src/ui/platform/wayland/` | Wayland client from scratch: `wire.zig` (wire format), `Connection.zig` (socket, fd passing), `Window.zig` (toplevel window) |
 | `src/ui/render/` | software renderer: colors and sRGB, pixel buffer and blending, coverage rasterizer, draw list, PNG and golden-image tests |
 | `src/ui/font/` | font engine: OpenType parsing, glyph rasterizing and cache, system font discovery, bundled fonts |
 | `src/ui/text/` | UTF-8, grapheme clusters (UAX #29), measuring and drawing text |
 | `src/ui/core/` | frame loop: per-frame arena, draw list, render, present |
 | `tools/` | generators for Unicode tables |
-| `src/editor/` | swala, the editor built on zui; moves to its own repo once ready |
+| `examples/` | small apps on zui, built and tested with everything else |
 | [z-ui-website](https://github.com/forinda/z-ui-website) | the docs, on this site: [Design](/design) (decisions, why, background and references), [Roadmap](/design/roadmap) (epics and milestones), [How it works](/how-it-works) (one note per layer); see [Writing docs](/guide/writing-docs) |
 
 [AGENTS.md](https://github.com/forinda/z-ui/blob/main/AGENTS.md) has the full layout and the rules the code follows. They apply to people as much as to AI tools.

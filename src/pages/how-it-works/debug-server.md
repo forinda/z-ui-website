@@ -12,7 +12,8 @@ and clicks, types and scrolls.
 
 ## Turning it on
 
-It is never on by default. swala starts it when built with `zig build -Ddebug-server`, and logs where it listens:
+It is never on by default. An app turns it on (`Ui.debug`); swala does when built with `zig build -Ddebug-server` (in
+[forinda/swala](https://github.com/forinda/swala)), and logs where it listens:
 
 ```text
 info: debug server listening on /run/user/1000/swala-12345.sock
@@ -64,8 +65,8 @@ debug request of the same name, its arguments the params. Screenshots come back 
 debug server's JSON in text; a debug server error, or no app listening, is a tool result with `isError`.
 
 ```sh
-zig build                                   # builds zig-out/bin/zui-mcp
-zig build run -Ddebug-server -- notes.txt   # logs: debug server listening on /run/user/1000/swala-12345.sock
+zig build                                   # in z-ui: builds zig-out/bin/zui-mcp
+zig build run -Ddebug-server -- notes.txt   # in swala: logs the socket, /run/user/1000/swala-12345.sock
 ```
 
 Then point the agent at it. Claude Code:

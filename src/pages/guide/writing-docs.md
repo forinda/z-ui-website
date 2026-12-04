@@ -128,7 +128,7 @@ A callout sets a short note apart from the text:
 
 ```md
 ::: tip Try it
-Run `zig build run -Ddebug-server` and ask for a screenshot.
+Run swala with `zig build run -Ddebug-server` (in forinda/swala) and ask for a screenshot.
 :::
 
 ::: warning Not built yet
