@@ -59,8 +59,9 @@ optional, and comments and trailing commas are fine:
 
 - **Saved, applied.** swala notices when the file changes: the tab width and line numbers change at once, the font
   and theme the next time swala starts.
-- **Mistakes don't stop it.** A file that isn't valid JSON is reported with its line and column, and the defaults are
-  used; a wrong value (a tab width of 0) is reported by its name and its default kept.
+- **Mistakes don't stop it.** A file that isn't valid JSON is reported with its line and column: at start the
+  defaults are used, while swala runs the settings in use stay. A wrong value (a tab width of 0) is reported by its
+  name and its default kept.
 - **From a command.** `{"set_option": {"name": "tab_width", "value": 2}}` changes an option while swala runs.
 - `$SWALA_FONT` overrides `font` for one run. `SWALA_THEME` is no longer read: use `theme`.
 
