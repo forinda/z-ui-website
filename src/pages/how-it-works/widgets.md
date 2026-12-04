@@ -49,6 +49,34 @@ Up and Down move through the matches while typing; Enter or a click chooses; Esc
 field, closing it gives the focus back. The matcher, `zui.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
 
+- **Menus:** a list of items in a popup, each with an optional shortcut shown at the right, a check mark, or a line
+  between groups. Three ways to open one: a right click (`contextMenu`), a control showing one choice of several
+  (`dropdown`), and a row of titles (`menuBar`).
+
+```zig
+if (try w.menuBar(f, @src(), bar, &.{
+    .{ .label = "File", .items = &.{ .{ .label = "Save", .shortcut = "Ctrl+S" }, .{ .label = "Quit" } } },
+    .{ .label = "View", .items = &.{.{ .label = "Wrap lines", .checked = app.wrap }} },
+}, .{})) |choice| app.run(choice.menu, choice.item);
+_ = try w.dropdown(f, @src(), rect, &.{ "Small", "Medium", "Large" }, &app.size, .{ .label = "Size" });
+```
+
+A menu takes the keyboard while open (Up, Down, Home, End, Enter) and gives it back when it closes. In a menu bar,
+pointing at another title or pressing Left and Right moves to the next menu.
+
+- **Dialogs:** a panel in the middle of the window, which dims behind it and takes no clicks until the dialog closes.
+  Its first control has the focus, Tab stays inside it, Escape closes it.
+
+```zig
+if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" })) |in| {
+    // the dialog's content, in `in`
+    try w.endDialog(f);
+}
+```
+
+- **Tooltips:** a short text below a widget once the pointer has rested on it for half a second. An idle window
+  stays idle while it waits: zui asks for one frame when the wait is over.
+
 - **The window's frame:** a title bar with minimize, maximize and close buttons, and borders that resize the window.
   zui draws them itself when the desktop leaves that to the app (GNOME) and asks the desktop to when it offers (KDE,
   Sway). Drag the bar to move the window, double-click it to maximize, right-click it for the window menu. A button
@@ -77,7 +105,8 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 
 - The text field has no undo, password masking or caret blink, and lays out left to right.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
-- No menus, dropdowns, tooltips or modal dialogs yet ([#60](https://github.com/forinda/z-ui/issues/60)).
+- Menus have no submenus, and a menu bar has no keyboard shortcut to reach it (F10, Alt). Tooltips show for the
+  pointer, not for keyboard focus.
 - List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 

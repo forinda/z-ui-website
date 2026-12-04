@@ -20,8 +20,9 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 - **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
   it (selections, undo and redo, copy and paste, input methods) and saves it. JSON, Zig and Markdown files are syntax highlighted.
 - **Widgets:** labels, buttons, checkboxes, switches, radios, sliders, progress bars, a text field, popups, split
-  panes, tabs, panels, a status bar, virtualized lists and trees, and a command palette.
-- **Not yet:** Windows, macOS, menus and dialogs, and everything in the gap list below.
+  panes, tabs, panels, a status bar, virtualized lists and trees, a command palette, menus (context menus,
+  dropdowns, a menu bar), modal dialogs and tooltips.
+- **Not yet:** Windows, macOS, and everything in the gap list below.
 
 | Milestone | Closed | Open |
 |---|---|---|
@@ -37,8 +38,8 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 Counts of stories, as of December 2026. M1 to M4 are done. swala now lives in its own repository,
 [forinda/swala](https://github.com/forinda/swala), with its open issues; the swala rows on this page are its features.
 
-**What's next:** zui v0.1.0, a release usable for Linux apps: swala moved out and window controls (done), menus and
-dialogs, a multi-line text area, an API review, then the release as a Zig package. zui v1.0 ships apps on all three
+**What's next:** zui v0.1.0, a release usable for Linux apps: swala moved out, window controls, menus and dialogs
+(done), a multi-line text area, an API review, then the release as a Zig package. zui v1.0 ships apps on all three
 platforms.
 
 ## Needed for general apps
@@ -46,8 +47,8 @@ platforms.
 What blocks an app that isn't swala, roughly in the order it would hit you:
 
 - **Widgets.** The basics are built (labels to text fields, popups, split panes, tabs, lists and trees;
-  see [Widgets](/how-it-works/widgets)). No dropdown, menus, modal dialogs or tooltips yet, no multi-line text area
-  (zui v0.1.0); no table, number field or toasts (zui v1.0).
+  see [Widgets](/how-it-works/widgets)). No multi-line text area yet (zui v0.1.0); no table,
+  number field or toasts (zui v1.0).
 - **Windows and macOS.** Linux on Wayland is the only platform (zui v1.0). No X11, no Web.
 - **Multiple windows.** One window per app (zui v1.0).
 - **File dialogs, notifications, tray icons.** No story yet.
@@ -155,7 +156,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Single-line text field | <span class="status done">Done</span> | Caret and selection by grapheme, word moves, clipboard, input methods, scrolling. Left-to-right layout only. | [#56](https://github.com/forinda/z-ui/issues/56) · [#277](https://github.com/forinda/z-ui/pull/277) |
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
 | Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
-| Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · zui v0.1.0 |
+| Dropdown, context menu, menu bar, modal, tooltip | <span class="status done">Done</span> | Menus with shortcuts, checks and separators, driven by keys or pointer; a dropdown; a menu bar; modal dialogs that keep the focus; tooltips after a short wait. No submenus yet. | [#60](https://github.com/forinda/z-ui/issues/60) · zui v0.1.0 |
 | Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.fuzzy`, after fzy), matched letters highlighted; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) |
 
 ## Accessibility
@@ -173,8 +174,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | HiDPI | <span class="status done">Done</span> | Fractional and integer scales on Wayland; logical sizes for layout, pixels for drawing. | [#13](https://github.com/forinda/z-ui/issues/13) |
 | Window title | <span class="status done">Done</span> | Set from the frame (`Frame.title`). | [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
 | Multiple windows | <span class="status not-planned">Not planned yet</span> | One window per connection. Named in the design as a platform must-have; no story yet. | [Design](/design) |
-| Menus (app menu bar) | <span class="status planned">Planned</span> | Menu bar widget in zui v0.1.0; the native macOS menu bar in zui v1.0. | [#60](https://github.com/forinda/z-ui/issues/60) · [#78](https://github.com/forinda/z-ui/issues/78) |
-| Dialogs (modal) | <span class="status planned">Planned</span> | Modal widget in zui v0.1.0. | [#60](https://github.com/forinda/z-ui/issues/60) |
+| Menus (app menu bar) | <span class="status partial">Partial</span> | The menu bar widget is built; the native macOS menu bar comes in zui v1.0. | [#60](https://github.com/forinda/z-ui/issues/60) · [#78](https://github.com/forinda/z-ui/issues/78) |
+| Dialogs (modal) | <span class="status done">Done</span> | A modal dialog widget: the window dims, focus stays inside, Escape closes it. File dialogs are a separate story. | [#60](https://github.com/forinda/z-ui/issues/60) |
 | File open and save dialogs | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Notifications | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Tray / status icon | <span class="status not-planned">Not planned yet</span> | No story yet. |  |

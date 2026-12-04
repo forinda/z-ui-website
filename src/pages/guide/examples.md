@@ -42,10 +42,12 @@ It shows:
 zig build widgets
 ```
 
-![The widgets example: a Controls sidebar with buttons, a checkbox, a switch, radios and a slider, beside tabs and a panel with an open Insert popup](/examples/widgets.png)
+![The widgets example: a menu bar with the View menu open over a Controls sidebar of buttons, a checkbox, a switch, radios and a slider, beside tabs and a panel](/examples/widgets.png)
 
-Every widget in one window: a sidebar of controls (buttons, a disabled one, a checkbox, a switch, radios, a slider
-driving a progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, and a status bar. The
+Every widget in one window: a menu bar (**File › About…** opens a dialog, **View** toggles the theme and wrapping), a
+sidebar of controls (buttons, one with a tooltip, a disabled one, a checkbox, a switch, radios, a slider driving a
+progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, a right-click menu in the panel,
+and a status bar. The
 **Files** tab holds a small file tree to open and close with clicks or the arrow keys. Drag
 the divider to resize the sidebar, press Tab to walk the focus, and turn on **Light theme** to switch theme.
 
