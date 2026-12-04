@@ -28,8 +28,9 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
-  thread of its own: typing never waits for it. Only the lines on screen are highlighted, so a big file costs no more
-  than a small one. Until the new parse is in, the old colors move with your edits. JSON, Zig and Markdown, with
+  thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
+  big file cost no more than a small one. Opening it is parsed whole once, before its colors show; after that, each
+  edit reparses only what changed. Until the new parse is in, the old colors move with your edits. JSON, Zig and Markdown, with
   code blocks in Markdown highlighted in their own language. The language comes from the file's extension, else its
   first line (`#!`, or an Emacs or Vim modeline).
 
