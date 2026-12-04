@@ -18,7 +18,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 :::
 
 - **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
-  it (selections, undo and redo, copy and paste, input methods) and saves it.
+  it (selections, undo and redo, copy and paste, input methods) and saves it. JSON, Zig and Markdown files are syntax highlighted.
 - **Widgets:** labels, buttons, checkboxes, switches, radios, sliders, progress bars, a text field, popups, split
   panes, tabs, panels and a status bar.
 - **Not yet:** Windows, macOS, lists and trees, menus and dialogs, and everything in the gap list below.
@@ -34,8 +34,8 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
-**What's next:** M3's last story (the getting started guide), then the rest of M4: tree-sitter highlighting and
-themes. CFF
+**What's next:** M3's last story (the getting started guide), then the rest of M4: safety limits for the parser,
+and themes. CFF
 fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
 
 ## Needed for general apps
