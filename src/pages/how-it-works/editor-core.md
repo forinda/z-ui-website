@@ -27,6 +27,8 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
 - **Find and replace** (Ctrl+F, Ctrl+H), on a worker thread: typing stays smooth on a 1 GB file (below).
+- **Command palette** (Ctrl+Shift+P): type a few letters of a command (`selall` finds `select_all`), see its key,
+  press Enter to run it.
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
@@ -129,6 +131,8 @@ reach them too; `open_find` and `open_replace` bind keys to the bar.
 ```
 
 - Keys not named keep their defaults.
+- `"open_palette"` binds a key to the command palette (Ctrl+Shift+P by default). The palette offers the commands
+  that need no arguments and shows each one's key.
 - Saved, applied: swala reloads the file when it changes.
 - A binding swala can't use (keys it doesn't know, a command that doesn't exist, wrong arguments) is reported and
   left out; the rest still apply. So is a binding that could never run: with `ctrl+k ctrl+c` bound, `ctrl+k` alone

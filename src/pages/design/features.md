@@ -20,7 +20,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 - **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
   it (selections, undo and redo, copy and paste, input methods) and saves it. JSON, Zig and Markdown files are syntax highlighted.
 - **Widgets:** labels, buttons, checkboxes, switches, radios, sliders, progress bars, a text field, popups, split
-  panes, tabs, panels, a status bar, and virtualized lists and trees.
+  panes, tabs, panels, a status bar, virtualized lists and trees, and a command palette.
 - **Not yet:** Windows, macOS, lists and trees, menus and dialogs, and everything in the gap list below.
 
 | Milestone | Closed | Open |
@@ -146,7 +146,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
 | Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
 | Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · M5 |
-| Command palette | <span class="status planned">Planned</span> | Fuzzy filter. | [#61](https://github.com/forinda/z-ui/issues/61) · M5 |
+| Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.fuzzy`, after fzy), matched letters highlighted; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) |
 
 ## Accessibility
 
