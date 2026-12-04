@@ -8,8 +8,7 @@ order: 1
 # Debug server
 
 A running app can be driven from outside: a test, a script, or an agent asks for a screenshot or the semantic tree,
-and clicks, types and scrolls. The code is `src/ui/debug/Server.zig`; its tests (`server_test.zig`) run it over a
-real socket with the headless window.
+and clicks, types and scrolls.
 
 ## Turning it on
 
@@ -50,32 +49,16 @@ Try it with a socket tool:
 echo '{"jsonrpc":"2.0","id":1,"method":"tree"}' | socat - UNIX-CONNECT:$XDG_RUNTIME_DIR/swala-12345.sock
 ```
 
-## How it fits the frame loop
+## Good to know
 
-Requests are input like any other ("input as data", [Design](/design)): `click` puts pointer events in the window's event
-queue, and the app can't tell them from a real mouse. `Ui.run`:
-
-1. at the top of each pass, `poll`s the server: accepts connections, reads complete lines, answers `tree` and input
-   requests at once, and keeps `screenshot` and `wait_idle` for later. Input runs only while the window's event
-   queue has room for it (256 events); the rest waits for the next pass, so nothing is dropped;
-2. after building a frame, draws it whole into a separate bitmap for each waiting `screenshot` (PNG, base64);
-3. before blocking, when nothing is dirty, answers waiting `wait_idle`s, and doesn't block while requests are held
-   back (`pending`).
-
-A hidden window (minimized, on another workspace) gets no frame callbacks, so it never draws. While a `screenshot` or
-`wait_idle` waits, `run` builds the frame off screen instead; the window shows it once it can draw.
-
-The server's epoll fd is the window's `watch_fd`: a request wakes the loop out of `wait`.
-
-Malformed JSON, wrong params and unknown methods get JSON-RPC errors (-32700, -32602, -32601). A line over 64 KiB
-closes the connection, as does sending more than 1 MiB ahead; at most 4 clients connect at once. Replies are queued
-per client and written as the socket takes them (the epoll fd also watches for `EPOLLOUT` while replies wait), so a
-client slow to read holds up nothing; one that leaves more than 256 MiB of replies unread is dropped. A client that closes its end still gets the replies to what it sent
-(`echo ... | socat` works). Linux only for now.
+- Requests are input like any other: an injected click is indistinguishable from a real mouse.
+- `screenshot` and `wait_idle` work with the window hidden: the frame is built off screen.
+- Bad requests get JSON-RPC errors. Line size, buffered data and clients are all capped, so a misbehaving client
+  can't stall the app. Linux only for now.
 
 ## For agents: MCP
 
-`zui-mcp` (`src/ui/debug/mcp.zig`, `mcp_main.zig`) is an [MCP](https://modelcontextprotocol.io/specification) server
+`zui-mcp` is an [MCP](https://modelcontextprotocol.io/specification) server
 on stdio that exposes the methods above as tools. An agent starts it with the app's socket; each tool call becomes a
 debug request of the same name, its arguments the params. Screenshots come back as image content, the rest as the
 debug server's JSON in text; a debug server error, or no app listening, is a tool result with `isError`.

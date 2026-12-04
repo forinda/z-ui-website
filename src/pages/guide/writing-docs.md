@@ -29,7 +29,7 @@ The site has three sections, each a folder under `src/pages/`:
 |---|---|---|
 | Guide | `src/pages/guide/` | getting started, contributing, code style, this page |
 | Design | `src/pages/design/` | the design, the roadmap and the features tracker |
-| How it works | `src/pages/how-it-works/` | one page per layer, bottom up, plus swala and the tools |
+| How it works | `src/pages/how-it-works/` | one page of highlights per layer, bottom up, plus swala and the tools |
 
 A page's route is its path under `src/pages/` without `.md`: `src/pages/how-it-works/renderer.md` is
 `/how-it-works/renderer`. An `index.md` is its folder's route: `src/pages/design/index.md` is `/design`. The home
@@ -93,7 +93,7 @@ layer), but don't make a group for every page.
 ## Links
 
 - **Between pages:** link by route, from the site's root: `[Renderer](/how-it-works/renderer)`, with a heading's
-  anchor if needed: `[the view](/how-it-works/editor-core#the-view)`. Don't write the `/z-ui-website/` prefix; the
+  anchor if needed: `[its limits](/how-it-works/editor-core#limits)`. Don't write the `/z-ui-website/` prefix; the
   build adds it. `pnpm test` fails on a link to a page that doesn't exist.
 - **Headings are anchors.** A heading's anchor is made from its text (`## The view` is `#the-view`), so renaming a
   heading breaks links to it. Search for the old anchor before you rename.
@@ -167,19 +167,18 @@ needs. Update it in the same pull request as the change it records:
 
 ## House style
 
-z-ui's code is also for learning ("Explain as you go" in
-[AGENTS.md](https://github.com/forinda/z-ui/blob/main/AGENTS.md)), and so are its docs:
+Pages give the highlights: what a part of z-ui does, what it supports, what it doesn't yet, and the specs it follows.
+They are for someone interested in z-ui or integrating a piece of it, not a walk through the code. The code changes
+often; its explanations live with it, in `//!` file headers and `///` doc comments, and the API reference is
+generated from those (`zig build docs`, published at the [zui reference](https://forinda.github.io/z-ui/)). Link to
+the reference rather than restating an API.
 
-- **Plain.** Short sentences, terms explained the first time they're used, no "simply" or "just". Write for a reader
-  who knows Zig but not this layer.
-- **Explain as you go.** Follow the data through the layer (a character from a font file to pixels, a frame from the
-  draw list to the screen), say why each step is the way it is, and work an example with real numbers.
-- **Link the spec it follows.** Each page says which spec the code follows (the Wayland protocol, an OpenType table, a
-  Unicode annex, an RFC) and links it, at the start or in a "Specs" or "Further reading" list at the end.
-- **Say what isn't done.** Pages end with the layer's deliberate limits (the code's `ponytail:` comments) and what
-  lifts them. Don't describe what isn't built as if it were; z-ui is pre-alpha.
-- **Name the code.** Say which file and function does each step, and link the file, so the page can be read next to
-  the code.
+- **Plain.** Short sentences, terms explained the first time they're used, no "simply" or "just".
+- **Highlights, not internals.** No instruction tables, data-structure walkthroughs, file-by-file tours or test
+  strategies. A short example is fine when it shows how a piece is used.
+- **Link the spec it follows** (the Wayland protocol, an OpenType table, a Unicode annex, an RFC).
+- **Say what isn't done.** Pages end with the limits a user would notice. Don't describe what isn't built as if it
+  were; z-ui is pre-alpha.
 
 ## Running the site
 
