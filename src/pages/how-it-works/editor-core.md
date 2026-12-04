@@ -120,7 +120,8 @@ reach them too; `open_find` and `open_replace` bind keys to the bar.
 
 ## Project search
 
-Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in.
+Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in. With a
+one-line selection, the selection is the query; otherwise the last query is selected, ready to type over.
 
 - **Which files:** those ripgrep would search. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, hidden
   files and binary files are skipped. The files field narrows it: `*.zig` keeps only those, `!vendor` leaves a
@@ -210,7 +211,8 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 - Right-to-left lines over 4096 bytes still place carets by column.
 - Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file.
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
-  10,000 matches (the rest are counted). The replacement preview fills groups from the match's line only.
+  10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
+  preview fills groups from the match's line only.
   Scrollbar marks are placed by byte, so they drift on files whose lines differ much in length.
 - Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
   plain. Colors come from the theme, but its bold and italic aren't drawn yet, and lines with
