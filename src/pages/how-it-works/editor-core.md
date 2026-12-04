@@ -26,6 +26,7 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Safe saving.** swala writes a temp file and renames it over the old one, so a failed save never loses the old
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
+- **Find and replace** (Ctrl+F, Ctrl+H), on a worker thread: typing stays smooth on a 1 GB file (below).
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
@@ -89,6 +90,30 @@ swala --remote save
 
 Not yet: opening another file this way (swala shows one file for now).
 
+## Find and replace
+
+Ctrl+F opens the find bar above the text, with the selection as its query when that's one line; Ctrl+H opens it
+with a replacement field.
+
+- **Options:** match case (`Aa`), whole word (`ab`), regular expression (`.*`). Without `.*` the query is plain
+  text.
+- **Count:** "3 of 12" when the selection is a match. While a big file is still being searched it says "at
+  least", and matches show up as they're found.
+- **Matches** are highlighted in the text and marked along the scrollbar.
+- **Replacements** may use the regex's groups: `$1`, `${name}`, `$0` (the whole match), `$$` for a dollar sign.
+
+| Keys | Where | Does |
+|---|---|---|
+| Enter, Shift+Enter | find bar | next, previous match |
+| F3, Shift+F3 | anywhere | next, previous match |
+| Enter | replacement field | replace this match, go to the next |
+| Ctrl+Alt+Enter | find bar | replace all (one undo step) |
+| Alt+Enter, Ctrl+Shift+L | find bar, text | select every match (many cursors) |
+| Escape | find bar | close, back to the text |
+
+The same actions are commands (`find`, `find_next`, `replace_all`, ...), so `swala --remote` and `keymap.json`
+reach them too; `open_find` and `open_replace` bind keys to the bar.
+
 ## Key bindings
 
 `keymap.json`, beside `config.json`, changes the default keys: name the keys, then what they do.
@@ -142,6 +167,8 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
+- Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file.
+  Scrollbar marks are placed by byte, so they drift on files whose lines differ much in length.
 - Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
   plain. Colors come from the theme, but its bold and italic aren't drawn yet, and lines with
   right-to-left text are drawn plain.
