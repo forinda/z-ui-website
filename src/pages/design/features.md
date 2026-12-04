@@ -21,7 +21,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
   it (selections, undo and redo, copy and paste, input methods) and saves it. JSON, Zig and Markdown files are syntax highlighted.
 - **Widgets:** labels, buttons, checkboxes, switches, radios, sliders, progress bars, a text field, popups, split
   panes, tabs, panels, a status bar, virtualized lists and trees, and a command palette.
-- **Not yet:** Windows, macOS, lists and trees, menus and dialogs, and everything in the gap list below.
+- **Not yet:** Windows, macOS, menus and dialogs, and everything in the gap list below.
 
 | Milestone | Closed | Open |
 |---|---|---|

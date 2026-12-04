@@ -145,13 +145,16 @@ one-line selection, the selection is the query; otherwise the last query is sele
 | Ctrl+Alt+Enter | query, replacement | replace all |
 | Escape | panel | close it and stop the search |
 
-Agents use the same search: `search_project` (`query`, `regex`, `case_sensitive`, `whole_word`, `files`),
-`project_results` (matches with path, line, column and text, once `done`), and `replace_project` (`with`), which
-answers with what it changed and what it left alone:
+Agents use the same search: `search_project` (`query`, `regex`, `case_sensitive`, `whole_word`, `files`) starts
+it and returns at once. `project_results` answers with the matches so far (path, line, column and text), `searched`
+(files searched), `more` (matches past the cap, not listed) and `done`: while `done` is false, the search is still
+running and more matches may come, so call it again. `replace_project` (`with`) needs a finished search; it answers
+with what it changed and what it left alone:
 
 ```sh
 swala --remote search_project '{"query": "TODO", "files": "*.zig"}'
-swala --remote project_results
+swala --remote project_results   # {"done": false, ...}: still searching, ask again
+swala --remote project_results   # {"done": true, "searched": 412, "more": 0, "matches": [...]}
 ```
 
 ## Key bindings
