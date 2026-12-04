@@ -29,15 +29,18 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so a big file costs no more
-  than a small one. Until the new parse is in, the old colors move with your edits.
+  than a small one. Until the new parse is in, the old colors move with your edits. JSON, Zig and Markdown, with
+  code blocks in Markdown highlighted in their own language. The language comes from the file's extension, else its
+  first line (`#!`, or an Emacs or Vim modeline).
 
 ## Limits
 
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
-- Highlighting knows JSON only, picked by the `.json` extension; Zig and Markdown come next. Colors are fixed per
-  theme, and lines with right-to-left text are drawn plain.
+- Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
+  plain. Colors are fixed per theme (emphasis and bold are colors, not italic and bold), and lines with
+  right-to-left text are drawn plain.
 
 swala lives in this repository until it is ready for its own; its code is in
 [`src/editor/`](https://github.com/forinda/z-ui/tree/main/src/editor).
