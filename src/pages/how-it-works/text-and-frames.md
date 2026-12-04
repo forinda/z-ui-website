@@ -219,14 +219,71 @@ to type. So places in a run are byte offsets at cluster boundaries (`grapheme.It
 its first glyph's x to the next cluster's (the last one to the run's width).
 
 - `caretX(run, text, at)`: the x of the caret before byte `at`. A byte inside a cluster moves back to the cluster's
-  start; past the end, the run's width.
-- `hit(run, text, x)`: the place a click at `x` lands on. Left of a cluster's middle is its start, right of it its
-  end; left of everything is 0, right of everything the end.
-- `selection(run, text, a, b)`: the span between two carets, in either order.
+  start; past the end, the end of the line.
+- `carets(run, text, at)`: the caret's x, and a second place for it where the direction changes (see below).
+- `hit(run, text, x)`: the place a click at `x` lands on: the nearest cluster, then the half of it the click is in.
+- `selection(gpa, run, text, a, b)`: the spans on screen between two carets, in either order, merged where they
+  touch.
 
-A glyph's x is found by binary search on its byte (glyphs are in text order). Text that doesn't match the run can't
-read out of bounds: a byte no glyph starts at takes the next glyph's x, or the width. Left to right only for now:
-bidirectional text gives one byte two caret positions and a selection several spans (`ponytail:` in hit.zig).
+A ligature (one glyph for several characters, see [GSUB](/how-it-works/font-engine#gsub-ligatures-and-code-ligatures))
+has its width split evenly between the clusters it covers, so a caret can sit between the two characters of `!=`
+drawn as one sign. Text that doesn't match the run can't read out of bounds: a byte no glyph starts at takes the
+place of the next one, or the end.
+
+With right-to-left text a cluster's **leading edge**, where its first character starts, is its right edge. The caret
+before a cluster sits at the cluster's leading edge. Where the direction changes, say between "abc" and Hebrew after
+it, the place after "c" is also the place before the first Hebrew letter, and the two are far apart on screen:
+`carets` returns both, the primary one (the next cluster's leading edge) and the secondary one (the trailing edge of
+the cluster before), and an editor may draw both. A selection of consecutive characters in mixed text can be
+several pieces on screen, so `selection` returns a list.
+
+## Line breaks: `linebreak.zig`
+
+Where may a line end? Between words, after a hyphen, between two ideographs (Chinese and Japanese have no spaces);
+not before a comma or a closing bracket, not inside "e.g." or "$(12.35)". [UAX #14](https://www.unicode.org/reports/tr14/tr14-55.html)
+answers with a class for every code point (`AL` letters, `SP` spaces, `OP`/`CL` brackets, `NU` numbers, `ID`
+ideographs, `CM` combining marks…) and rules LB1 to LB31, applied in order: "×" no break, "÷" break allowed,
+"!" break required. `linebreak.Iterator` walks the text and returns each opportunity as a `Break` (`at`, a byte
+offset, and `mandatory`, true after a newline).
+
+The rules look further than one pair: no break in "( a" depends on the bracket before the spaces, numbers like
+"$(12.35)" are read as one piece, regional indicator flags pair up two by two, and combining marks take the class of
+their base. So the iterator keeps a little state (the last class before spaces, whether it is inside a number, how
+many regional indicators it has seen) instead of a table of pairs. The classes are generated tables
+(`tools/gen_linebreak.zig` from the Unicode Character Database), and every line of Unicode's `LineBreakTest.txt`
+passes.
+
+## Wrapping: `wrap.zig`
+
+`wrap.wrap(gpa, run, text, max_width, &lines)` cuts a shaped run into `Line`s (`start`, `end`, `width`) no wider
+than `max_width`. It is greedy, as browsers and editors are: take break opportunities while the line fits, end it at
+the last one that did. Spaces at a line's end hang past the width and don't count toward it; a newline always ends a
+line. A word wider than the whole width is cut between grapheme clusters (an emergency break), at least one cluster
+per line, so wrapping always moves on.
+
+Widths come from prefix sums of the glyphs' advances in text order, so they are right for right-to-left text too,
+whose glyphs are drawn in another order.
+
+## Right to left: `bidi.zig`
+
+Hebrew and Arabic read right to left, and mixed with Latin or numbers each piece keeps its own direction: in
+"abc אבג 123", the Hebrew is drawn backwards but the number isn't. The [Unicode Bidirectional
+Algorithm](https://www.unicode.org/reports/tr9/tr9-52.html) (UAX #9) sorts this out in two steps:
+
+1. **Levels.** `bidi.resolve` gives every character an embedding level: even is left to right, odd right to left.
+   The paragraph's level comes from its first strong letter. Explicit marks (embeddings, overrides, isolates) push
+   levels up; weak characters (numbers, separators) and neutral ones (spaces, punctuation) take the direction of
+   what is around them; paired brackets take one direction for both (rule N0).
+2. **Order.** `bidi.reorder` turns a line's levels into display order: from the highest level down to the lowest
+   odd one, every run at that level or higher is reversed.
+
+In right-to-left runs, brackets are mirrored: "(" is drawn as ")" so it still opens toward its contents. The
+character classes, bracket pairs and mirrors are generated tables (`tools/gen_bidi.zig`), and all 91,707 lines of
+Unicode's `BidiCharacterTest.txt` pass.
+
+`run.shape` resolves the levels when the text has right-to-left characters (left-to-right text skips all of it),
+shapes each stretch of one level and face on its own (no kerning across a direction change), then places the glyphs
+in visual order. Each glyph keeps its `level` and its source byte, which is what hit testing reads.
 
 ## A frame: `Ui.zig`
 
@@ -385,6 +442,15 @@ walk of the list backwards and "parents down" a walk forwards: no recursion, no 
 Sizes are pixels, like the draw list. `rect` rounds each edge to a whole pixel, so three children growing into 100
 pixels get 33, 34 and 33, flush against each other.
 
+### Content whose height follows its width
+
+A paragraph's height depends on how wide it is: narrower, more lines. A node can carry `content`: its widest size
+(`max_width`, every paragraph on one line, CSS's max-content), its narrowest (`min_width`, the longest word,
+min-content), and a `height(ctx, width)` callback. Widths are solved first, using the two sizes the way a `fit` node
+uses its children's; then a measure pass calls `height` with each node's final inner width (floored to whole pixels,
+so text wrapped at the rect's width gets no more lines than were measured); then heights are solved with those
+heights in place. Bad callback results (NaN, infinite, negative) count as 0.
+
 ## The worked example: swala
 
 `src/editor/view.zig` draws a file with line numbers (milestone M1); since #191 it also edits it (see
@@ -431,32 +497,38 @@ It draws with `f.theme`; `SWALA_THEME=light` picks the light preset.
 
 These are marked with `ponytail:` comments in the code:
 
-- Kerning but no shaping (`measure.width`): no `GSUB`, so no ligatures; they come with the shaping story (E3, M4).
+- Ligatures and kerning but no complex-script shaping (`run.zig`): no Arabic joining, Indic reordering or mark
+  positioning; marks in right-to-left text sit after their base.
 - Fallback walks the face list for every code point (`measure.pick`). A per-run cache from code point to face is the
   upgrade if profiles show it.
 - `Ui` imports the Wayland `Window` directly. It becomes the platform seam when Win32 and Cocoa arrive (M6).
 - `ui.wake()` wakes a sleeping loop at once only on Linux (eventfd); Win32 and Cocoa get theirs with their backends.
 - swala reads its font setting from environment variables until it has a settings file.
-- Layout has no wrapping (children onto a next line), no percentages, and no text that reflows to its width (heights
-  don't depend on widths). Floating layers are separate roots placed at the bounds' corner (`layout.zig`).
+- Layout has no flex-wrap (children onto a next line) and no percentages. Floating layers are separate roots placed
+  at the bounds' corner (`layout.zig`).
+- Line breaking has no dictionaries: Thai, Lao, Khmer and Myanmar words don't break inside (`linebreak.zig`).
+  Wrapping is greedy, without hyphenation (`wrap.zig`).
+- Each line is its own bidi paragraph, and its direction always comes from its text (`run.zig`).
 
 Limits that follow from the code without a `ponytail:` comment:
 
 - Text is measured and drawn per code point, not per grapheme cluster. A combining mark gets its own glyph command at
   the pen, using its own advance.
-- Each line is one run on one baseline. There is no line breaking, wrapping, bidirectional text or hit testing.
+- No widget wraps text yet: `wrap` and layout `content` are the parts one is built from (E6).
 
 ## What comes next
 
 Layout is solved by whoever builds the frame, then drawn: widgets don't yet lay themselves out into a shared tree.
-The [roadmap](/design/roadmap) lists what follows: in E4 (text layout) shaped run caches, line breaking per UAX #14,
-and hit testing from x to cluster for the caret; in E6, widgets built on the layout engine.
+The [roadmap](/design/roadmap) lists what follows: in E6, widgets built on the layout engine, text fields and labels
+that wrap among them.
 
 ## Specs
 
 - Unicode Standard, chapter 3.9, Table 3-7 and "U+FFFD Substitution of Maximal Subparts":
   <https://www.unicode.org/versions/latest/core-spec/chapter-3/>
 - UAX #29, Unicode Text Segmentation: <https://www.unicode.org/reports/tr29/>
+- UAX #14, Unicode Line Breaking Algorithm: <https://www.unicode.org/reports/tr14/>
+- UAX #9, Unicode Bidirectional Algorithm: <https://www.unicode.org/reports/tr9/>
 - Unicode Character Database: <https://www.unicode.org/ucd/>
 - OpenType `hhea`: <https://learn.microsoft.com/typography/opentype/spec/hhea>
 - OpenType `hmtx`: <https://learn.microsoft.com/typography/opentype/spec/hmtx>

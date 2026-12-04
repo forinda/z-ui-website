@@ -70,10 +70,11 @@ collection holds several faces, each parsed on its own" checks both faces.
 | [`name`](https://learn.microsoft.com/typography/opentype/spec/name) | no | `names.zig` | family and style names |
 | [`post`](https://learn.microsoft.com/typography/opentype/spec/post) | no | `parseFace`, `describeFace` | `isFixedPitch` (offset 12): the font says it is monospaced |
 
-`parseFace` also records `CFF `, `kern`, `GPOS` and `GSUB` in `Font.tables` when present. `kern.zig` reads `GPOS`
-and `kern` (see [Kerning](#kerning)); `CFF ` and `GSUB` are not read yet.
-A font without `cmap` parses and maps every character to glyph 0. A font without `glyf`/`loca` parses but
-`hasOutlines` is false and it draws nothing.
+`parseFace` also records `CFF `, `CFF2`, `kern`, `GPOS` and `GSUB` in `Font.tables` when present. `cff.zig` reads
+the CFF outlines (see [CFF](#cff-cubic-outlines)), `kern.zig` reads `GPOS` and `kern` (see [Kerning](#kerning)),
+`gsub.zig` reads `GSUB` (see [GSUB](#gsub-ligatures-and-code-ligatures)).
+A font without `cmap` parses and maps every character to glyph 0. A font with neither `glyf`/`loca` nor a CFF table
+that parses has `hasOutlines` false and draws nothing.
 
 ### hmtx: advances
 
@@ -371,16 +372,84 @@ kerned: a fallback glyph next to the primary face's, and fixed-pitch fonts, so c
 run the kerning goes into the first glyph's `advance`, so the next glyph starts where its box ends and hit testing
 needs nothing more.
 
+## CFF: cubic outlines
+
+Most `.otf` fonts keep their outlines in a `CFF ` (or, for variable fonts, `CFF2`) table instead of `glyf`. The
+outlines are cubic Béziers, and each glyph is a small program, a Type 2 charstring, that draws it.
+
+The table is built from **INDEXes** (a count, an offset size, then offsets into the bytes that follow: the Name, Top
+DICT, String, Global Subrs and CharStrings INDEXes) and **DICTs** (operands then an operator, PostScript style). The
+Top DICT says where the CharStrings are; a Private DICT says where a font's local subroutines are. CID-keyed fonts,
+the big CJK ones, have many font dicts (`FDArray`) and an `FDSelect` that says which one each glyph uses (formats 0
+and 3, and CFF2's 4). Every offset and count is checked: an item must end within its INDEX's data, and a
+CharStrings count that differs from `maxp`'s glyph count leaves the font without outlines.
+
+`Cff.outline` runs a glyph's charstring on a small stack machine:
+
+- **Numbers** push onto a stack (48 deep for CFF, 513 for CFF2); **operators** take them.
+- **Drawing**: `rmoveto`, `rlineto`, `rrcurveto` and their shorthands (`hlineto`, `vhcurveto`, `hhcurveto`,
+  `rcurveline`…), and the four `flex` operators, drawn as their two curves.
+- **Subroutines**: `callsubr` and `callgsubr` run shared code. Their numbers are stored minus a bias (107, 1131 or
+  32768, by how many there are); nesting stops at 10.
+- **Hints** (`hstem`, `vstem`, `hintmask`, `cntrmask`) are counted, because `hintmask` takes a byte per eight
+  stems, then skipped: hinting isn't used.
+- **The end**: a CFF glyph ends with `endchar` (one without it is invalid); a CFF2 glyph ends where its bytes do.
+  CFF2 adds `vsindex` and `blend`, which vary values between masters. We draw the default instance, so `blend`
+  keeps the defaults and drops the deltas; how many deltas follow each value comes from the variation store.
+
+Each run is capped at 65536 steps, so a hostile font can't loop. A glyph that fails (malformed, or an arithmetic
+operator we don't run) is cached as having no ink and the rest of the frame draws.
+
+The rasterizer takes lines and quadratics, so `Quadratics` splits each cubic into quadratic pieces. One quadratic is
+off from a cubic by at most √3/36 · |p₃ − 3c₂ + 3c₁ − p₀|, and n pieces divide that by n³, so the converter picks the
+smallest n that keeps the error within 0.2 font units (a fiftieth of a pixel at 100 px per em), up to 16.
+
+A CFF glyph has no box of its own (computing one means running its charstring), so `glyphBox` returns the font's
+box from `head`: damage areas are a little larger than they need be.
+
+## GSUB: ligatures and code ligatures
+
+`GSUB` swaps glyphs for others: `f` + `i` becomes `ﬁ`, `=` + `>` becomes one wide arrow in a coding font. `gsub.zig`
+runs it before glyphs are placed, over each stretch of text that one face draws.
+
+The table has the same layout as `GPOS`: a ScriptList picks the language system (latin, else `DFLT`, else `dflt`),
+which names features, which name lookups. The features applied are the default horizontal ones HarfBuzz turns on:
+`ccmp`, `locl`, `rlig`, `rclt` always, and `calt`, `clig`, `liga` unless ligatures are off. Lookups run in the
+lookup list's order, each over the whole glyph string, left to right; lookup flags skip bases, ligatures or marks
+(by their `GDEF` class) while matching. The lookup types read:
+
+| Type | What | Example |
+|---|---|---|
+| 1 | single: one glyph for another | small caps, `locl` forms |
+| 2 | multiple: one glyph for several | decomposing for `ccmp` |
+| 4 | ligature: several glyphs for one | `fi`, `ffl` |
+| 5, 6 | contextual and chained contextual: run other lookups where a pattern matches | FiraCode's `->`, JetBrains Mono's `!=` |
+| 7 | extension: a lookup behind a 32-bit offset | big fonts |
+| 8 | reverse chaining: one glyph for another, right to left | Arabic and Nastaliq forms |
+
+Coding fonts build their ligatures from types 6 and 1, not 4. In JetBrains Mono's `->`, `calt` sees `-` before `>`,
+makes the `-` an empty spacer and the `>` a wide arrow drawn back over it: one glyph per character still, so carets
+land between them.
+
+Contextual lookups can grow or shrink the string while they run (a nested ligature), so the positions they still
+have to visit are moved along, as HarfBuzz does. A work budget (4096 + 64 × lookups × glyphs) is spent per
+subtable, rule and glyph compared, so a hostile font can't take long. A face can turn ligatures off
+(`Face.ligatures`, the optional features above), for people who don't like them in code. Checked against HarfBuzz on 36 fonts and 1824 strings:
+the same glyphs everywhere.
+
+A ligature's glyph keeps the byte of its first character. Hit testing splits its width evenly among the grapheme
+clusters it covers, so a caret can sit inside `!=` (see [Text and frames](/how-it-works/text-and-frames#hit-testing-hitzig)).
+
 ## Deliberate limits
 
 These are marked in the code, most with `ponytail:` comments:
 
-- **No CFF outlines** (`Font.hasOutlines`, issue #34). `.otf` fonts with `CFF ` tables parse but draw nothing;
-  `load` and `findFamily` skip them.
+- **CFF arithmetic and storage operators** (`add`, `put`, `random`…, `cff.zig`) are not run; a glyph using them has
+  no ink. They are deprecated and rare. Variable CFF2 fonts draw their default instance only.
 - **No hinting.** Glyph instructions are skipped in `simpleOutline`; outlines are scaled as they are.
-- **Kerning, not shaping** (`kern.zig`). Script and language systems are ignored, only `XAdvance` is used, and
-  marks between a pair aren't skipped. `GSUB` (ligatures, contextual alternates) is not read: one glyph per code
-  point.
+- **Substitution and kerning, not full shaping** (`gsub.zig`, `kern.zig`). One language system (latin first), the
+  default features only, no GPOS mark positioning, no Arabic joining or Indic reordering. Kerning uses only
+  `XAdvance` and doesn't skip marks between a pair.
 - **Composite point matching** (`outlineAt`). Components placed by matching point indices instead of offsets are put
   at the origin.
 - **Cache eviction clears everything** (`GlyphCache.get`). One frame of re-rasterizing; LRU if profiles show
