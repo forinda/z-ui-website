@@ -25,6 +25,18 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Text field:** a single line, with selection, word moves, clipboard and input methods.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
 - **Workbench:** split panes with a draggable divider, tabs, panels, a status bar.
+- **Lists and trees:** any number of rows, only those in view built; a row of a tree is indented, with an arrow that
+  opens and closes it.
+
+```zig
+var l = try w.beginList(f, @src(), rect, files.len, &app.selected, .{ .label = "Files" });
+while (l.next()) |row| try w.label(f, row.rect, files[row.index], .{});
+if ((try l.end()).activated) |i| app.open(files[i]);
+```
+
+A list of a million rows costs what the dozen in view cost. Click a row to select it; focused, the arrows, Page Up/Down
+and Home/End move the selection and scroll it into view, Enter activates it. In a tree, Right and Left ask to open and
+close the selected row: the app owns the tree and shows the rows of its open folders.
 
 ## Highlights
 
@@ -38,8 +50,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 ## Limits
 
 - The text field has no undo, password masking or caret blink, and lays out left to right.
-- No menus, dropdowns, tooltips or modal dialogs yet ([#60](https://github.com/forinda/z-ui/issues/60)), no lists
-  or trees ([#59](https://github.com/forinda/z-ui/issues/59)).
+- No menus, dropdowns, tooltips or modal dialogs yet ([#60](https://github.com/forinda/z-ui/issues/60)).
+- List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 
 API: [zui reference](https://forinda.github.io/z-ui/).

@@ -20,7 +20,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 - **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
   it (selections, undo and redo, copy and paste, input methods) and saves it. JSON, Zig and Markdown files are syntax highlighted.
 - **Widgets:** labels, buttons, checkboxes, switches, radios, sliders, progress bars, a text field, popups, split
-  panes, tabs, panels and a status bar.
+  panes, tabs, panels, a status bar, and virtualized lists and trees.
 - **Not yet:** Windows, macOS, lists and trees, menus and dialogs, and everything in the gap list below.
 
 | Milestone | Closed | Open |
@@ -40,8 +40,8 @@ Counts of stories, as of December 2026. M1 and M2 are done.
 
 What blocks an app that isn't swala, roughly in the order it would hit you:
 
-- **Widgets.** The basics are built (labels to text fields, popups, split panes and tabs; see
-  [Widgets](/how-it-works/widgets)). No list, tree, dropdown, menus, modal dialogs or tooltips yet (M5).
+- **Widgets.** The basics are built (labels to text fields, popups, split panes, tabs, lists and trees;
+  see [Widgets](/how-it-works/widgets)). No dropdown, menus, modal dialogs or tooltips yet (M5).
 - **Windows and macOS.** Linux on Wayland is the only platform (M6). No X11, no Web.
 - **Multiple windows.** One window per app; no story yet.
 - **File dialogs, notifications, tray icons.** No story yet.
@@ -144,7 +144,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Button, checkbox, toggle, radio, slider, progress | <span class="status done">Done</span> | WAI-ARIA keys; focus ring; disabled. | [#55](https://github.com/forinda/z-ui/issues/55) · [#276](https://github.com/forinda/z-ui/pull/276) |
 | Single-line text field | <span class="status done">Done</span> | Caret and selection by grapheme, word moves, clipboard, input methods, scrolling. Left-to-right layout only. | [#56](https://github.com/forinda/z-ui/issues/56) · [#277](https://github.com/forinda/z-ui/pull/277) |
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
-| Virtualized list and tree view | <span class="status planned">Planned</span> |  | [#59](https://github.com/forinda/z-ui/issues/59) · M5 |
+| Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
 | Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · M5 |
 | Command palette | <span class="status planned">Planned</span> | Fuzzy filter. | [#61](https://github.com/forinda/z-ui/issues/61) · M5 |
 
