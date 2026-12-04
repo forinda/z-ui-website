@@ -26,6 +26,7 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Safe saving.** swala writes a temp file and renames it over the old one, so a failed save never loses the old
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
+- **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 
 ## Limits
 
