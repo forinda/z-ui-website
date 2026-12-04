@@ -22,8 +22,9 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - **Correct blending.** Colours are blended in linear light, not as raw sRGB values, so anti-aliased edges and text
   keep their weight on light and dark backgrounds alike.
 - **Anti-aliased shapes.** Every outline goes through one coverage rasterizer, the method fast font renderers use.
-- **Only what changed.** Two frames' draw lists are compared, and only the damaged area is redrawn and sent to the
-  compositor.
+- **Only what changed.** Two frames' draw lists are compared, and only the damaged areas are redrawn and sent to the
+  compositor: up to four rectangles, so a caret blinking at the top and a clock ticking at the bottom redraw two small
+  areas, not everything between them. Areas that overlap or nearly touch are merged.
 - **Golden-image tests.** Widgets and shapes are drawn and compared pixel for pixel with PNGs kept in the repository,
   in dark and light themes.
 
@@ -36,7 +37,7 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 ## Limits
 
 - CPU only; a GPU renderer is planned.
-- The damage is one rectangle around everything that changed, so far-apart changes redraw what's between them.
+- Draw commands are compared by position, so a command inserted early in the list damages everything after it.
 - Clip edges are whole pixels, not anti-aliased.
 - Images shrunk a lot can alias (no mipmaps yet). There are no image decoders yet.
 
