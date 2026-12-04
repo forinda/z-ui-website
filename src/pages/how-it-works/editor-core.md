@@ -214,6 +214,27 @@ swala's window (`view.zig`) draws an `Editor` and edits through it, as the local
 Carets and clicks use columns times the width of "0", as the text is laid out: right for monospace ASCII, off for
 wide characters (text layout, E4, will measure).
 
+### Lines with right-to-left text
+
+Hebrew or Arabic on a line is drawn in visual order, so a column no longer says where a character is. A line with
+right-to-left text, up to 4096 bytes, is laid out whole instead: one run (`run.shape`, paragraph direction left to
+right), its bidi levels resolved over the whole line. A tab doesn't end a paragraph, so an override or embedding goes
+on past it.
+
+Tabs are segment separators, and rule L1 puts them at the paragraph's level. On a left-to-right line each tab segment
+therefore stays in place with its glyphs together, and the view moves each segment to start at its tab stop column,
+as on any other line. Everything else comes from [hit testing](/how-it-works/text-and-frames) on that run:
+
+- carets from `hit.caretAt`: a caret where the direction changes has two places;
+- selections from `hit.selection`: several spans when a selection crosses a change of direction, plus a column after
+  the line's end for its line break;
+- clicks from `hit.hit`: the nearest cluster edge. A click on a cluster's trailing half keeps the caret on that edge
+  (`Place.trailing`) until the next command or edit;
+- scrolling to the caret uses where it is drawn.
+
+Lines with only left-to-right text keep the column path. Longer lines with right-to-left text still go by column
+(`ponytail:` in `view.zig`).
+
 ## Commands
 
 `Editor` is the core as the rest of swala (and anything outside it) sees it: a `Buffer`, a `Selections` per author,

@@ -151,8 +151,7 @@ the controls with a focused button, text fields, a popup over text built after i
 
 These are the `ponytail:` comments in the code:
 
-- **Text field.** Arrows move in logical order, and the field lays out left to right; right-to-left editing comes with
-  [#272](https://github.com/forinda/z-ui/issues/272). There is no undo, double-click word selection, Shift+click, caret
+- **Text field.** Arrows move in logical order, and the field lays out left to right. There is no undo, double-click word selection, Shift+click, caret
   blink or password masking.
 - **Radios** don't move focus between each other with the arrow keys; each is a Tab stop.
 - **Sliders** are horizontal only, and there is no indeterminate progress bar (it needs an animation clock).
