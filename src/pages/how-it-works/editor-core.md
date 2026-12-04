@@ -33,6 +33,10 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   edit reparses only what changed. Until the new parse is in, the old colors move with your edits. JSON, Zig and Markdown, with
   code blocks in Markdown highlighted in their own language. The language comes from the file's extension, else its
   first line (`#!`, or an Emacs or Vim modeline).
+- **Safe with any file.** Grammars are C code run over whatever you open, so they're kept on a leash. Files over
+  16 MB (`SWALA_SYNTAX_MAX_MB`) and parses over 3 seconds (`SWALA_SYNTAX_BUDGET_MS`) get a small lexer instead,
+  which colors comments, strings and numbers on the lines shown. If a grammar ever crashes swala, the next start
+  colors that language with the lexer too, and says which file to delete to try the grammar again.
 - **Themes:** dark and light built in, or your own theme file, which can style any capture name a grammar uses
   (`keyword.control.import`) and falls back to its nearest known parent (`keyword`).
 
