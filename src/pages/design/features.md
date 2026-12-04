@@ -34,9 +34,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 
 Counts of stories, as of December 2026. M1 and M2 are done.
 
-**What's next:** M3's last story (the getting started guide), then the rest of M4: safety limits for the parser,
-and themes. CFF
-fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
+**What's next:** the rest of M4: safety limits for the parser, and themes. CFF fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
 
 ## Needed for general apps
 
@@ -175,7 +173,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Logging and tracing | <span class="status done">Done</span> | Scoped logs, levels chosen by the app; Wayland wire trace, font choices, frame timing. | [#122](https://github.com/forinda/z-ui/issues/122) · [#123](https://github.com/forinda/z-ui/issues/123) |
 | CI on Linux, Windows, macOS | <span class="status done">Done</span> | `zig build test` on all three. | [#2](https://github.com/forinda/z-ui/issues/2) |
 | API reference (autodoc) | <span class="status done">Done</span> | `zig build docs`, published at [forinda.github.io/z-ui](https://forinda.github.io/z-ui/). | [#3](https://github.com/forinda/z-ui/issues/3) · M3 |
-| Example gallery | <span class="status planned">Planned</span> | Hello, widgets demo, mini editor. | [#83](https://github.com/forinda/z-ui/issues/83) · M5 |
+| Getting started guide | <span class="status done">Done</span> | A first app on zui, from `zig fetch` to a window; the code is `examples/hello.zig`, tested. | [#81](https://github.com/forinda/z-ui/issues/81) · [Getting started](/guide/getting-started) · M3 |
+| Example gallery | <span class="status planned">Planned</span> | Hello is in; a widgets demo and a mini editor come next. | [#83](https://github.com/forinda/z-ui/issues/83) · M5 |
 
 ## Packaging
 
