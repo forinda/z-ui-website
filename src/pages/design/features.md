@@ -37,7 +37,7 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 Counts of stories, as of December 2026. M1 to M4 are done. swala now lives in its own repository,
 [forinda/swala](https://github.com/forinda/swala), with its open issues; the swala rows on this page are its features.
 
-**What's next:** zui v0.1.0, a release usable for Linux apps: swala moved out (done), window controls, menus and
+**What's next:** zui v0.1.0, a release usable for Linux apps: swala moved out and window controls (done), menus and
 dialogs, a multi-line text area, an API review, then the release as a Zig package. zui v1.0 ships apps on all three
 platforms.
 
@@ -48,7 +48,6 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 - **Widgets.** The basics are built (labels to text fields, popups, split panes, tabs, lists and trees;
   see [Widgets](/how-it-works/widgets)). No dropdown, menus, modal dialogs or tooltips yet, no multi-line text area
   (zui v0.1.0); no table, number field or toasts (zui v1.0).
-- **Window controls.** No title bar of our own yet, which GNOME needs (zui v0.1.0).
 - **Windows and macOS.** Linux on Wayland is the only platform (zui v1.0). No X11, no Web.
 - **Multiple windows.** One window per app (zui v1.0).
 - **File dialogs, notifications, tray icons.** No story yet.
@@ -80,7 +79,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | macOS | <span class="status planned">Planned</span> | Cocoa through the Objective-C runtime, Retina, IME, menu bar, app bundle. Nothing built yet. | [#74](https://github.com/forinda/z-ui/issues/74) · zui v1.0 |
 | Web (WebAssembly) | <span class="status not-planned">Not planned yet</span> | A later epic, not scheduled. | [#86](https://github.com/forinda/z-ui/issues/86) |
 | Headless (no screen) | <span class="status done">Done</span> | Frames drawn into memory, injected input, a clock stepped by tests. | [headless/Window.zig](https://github.com/forinda/z-ui/blob/main/src/ui/platform/headless/Window.zig) |
-| Window decorations | <span class="status planned">Planned</span> | No title bar of our own and no xdg-decoration request yet. | [#17](https://github.com/forinda/z-ui/issues/17) |
+| Window decorations | <span class="status done">Done</span> | The desktop's title bar when it offers one (xdg-decoration), zui's otherwise: minimize, maximize, close, drag to move, double-click to maximize, the window menu, resize borders. Apps can draw their own title bar. | [#17](https://github.com/forinda/z-ui/issues/17) |
 
 ## Rendering
 

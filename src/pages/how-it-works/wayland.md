@@ -12,7 +12,9 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 
 ## What it covers
 
-- **A window:** an `xdg_toplevel` with a title, resizing, closing, and the compositor's ping.
+- **A window:** an `xdg_toplevel` with a title, resizing, closing, and the compositor's ping. Its title bar is the
+  compositor's when it offers one (xdg-decoration), zui's otherwise; moving, resizing, minimizing, maximizing and the
+  window menu are asked of the compositor, which says what it supports.
 - **Pixels:** shared-memory buffers, double buffered. Only the damaged area is sent, and frames are paced by the
   compositor's frame callbacks.
 - **HiDPI:** fractional scaling where the compositor supports it, with an integer scale as the fallback. Widgets work
@@ -28,7 +30,8 @@ a crash. The tests run against a fake compositor on a thread, so they need no di
 
 ## Specs
 
-- [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell)
+- [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell),
+  [xdg-decoration](https://wayland.app/protocols/xdg-decoration-unstable-v1)
 - [fractional-scale-v1](https://wayland.app/protocols/fractional-scale-v1), [viewporter](https://wayland.app/protocols/viewporter),
   [cursor-shape-v1](https://wayland.app/protocols/cursor-shape-v1), [text-input-v3](https://wayland.app/protocols/text-input-unstable-v3)
 - [XKB keymap format](https://xkbcommon.org/doc/current/keymap-text-format-v1.html)
