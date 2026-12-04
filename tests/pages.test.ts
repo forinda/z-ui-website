@@ -52,7 +52,14 @@ test('every link to a page on this site points at a page that exists', () => {
 
 test('the rules catch a broken page', () => {
   const problems = [...pageProblems(BROKEN, titles('guide')), ...linkProblems(BROKEN, PAGES, PUBLIC)].join('\n')
-  for (const rule of ['title:', 'description:', 'group:', 'order:', 'link: /guide/no-such-page', 'link: /no-such-image.png']) {
+  for (const rule of [
+    'title:',
+    'description:',
+    'group:',
+    'order:',
+    'link: /guide/no-such-page',
+    'link: /no-such-image.png',
+  ]) {
     assert.ok(problems.includes(rule), `expected "${rule}" in:\n${problems}`)
   }
   assert.ok(!problems.includes('/logo.svg'), problems)
