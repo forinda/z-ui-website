@@ -30,7 +30,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 
 ```zig
 var l = try w.beginList(f, @src(), rect, files.len, &app.selected, .{ .label = "Files" });
-while (l.next()) |row| try w.label(f, row.rect, files[row.index], .{});
+while (try l.next()) |row| try w.label(f, row.rect, files[row.index], .{});
 if ((try l.end()).activated) |i| app.open(files[i]);
 ```
 
