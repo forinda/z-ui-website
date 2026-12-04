@@ -22,9 +22,12 @@ epic and one milestone. `area:editor` is editor code; every other area is
 | M3 Edit and save | Typing, selection, undo/redo, clipboard, IME, save. Usable plain-text editor |
 | M4 Syntax highlighting | tree-sitter highlighting, themes, ligatures, system fonts, wrapping |
 | M5 Workbench | File tree sidebar, tabs, splits, command palette, menus, decorations |
-| M6 Cross-platform | Same editor on Windows and macOS |
+| zui v0.1.0 | zui usable for Linux apps, released as a Zig package: swala in its own repo, window controls, menus and dialogs, a multi-line text area, the API reviewed |
+| zui v1.0 | zui ships apps on Linux, Windows and macOS: the Win32 and Cocoa backends, multiple windows, screen readers, a stable API |
 
-Story ↔ milestone assignment lives on GitHub (milestone pages).
+M1 to M5 were swala's milestones while it shared this repository; M6 (cross-platform) became zui v1.0. swala's own
+plan lives in [forinda/swala](https://github.com/forinda/swala/milestones). Story ↔ milestone assignment lives on
+GitHub (milestone pages).
 
 # Epics
 

@@ -221,5 +221,4 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
   plain. Colors come from the theme, but its bold and italic aren't drawn yet, and lines with
   right-to-left text are drawn plain.
 
-swala lives in this repository until it is ready for its own; its code is in
-[`src/editor/`](https://github.com/forinda/z-ui/tree/main/src/editor).
+swala's code is in its own repository, [forinda/swala](https://github.com/forinda/swala).

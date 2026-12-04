@@ -27,30 +27,39 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 |---|---|---|
 | [M1 Show a file](https://github.com/forinda/z-ui/milestone/1) | 22 | 0 |
 | [M2 Scroll and cursor](https://github.com/forinda/z-ui/milestone/2) | 23 | 0 |
-| [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 29 | 1 |
-| [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 9 | 10 |
-| [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 7 | 19 |
-| [M6 Cross-platform](https://github.com/forinda/z-ui/milestone/6) | 0 | 12 |
+| [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 30 | 0 |
+| [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 19 | 0 |
+| [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 18 | 5 |
+| [zui v0.1.0](https://github.com/forinda/z-ui/milestone/7): usable on Linux | 0 | 6 |
+| [zui v1.0](https://github.com/forinda/z-ui/milestone/8): ships on Linux, Windows and macOS | 0 | 22 |
+| [swala v0.1.0](https://github.com/forinda/swala/milestone/1) | 0 | 10 |
 
-Counts of stories, as of December 2026. M1 and M2 are done.
+Counts of stories, as of December 2026. M1 to M4 are done. swala now lives in its own repository,
+[forinda/swala](https://github.com/forinda/swala), with its open issues; the swala rows on this page are its features.
 
-**What's next:** M5, the workbench: git status and diffs (E21), docking. Project search is built. CFF fonts, ligatures, line wrapping, reflowing layout and bidirectional text are built.
+**What's next:** zui v0.1.0, a release usable for Linux apps: swala moved out (done), window controls, menus and
+dialogs, a multi-line text area, an API review, then the release as a Zig package. zui v1.0 ships apps on all three
+platforms.
 
 ## Needed for general apps
 
 What blocks an app that isn't swala, roughly in the order it would hit you:
 
 - **Widgets.** The basics are built (labels to text fields, popups, split panes, tabs, lists and trees;
-  see [Widgets](/how-it-works/widgets)). No dropdown, menus, modal dialogs or tooltips yet (M5).
-- **Windows and macOS.** Linux on Wayland is the only platform (M6). No X11, no Web.
-- **Multiple windows.** One window per app; no story yet.
+  see [Widgets](/how-it-works/widgets)). No dropdown, menus, modal dialogs or tooltips yet, no multi-line text area
+  (zui v0.1.0); no table, number field or toasts (zui v1.0).
+- **Window controls.** No title bar of our own yet, which GNOME needs (zui v0.1.0).
+- **Windows and macOS.** Linux on Wayland is the only platform (zui v1.0). No X11, no Web.
+- **Multiple windows.** One window per app (zui v1.0).
 - **File dialogs, notifications, tray icons.** No story yet.
 - **Following the desktop's dark or light setting.** Theme tokens and both presets exist; the app picks one.
 - **Text layout.** No complex-script shaping (Arabic joining, Indic reordering, mark positioning).
-- **Drag and drop**, and clipboard formats beyond text. No story yet.
-- **Accessibility.** The semantic tree exists; no screen reader sees it yet (later epic).
-- **Packaging.** No installers or app bundles (later epic, macOS bundle in M6).
-- **A stable API and its reference docs.** Pre-alpha; `zig build docs` is still to come (M3).
+- **Drag and drop**, and clipboard formats beyond text (zui v1.0).
+- **Accessibility.** The semantic tree exists; screen readers see it in zui v1.0 (AT-SPI, UI Automation,
+  NSAccessibility).
+- **Packaging.** No installers or app bundles (later epic, macOS bundle in zui v1.0).
+- **A stable API.** Pre-alpha; reviewed for v0.1.0, kept stable from v1.0. The reference is built
+  (`zig build docs`, [forinda.github.io/z-ui](https://forinda.github.io/z-ui/)).
 
 ## Status key
 
@@ -67,8 +76,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 |---|---|---|---|
 | Linux (Wayland) | <span class="status done">Done</span> | Window, resize, close, title, frame callbacks, idle at 0% CPU, HiDPI (fractional scale). Wire protocol written from scratch, no libwayland. | [#6](https://github.com/forinda/z-ui/issues/6) · [Wayland](/how-it-works/wayland) |
 | Linux (X11) | <span class="status not-planned">Not planned yet</span> | No epic. Wayland only. |  |
-| Windows | <span class="status planned">Planned</span> | Win32 window and message loop, input, DPI, clipboard, IME, fonts. Nothing built yet. | [#69](https://github.com/forinda/z-ui/issues/69) · M6 |
-| macOS | <span class="status planned">Planned</span> | Cocoa through the Objective-C runtime, Retina, IME, menu bar, app bundle. Nothing built yet. | [#74](https://github.com/forinda/z-ui/issues/74) · M6 |
+| Windows | <span class="status planned">Planned</span> | Win32 window and message loop, input, DPI, clipboard, IME, fonts. Nothing built yet. | [#69](https://github.com/forinda/z-ui/issues/69) · zui v1.0 |
+| macOS | <span class="status planned">Planned</span> | Cocoa through the Objective-C runtime, Retina, IME, menu bar, app bundle. Nothing built yet. | [#74](https://github.com/forinda/z-ui/issues/74) · zui v1.0 |
 | Web (WebAssembly) | <span class="status not-planned">Not planned yet</span> | A later epic, not scheduled. | [#86](https://github.com/forinda/z-ui/issues/86) |
 | Headless (no screen) | <span class="status done">Done</span> | Frames drawn into memory, injected input, a clock stepped by tests. | [headless/Window.zig](https://github.com/forinda/z-ui/blob/main/src/ui/platform/headless/Window.zig) |
 | Window decorations | <span class="status planned">Planned</span> | No title bar of our own and no xdg-decoration request yet. | [#17](https://github.com/forinda/z-ui/issues/17) |
@@ -147,7 +156,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Single-line text field | <span class="status done">Done</span> | Caret and selection by grapheme, word moves, clipboard, input methods, scrolling. Left-to-right layout only. | [#56](https://github.com/forinda/z-ui/issues/56) · [#277](https://github.com/forinda/z-ui/pull/277) |
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
 | Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
-| Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · M5 |
+| Dropdown, context menu, menu bar, modal, tooltip | <span class="status planned">Planned</span> |  | [#60](https://github.com/forinda/z-ui/issues/60) · zui v0.1.0 |
 | Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.fuzzy`, after fzy), matched letters highlighted; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) |
 
 ## Accessibility
@@ -155,7 +164,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Feature | Status | Notes | Links |
 |---|---|---|---|
 | Semantic tree | <span class="status done">Done</span> | What each widget is and where; the base for screen readers. Read today by tests and the debug server. | [#97](https://github.com/forinda/z-ui/issues/97) |
-| Screen readers (AT-SPI, UIA, NSAccessibility) | <span class="status not-planned">Not planned yet</span> | A later epic, not scheduled. | [#85](https://github.com/forinda/z-ui/issues/85) |
+| Screen readers (AT-SPI, UIA, NSAccessibility) | <span class="status planned">Planned</span> | In zui v1.0: a D-Bus client and AT-SPI on Linux, UI Automation on Windows, NSAccessibility on macOS. | [#85](https://github.com/forinda/z-ui/issues/85) · [#329](https://github.com/forinda/z-ui/issues/329) · [#330](https://github.com/forinda/z-ui/issues/330) · [#331](https://github.com/forinda/z-ui/issues/331) · [#332](https://github.com/forinda/z-ui/issues/332) · zui v1.0 |
 | Keyboard navigation | <span class="status partial">Partial</span> | Tab/Shift+Tab focus; every control works from the keyboard. Arrow keys between radios and focus into popups are still to come. | [#50](https://github.com/forinda/z-ui/issues/50) |
 
 ## App plumbing
@@ -165,8 +174,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | HiDPI | <span class="status done">Done</span> | Fractional and integer scales on Wayland; logical sizes for layout, pixels for drawing. | [#13](https://github.com/forinda/z-ui/issues/13) |
 | Window title | <span class="status done">Done</span> | Set from the frame (`Frame.title`). | [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
 | Multiple windows | <span class="status not-planned">Not planned yet</span> | One window per connection. Named in the design as a platform must-have; no story yet. | [Design](/design) |
-| Menus (app menu bar) | <span class="status planned">Planned</span> | Menu bar widget in M5; the native macOS menu bar in M6. | [#60](https://github.com/forinda/z-ui/issues/60) · [#78](https://github.com/forinda/z-ui/issues/78) |
-| Dialogs (modal) | <span class="status planned">Planned</span> | Modal widget in M5. | [#60](https://github.com/forinda/z-ui/issues/60) |
+| Menus (app menu bar) | <span class="status planned">Planned</span> | Menu bar widget in zui v0.1.0; the native macOS menu bar in zui v1.0. | [#60](https://github.com/forinda/z-ui/issues/60) · [#78](https://github.com/forinda/z-ui/issues/78) |
+| Dialogs (modal) | <span class="status planned">Planned</span> | Modal widget in zui v0.1.0. | [#60](https://github.com/forinda/z-ui/issues/60) |
 | File open and save dialogs | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Notifications | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
 | Tray / status icon | <span class="status not-planned">Not planned yet</span> | No story yet. |  |
@@ -191,4 +200,4 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 |---|---|---|---|
 | zui as a Zig package | <span class="status done">Done</span> | The `zui` module is exported from `build.zig` for package consumers. | [build.zig](https://github.com/forinda/z-ui/blob/main/build.zig) |
 | Releases and installers | <span class="status not-planned">Not planned yet</span> | AppImage, .zip/MSIX, .app/.dmg: a later epic, not scheduled. | [#87](https://github.com/forinda/z-ui/issues/87) |
-| macOS app bundle | <span class="status planned">Planned</span> | A build step for `.app`. | [#78](https://github.com/forinda/z-ui/issues/78) · M6 |
+| macOS app bundle | <span class="status planned">Planned</span> | A build step for `.app`. | [#78](https://github.com/forinda/z-ui/issues/78) · zui v1.0 |

@@ -128,11 +128,11 @@ A callout sets a short note apart from the text:
 
 ```md
 ::: tip Try it
-Run `zig build run -Ddebug-server` and ask for a screenshot.
+Run swala with `zig build run -Ddebug-server` (in forinda/swala) and ask for a screenshot.
 :::
 
 ::: warning Not built yet
-Windows and macOS are planned (M6), not built.
+Windows and macOS are planned (zui v1.0), not built.
 :::
 ```
 
@@ -160,7 +160,7 @@ needs. Update it in the same pull request as the change it records:
   milestone. Not planned yet has no story, or is a later epic that isn't scheduled. `pnpm test` fails on any other
   kind or label.
 - **Be factual.** Mark Done only what `main` has. When unsure, mark Partial and say why in the note.
-- **Links:** the story or epic (`[#55](https://github.com/forinda/z-ui/issues/55)`), the milestone (`M5`), and the
+- **Links:** the story or epic (`[#55](https://github.com/forinda/z-ui/issues/55)`), the milestone (`zui v0.1.0`), and the
   source file or the how-it-works page where one exists.
 - **Keep the top in step.** When a row changes, check the "Where we are" milestone counts (from the
   [milestones](https://github.com/forinda/z-ui/milestones)) and the "Needed for general apps" list.

@@ -35,7 +35,7 @@ a crash. The tests run against a fake compositor on a thread, so they need no di
 
 ## Limits
 
-- Linux on Wayland only. Windows and macOS come in M6.
+- Linux on Wayland only. Windows and macOS come in zui v1.0.
 - One window, one seat, one pointer and one keyboard. No touch or tablet input yet.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Dead keys accent ASCII letters only. Compose sequences start with the Compose key.

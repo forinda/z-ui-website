@@ -16,12 +16,11 @@ built from the ground up. First real consumer: a fast, VS Code–class text
 editor without Electron's weight.
 
 **Editor-first.** The editor, **swala**, is the product that drives the framework: every
-milestone ends in something usable in the editor. The framework (`zui`,
-`src/ui/`) lives in the same repo as a separate Zig module that never imports
-editor code (`src/editor/`). Once swala is ready it moves to its own repo
-(`git subtree split` of `src/editor/`) and depends on zui as a Zig package;
-zui stays in this repo. Same app-drives-framework path Zed (GPUI) and
-Ghostty (libghostty) took.
+milestone ends in something usable in the editor. The two grew up in one
+repository; swala now lives in its own,
+[forinda/swala](https://github.com/forinda/swala), and depends on zui as a Zig
+package like any app, so editor code never settles in the kit. Same
+app-drives-framework path Zed (GPUI) and Ghostty (libghostty) took.
 
 Why from scratch: the author wants to understand how every layer works and
 binds together, and to be able to build and maintain it alone. Learning and

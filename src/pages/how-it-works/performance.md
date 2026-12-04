@@ -12,6 +12,8 @@ Speed is a goal everywhere in zui and swala, not only while typing (epic
 
 ## Running the benchmarks
 
+The benchmarks are swala's, in [forinda/swala](https://github.com/forinda/swala):
+
 ```sh
 zig build bench                      # everything, about half a minute after the build
 zig build bench -- --filter scroll_  # only benchmarks whose name has "scroll_"
