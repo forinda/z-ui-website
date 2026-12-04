@@ -33,9 +33,12 @@ The syntax follows Rust's regex crate and RE2:
 
 ## Not supported
 
-Backreferences (`\1`), lookahead and lookbehind (`(?=`, `(?<!`…), atomic groups and possessive quantifiers. No
-linear-time engine can match them, so a pattern that uses one gets an error naming it, never zero matches without
-explanation.
+Backreferences (`\1`), lookahead and lookbehind (`(?=`, `(?<!`…), atomic groups and possessive quantifiers. A
+pattern that uses one gets an error naming it, never zero matches without explanation. Backreferences can't be
+matched in linear time at all; lookaround can, and may come later.
+
+One search is linear, but listing every match can take longer on some patterns: a search may read past its match
+to rule out a longer one.
 
 Also not yet: Unicode scripts (`\p{Greek}`), full case folding (`ß` matching `SS`), and matching bytes that aren't
 UTF-8.
