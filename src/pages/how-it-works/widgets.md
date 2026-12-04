@@ -38,6 +38,17 @@ A list of a million rows costs what the dozen in view cost. Click a row to selec
 and Home/End move the selection and scroll it into view, Enter activates it. In a tree, Right and Left ask to open and
 close the selected row: the app owns the tree and shows the rows of its open folders.
 
+- **Command palette:** a field over a list in a popup. Typing filters the items by fuzzy match, best first, the
+  matched letters highlighted.
+
+```zig
+if (try w.palette(f, @src(), &app.palette_open, gpa, &app.query, items, .{})) |i| app.run(items[i]);
+```
+
+Up and Down move through the matches while typing; Enter or a click chooses; Escape closes. Opening it focuses the
+field, closing it gives the focus back. The matcher, `zui.fuzzy`, works alone too: "sf" scores `save_file` above
+`asfx` (word starts and runs of letters count for more).
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs. A focus
