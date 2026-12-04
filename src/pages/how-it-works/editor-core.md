@@ -62,8 +62,32 @@ optional, and comments and trailing commas are fine:
 - **Mistakes don't stop it.** A file that isn't valid JSON is reported with its line and column: at start the
   defaults are used, while swala runs the settings in use stay. A wrong value (a tab width of 0) is reported by its
   name and its default kept.
-- **From a command.** `{"set_option": {"name": "tab_width", "value": 2}}` changes an option while swala runs.
+- **From a command.** `swala --remote set_option '{"name": "tab_width", "value": 2}'` changes an option while swala
+  runs.
 - `$SWALA_FONT` overrides `font` for one run. `SWALA_THEME` is no longer read: use `theme`.
+
+## Remote commands
+
+Other programs (a script, an agent, another terminal) can drive a running swala, the way `nvim --remote` and
+`code -r` work:
+
+```sh
+swala --remote list_commands                       # every command, with a JSON Schema of its arguments
+swala --remote insert '{"text": "from a script\n"}'
+swala --remote move '{"motion": "doc_end", "extend": true}'
+swala --remote save
+```
+
+- **One socket, yours only.** The first swala to start listens at `$XDG_RUNTIME_DIR/swala.sock` (`$SWALA_SOCKET` to
+  choose another), a directory only you can open.
+- **Answers you can check.** The exit status is 0 when the command ran; otherwise swala says why (no such command,
+  arguments that don't fit its schema, a file that changed on disk).
+- **For agents.** The socket speaks JSON-RPC 2.0, one line per message: `list_commands`, and `run_command` with
+  `{"name", "args", "author"}`. Each author has their own cursors and their own undo, so an agent's edits never move
+  your caret, and your Ctrl+Z never undoes its work.
+- **Works while hidden.** Commands run even when the window is minimized.
+
+Not yet: opening another file this way (swala shows one file for now).
 
 ## Key bindings
 
