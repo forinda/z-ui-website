@@ -79,7 +79,8 @@ _ = try w.dropdown(f, @src(), rect, &.{ "Small", "Medium", "Large" }, &app.size,
 ```
 
 A menu takes the keyboard while open (Up, Down, Home, End, Enter) and gives it back when it closes. A submenu opens
-when its item is pointed at, or with Right or Enter; Left or Escape closes just the submenu. In a menu bar, pointing
+when its item is pointed at, leaving the keyboard with its menu, or with Right or Enter, which move the keyboard into
+it; Left or Escape closes just the submenu. In a menu bar, pointing
 at another title or pressing Left and Right moves to the next menu. `contextMenu` returns a pick: `.item`, and
 `.sub` for a choice in a submenu.
 
