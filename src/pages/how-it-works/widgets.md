@@ -101,6 +101,16 @@ it; Left or Escape closes just the submenu. In a menu bar, pointing
 at another title or pressing Left and Right moves to the next menu. `contextMenu` returns a pick: `.item`, and
 `.sub` for a choice in a submenu.
 
+From the keyboard, F10, or Alt pressed and released alone, puts the keyboard on the menu bar's first title; Left and
+Right move along, Down or Enter opens the menu, Escape goes back. A `&` in a title marks its letter: `"&File"` shows
+as File, F underlined while Alt is held, and Alt+F opens it. The Menu key or Shift+F10 opens a context menu below the
+focused widget. An app that binds those keys itself turns this off with `.keys = false`. With a modal dialog up, none
+of them reach what's beneath it.
+
+```zig
+if (try w.menuBar(f, @src(), bar, &.{ .{ .label = "&File", .items = &file }, .{ .label = "&Edit", .items = &edit } }, .{})) |c| app.run(c);
+```
+
 - **Dialogs:** a panel in the middle of the window, which dims behind it and takes no clicks until the dialog closes.
   Its first control has the focus, Tab stays inside it, Escape closes it.
 
@@ -146,9 +156,8 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
   text every frame: fine for messages and notes, slow for a large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
-- Submenus go one level deep: a submenu's items don't open submenus of their own. A dropdown opens from the keyboard
-  (Space, Enter, Down), but the menu bar and context menus don't yet: F10 or Alt for the menu bar, the Menu key for a
-  context menu ([#339](https://github.com/forinda/z-ui/issues/339)).
+- Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
+  only, ASCII letters and digits; items in an open menu have none.
 - List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 
