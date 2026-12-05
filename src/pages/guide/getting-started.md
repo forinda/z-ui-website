@@ -11,8 +11,8 @@ z-ui is a lean, composable, cross-platform desktop UI framework in Zig, built fr
 **swala**, a code editor built on top of it.
 
 ::: warning Status
-Pre-alpha: nothing is stable, and APIs change from one commit to the next. Apps run on Linux (Wayland) only; Windows
-and macOS come later. Progress is tracked in [milestones](https://github.com/forinda/z-ui/milestones) and
+Pre-1.0: zui v0.1.0 is the first release, usable on Linux (Wayland); Windows and macOS come with v1.0. The API will
+still change between 0.x releases, and the changelog says how. Progress is tracked in [milestones](https://github.com/forinda/z-ui/milestones) and
 [issues](https://github.com/forinda/z-ui/issues).
 :::
 
@@ -45,14 +45,17 @@ Run `zig fmt --check src tools examples build.zig` and `zig build test` before c
 A window with a line of text and a button that counts its clicks. It's
 [`examples/hello.zig`](https://github.com/forinda/z-ui/blob/main/examples/hello.zig) in the repository.
 
-Start a project and add zui to it. `zig fetch` records the commit it got, so your build stays put until you fetch
-again:
+Start a project and add zui to it, at its latest release (the
+[changelog](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md) says what each one changed):
 
 ```sh
 mkdir hello && cd hello
 zig init --minimal
-zig fetch --save git+https://github.com/forinda/z-ui
+zig fetch --save git+https://github.com/forinda/z-ui#v0.1.0
 ```
+
+Leave out `#v0.1.0` to follow the main branch instead; `zig fetch` records the commit it got either way, so your build
+stays put until you fetch again.
 
 In `build.zig`, build an executable that imports the `zui` module:
 
