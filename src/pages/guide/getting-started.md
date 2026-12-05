@@ -154,6 +154,20 @@ What the code does:
 
 Next: the [widgets](/how-it-works/widgets) there are, and how [frames and layout](/how-it-works/text-and-frames) work.
 
+## On the desktop
+
+Desktops show an app's name and icon, and group its windows with its launcher, through its **app id**: a reverse DNS
+name like `org.example.Hello`. Give the window yours after opening it, before `ui.run` (from zui 0.2.0, the next
+release; on Linux, like the rest of zui for now):
+
+```zig
+try window.setAppId("org.example.Hello");
+```
+
+Then install a [`.desktop` file](https://specifications.freedesktop.org/desktop-entry-spec/latest/) of the same name,
+`share/applications/org.example.Hello.desktop`, with the app's `Name`, the command (`Exec`) and the icon (`Icon`).
+An id that isn't a reverse DNS name is `error.InvalidAppId`.
+
 ## Layout
 
 ```text

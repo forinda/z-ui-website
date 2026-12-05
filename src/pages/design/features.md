@@ -175,6 +175,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 |---|---|---|---|
 | HiDPI | <span class="status done">Done</span> | Fractional and integer scales on Wayland; logical sizes for layout, pixels for drawing. | [#13](https://github.com/forinda/z-ui/issues/13) |
 | Window title | <span class="status done">Done</span> | Set from the frame (`Frame.title`). | [Ui.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/Ui.zig) |
+| App id | <span class="status done">Done</span> | `Window.setAppId` names the app's `.desktop` file, for its name and icon on the desktop. Linux (Wayland) and the headless window. | [#346](https://github.com/forinda/z-ui/issues/346) |
 | Multiple windows | <span class="status not-planned">Not planned yet</span> | One window per connection. Named in the design as a platform must-have; no story yet. | [Design](/design) |
 | Menus (app menu bar) | <span class="status partial">Partial</span> | The menu bar widget is built; the native macOS menu bar comes in zui v1.0. | [#60](https://github.com/forinda/z-ui/issues/60) · [#78](https://github.com/forinda/z-ui/issues/78) |
 | Dialogs (modal) | <span class="status done">Done</span> | A modal dialog widget: the window dims, focus stays inside, Escape closes it. File dialogs are a separate story. | [#60](https://github.com/forinda/z-ui/issues/60) |
