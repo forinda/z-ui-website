@@ -188,7 +188,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 
 | Feature | Status | Notes | Links |
 |---|---|---|---|
-| Debug server | <span class="status done">Done</span> | JSON-RPC over a Unix socket: screenshot, tree, click, type, key, scroll, wait_idle. Replies are queued and written as the client reads. | [#99](https://github.com/forinda/z-ui/issues/99) · [#210](https://github.com/forinda/z-ui/issues/210) · [Debug server](/how-it-works/debug-server) |
+| Debug server | <span class="status done">Done</span> | JSON-RPC over a Unix socket: screenshot, tree, click, type, key, scroll, wait_idle, stats (frame time percentiles, cache sizes and hits, the app's own numbers). Replies are queued and written as the client reads. | [#99](https://github.com/forinda/z-ui/issues/99) · [#210](https://github.com/forinda/z-ui/issues/210) · [Debug server](/how-it-works/debug-server) |
 | MCP server for agents | <span class="status done">Done</span> | `zui-mcp`: the debug server's methods as MCP tools. | [#100](https://github.com/forinda/z-ui/issues/100) |
 | Golden-image tests | <span class="status done">Done</span> | Render to a bitmap, compare with a PNG, exactly. | [#26](https://github.com/forinda/z-ui/issues/26) |
 | Logging and tracing | <span class="status done">Done</span> | Scoped logs, levels chosen by the app; Wayland wire trace, font choices, frame timing. | [#122](https://github.com/forinda/z-ui/issues/122) · [#123](https://github.com/forinda/z-ui/issues/123) |
