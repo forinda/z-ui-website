@@ -47,7 +47,7 @@ if (try w.palette(f, @src(), &app.palette_open, gpa, &app.query, items, .{})) |i
 ```
 
 Up and Down move through the matches while typing; Enter or a click chooses; Escape closes. Opening it focuses the
-field, closing it gives the focus back. The matcher, `zui.fuzzy`, works alone too: "sf" scores `save_file` above
+field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
 
 - **Text area:** the text field's editing over wrapped lines. Up and Down keep the column the caret had, Page Up and
@@ -99,7 +99,7 @@ if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" }
 An app that wants its own title bar, with tabs or menus in it as editors have, says so and places zui's pieces:
 
 ```zig
-ui.decorations = .app; // the whole window is content; zui keeps the resize borders
+ui.title_bar = .app; // the whole window is content; zui keeps the resize borders
 // in build:
 const controls = try w.windowControls(f, @src(), bar, .{}); // minimize, maximize, close at the right
 try w.dragArea(f, @src(), .{ .x = bar.x, .y = bar.y, .w = bar.w - controls, .h = bar.h }, .{});
