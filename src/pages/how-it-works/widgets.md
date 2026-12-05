@@ -37,7 +37,28 @@ if ((try l.end()).activated) |i| app.open(files[i]);
 
 A list of a million rows costs what the dozen in view cost. Click a row to select it; focused, the arrows, Page Up/Down
 and Home/End move the selection and scroll it into view, Enter activates it. In a tree, Right and Left ask to open and
-close the selected row: the app owns the tree and shows the rows of its open folders.
+close the selected row: the app owns the tree and shows the rows of its open folders. Given an anchor, Shift+click and
+Shift with the keys select a range of rows.
+
+- **Tables:** a header of columns over a list's rows. A column is fixed, as wide as its title, or shares what is left,
+  each within a least and most width. Drag a column's edge to resize it; click a title to sort by it, again for the
+  other way. The table says which column and direction, and the app sorts its rows.
+
+```zig
+const columns = [_]w.Column{
+    .{ .label = "Name", .width = .{ .grow = 1 } },
+    .{ .label = "Size", .width = .{ .fixed = 80 } },
+};
+var t = try w.beginTable(f, @src(), rect, &columns, files.len, &app.selection, &app.sort, .{ .label = "Files" });
+while (try t.next()) |row| {
+    try w.label(f, try row.cell(0), files[row.index].name, .{});
+    try w.label(f, try row.cell(1), files[row.index].size, .{});
+}
+if ((try t.end()).sorted) app.sortBy(app.sort.?);
+```
+
+Rows select as a list's, a range with Shift. Columns wider than the table scroll sideways, the header with them.
+Screen readers see a grid of rows, column headers (with the sort direction) and cells.
 
 - **Command palette:** a field over a list in a popup. Typing filters the items by fuzzy match, best first, the
   matched letters highlighted.
@@ -125,7 +146,8 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
   (Space, Enter, Down), but the menu bar and context menus don't yet: F10 or Alt for the menu bar, the Menu key for a
   context menu ([#339](https://github.com/forinda/z-ui/issues/339)).
   Tooltips show for the pointer, not for keyboard focus ([#340](https://github.com/forinda/z-ui/issues/340)).
-- List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
+- List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows, type-ahead or drag).
+- A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
