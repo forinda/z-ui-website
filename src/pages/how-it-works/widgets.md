@@ -50,6 +50,23 @@ Up and Down move through the matches while typing; Enter or a click chooses; Esc
 field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
 
+- **Number field:** a text field holding a number. Typing sets it, kept within its minimum and maximum; Up and Down,
+  and the wheel while it has the focus, step it. Text that isn't a number stays as typed, outlined in the theme's
+  `invalid` color, and the value waits until it's fixed. Off the keyboard the text shows the value with its decimals.
+
+```zig
+if (try w.numberField(f, @src(), rect, &app.font_size, .{ .label = "Font size", .min = 6, .max = 72, .step = 1 })) app.relayout();
+```
+
+- **Toasts:** short messages over the window's bottom right corner, newest lowest. Each goes after its time, on Escape
+  (the newest first), or when its action button is pressed. The app keeps them in a `Toasts` and draws them last in
+  the frame; screen readers hear them as status messages.
+
+```zig
+_ = app.toasts.show("File deleted", .{ .action = "Undo" }); // anywhere: from a key, a background task's result
+if (try w.toasts(f, @src(), &app.toasts)) |id| app.undo(id); // last in the frame
+```
+
 - **Text area:** the text field's editing over wrapped lines. Up and Down keep the column the caret had, Page Up and
   Page Down move by what fits, and the area scrolls to keep the caret in view. Enter starts a new line and Ctrl+Enter
   submits. Give it a `TextHistory` and Ctrl+Z undoes, with typed words undone one at a time. It can be read-only, have
