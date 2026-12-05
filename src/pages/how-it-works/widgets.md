@@ -64,19 +64,24 @@ The app keeps the text and its history, as with the text field; after changing t
 `history.clear()`.
 
 - **Menus:** a list of items in a popup, each with an optional shortcut shown at the right, a check mark, or a line
-  between groups. Three ways to open one: a right click (`contextMenu`), a control showing one choice of several
+  between groups. An item with `items` opens a submenu beside it, one level deep. Three ways to open one: a right click (`contextMenu`), a control showing one choice of several
   (`dropdown`), and a row of titles (`menuBar`).
 
 ```zig
 if (try w.menuBar(f, @src(), bar, &.{
     .{ .label = "File", .items = &.{ .{ .label = "Save", .shortcut = "Ctrl+S" }, .{ .label = "Quit" } } },
-    .{ .label = "View", .items = &.{.{ .label = "Wrap lines", .checked = app.wrap }} },
-}, .{})) |choice| app.run(choice.menu, choice.item);
+    .{ .label = "View", .items = &.{
+        .{ .label = "Wrap lines", .checked = app.wrap },
+        .{ .label = "Zoom", .items = &.{ .{ .label = "In" }, .{ .label = "Out" } } },
+    } },
+}, .{})) |choice| app.run(choice.menu, choice.item, choice.sub); // sub: the submenu's item, or null
 _ = try w.dropdown(f, @src(), rect, &.{ "Small", "Medium", "Large" }, &app.size, .{ .label = "Size" });
 ```
 
-A menu takes the keyboard while open (Up, Down, Home, End, Enter) and gives it back when it closes. In a menu bar,
-pointing at another title or pressing Left and Right moves to the next menu.
+A menu takes the keyboard while open (Up, Down, Home, End, Enter) and gives it back when it closes. A submenu opens
+when its item is pointed at, or with Right or Enter; Left or Escape closes just the submenu. In a menu bar, pointing
+at another title or pressing Left and Right moves to the next menu. `contextMenu` returns a pick: `.item`, and
+`.sub` for a choice in a submenu.
 
 - **Dialogs:** a panel in the middle of the window, which dims behind it and takes no clicks until the dialog closes.
   Its first control has the focus, Tab stays inside it, Escape closes it.
@@ -121,7 +126,7 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
   text every frame: fine for messages and notes, slow for a large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
-- Menus have no submenus ([#338](https://github.com/forinda/z-ui/issues/338)). A dropdown opens from the keyboard
+- Submenus go one level deep: a submenu's items don't open submenus of their own. A dropdown opens from the keyboard
   (Space, Enter, Down), but the menu bar and context menus don't yet: F10 or Alt for the menu bar, the Menu key for a
   context menu ([#339](https://github.com/forinda/z-ui/issues/339)).
   Tooltips show for the pointer, not for keyboard focus ([#340](https://github.com/forinda/z-ui/issues/340)).
