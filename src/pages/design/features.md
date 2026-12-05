@@ -14,7 +14,7 @@ lands; the [roadmap](/design/roadmap) says how the work is planned and the
 ## Where we are
 
 ::: warning Pre-1.0
-zui v0.1.0 is released and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
+zui is released (v0.2.0, the latest) and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
 [changelog](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md) says what changed and what to write instead.
 :::
 
@@ -33,6 +33,7 @@ zui v0.1.0 is released and usable for apps on Linux (Wayland). The API can still
 | [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 19 | 0 |
 | [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 18 | 5 |
 | [zui v0.1.0](https://github.com/forinda/z-ui/milestone/7): usable on Linux | 6 | 0 |
+| [zui v0.2.0](https://github.com/forinda/z-ui/milestone/9): what swala's first release needs (app id, notices) | 3 | 0 |
 | [zui v1.0](https://github.com/forinda/z-ui/milestone/8): ships on Linux, Windows and macOS | 0 | 22 |
 | [swala v0.1.0](https://github.com/forinda/swala/milestone/1) | 0 | 10 |
 
@@ -40,7 +41,8 @@ Counts of stories, as of December 2026. M1 to M4 are done. swala now lives in it
 [forinda/swala](https://github.com/forinda/swala), with its open issues; the swala rows on this page are its features.
 
 **Released:** [zui v0.1.0](https://github.com/forinda/z-ui/releases/tag/v0.1.0), usable for Linux apps, as a Zig
-package ([what's in it](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md)). **What's next:** zui v1.0, which
+package, then [v0.2.0](https://github.com/forinda/z-ui/releases/tag/v0.2.0) (the app id, the notices apps ship;
+[what's in each](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md)). **What's next:** zui v1.0, which
 ships apps on Linux, Windows and macOS.
 
 ## Needed for general apps

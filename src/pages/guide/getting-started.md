@@ -11,7 +11,7 @@ z-ui is a lean, composable, cross-platform desktop UI framework in Zig, built fr
 **swala**, a code editor built on top of it.
 
 ::: warning Status
-Pre-1.0: zui v0.1.0 is the first release, usable on Linux (Wayland); Windows and macOS come with v1.0. The API will
+Pre-1.0: zui is released (v0.2.0, the latest), usable on Linux (Wayland); Windows and macOS come with v1.0. The API will
 still change between 0.x releases, and the changelog says how. Progress is tracked in [milestones](https://github.com/forinda/z-ui/milestones) and
 [issues](https://github.com/forinda/z-ui/issues).
 :::
@@ -51,10 +51,10 @@ Start a project and add zui to it, at its latest release (the
 ```sh
 mkdir hello && cd hello
 zig init --minimal
-zig fetch --save git+https://github.com/forinda/z-ui#v0.1.0
+zig fetch --save git+https://github.com/forinda/z-ui#v0.2.0
 ```
 
-Leave out `#v0.1.0` to follow the main branch instead; `zig fetch` records the commit it got either way, so your build
+Leave out `#v0.2.0` to follow the main branch instead; `zig fetch` records the commit it got either way, so your build
 stays put until you fetch again. Zig keeps fetched packages in `zig-pkg/` in your project: add it to `.gitignore`.
 
 In `build.zig`, build an executable that imports the `zui` module:
@@ -157,8 +157,8 @@ Next: the [widgets](/how-it-works/widgets) there are, and how [frames and layout
 ## On the desktop
 
 Desktops show an app's name and icon, and group its windows with its launcher, through its **app id**: a reverse DNS
-name like `org.example.Hello`. Give the window yours after opening it, before `ui.run` (from zui 0.2.0, the next
-release; on Linux, like the rest of zui for now):
+name like `org.example.Hello`. Give the window yours after opening it, before `ui.run` (zui 0.2.0 and later; on
+Linux, like the rest of zui for now):
 
 ```zig
 try window.setAppId("org.example.Hello");
@@ -184,7 +184,7 @@ full layout, file by file, and the rules the code follows.
 
 zui compiles third-party data into your binary: tables from the Unicode Character Database, X11's keysym names, and
 the Inter and JetBrains Mono fonts. Their licenses ask that the notices go along with it. zui gathers them in one
-folder (from zui 0.2.0, the next release: fetch `#v0.2.0`). In `build.zig`, keep the dependency in a name of its own
+folder (zui 0.2.0 and later). In `build.zig`, keep the dependency in a name of its own
 and install that folder with your app, in `share/licenses/<your app>`:
 
 ```zig
