@@ -14,7 +14,7 @@ lands; the [roadmap](/design/roadmap) says how the work is planned and the
 ## Where we are
 
 ::: warning Pre-1.0
-zui v0.1.0 is released and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
+zui is released (v0.2.0, the latest) and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
 [changelog](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md) says what changed and what to write instead.
 :::
 
@@ -39,9 +39,10 @@ Counts of stories, as of December 2026. swala lives in its own repository,
 [forinda/swala](https://github.com/forinda/swala); its features are in [their own table](#swala) at the end.
 
 **Released:** [zui v0.1.0](https://github.com/forinda/z-ui/releases/tag/v0.1.0), usable for Linux apps, as a Zig
-package ([what's in it](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md)). **What's next:** zui v0.4.0, a
-heavy release that makes zui complete on Linux; then zui v1.0, which stabilizes it and ships apps on Windows and macOS
-too. The [roadmap](/design/roadmap) lists the epics.
+package, then [v0.2.0](https://github.com/forinda/z-ui/releases/tag/v0.2.0) (the app id, the notices apps ship;
+[what's in each](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md)). **What's next:** zui v0.4.0, a heavy
+release that makes zui complete on Linux; then zui v1.0, which stabilizes it and ships apps on Windows and macOS too.
+The [roadmap](/design/roadmap) lists the epics.
 
 ## Needed for general apps
 
