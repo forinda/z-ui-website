@@ -39,6 +39,6 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - CPU only; a GPU renderer is planned.
 - Draw commands are compared by position, so a command inserted early in the list damages everything after it.
 - Clip edges are whole pixels, not anti-aliased.
-- Images shrunk a lot can alias (no mipmaps yet). There are no image decoders yet.
+- Images shrunk a lot can alias (no mipmaps yet). PNG is the one image format decoded so far.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
