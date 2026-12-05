@@ -55,7 +55,7 @@ zig fetch --save git+https://github.com/forinda/z-ui#v0.1.0
 ```
 
 Leave out `#v0.1.0` to follow the main branch instead; `zig fetch` records the commit it got either way, so your build
-stays put until you fetch again.
+stays put until you fetch again. Zig keeps fetched packages in `zig-pkg/` in your project: add it to `.gitignore`.
 
 In `build.zig`, build an executable that imports the `zui` module:
 
@@ -165,6 +165,26 @@ tools/      generators for Unicode tables
 The design (with background research) is in [Design](/design), the plan in [Roadmap](/design/roadmap), and one note
 per layer in [How it works](/how-it-works). [AGENTS.md](https://github.com/forinda/z-ui/blob/main/AGENTS.md) has the
 full layout, file by file, and the rules the code follows.
+
+## Shipping your app
+
+zui compiles third-party data into your binary: tables from the Unicode Character Database, X11's keysym names, and
+the Inter and JetBrains Mono fonts. Their licenses ask that the notices go along with it. zui gathers them in one
+folder (from zui 0.2.0, the next release: fetch `#v0.2.0`). In `build.zig`, keep the dependency in a name of its own
+and install that folder with your app, in `share/licenses/<your app>`:
+
+```zig
+const zui_dep = b.dependency("z_ui", .{ .target = target, .optimize = optimize });
+const zui = zui_dep.module("zui");
+// ... the executable, as above ...
+b.installDirectory(.{
+    .source_dir = zui_dep.namedLazyPath("licenses"),
+    .install_dir = .prefix,
+    .install_subdir = "share/licenses/hello",
+});
+```
+
+Anything else your app links (a C library, its own fonts) brings its own notices.
 
 ## More
 
