@@ -23,6 +23,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Basics:** label (one line or wrapped), icon, image, separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar.
 - **Text field:** a single line, with selection, word moves, clipboard and input methods.
+- **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
 - **Workbench:** split panes with a draggable divider, tabs, panels, a status bar.
 - **Lists and trees:** any number of rows, only those in view built; a row of a tree is indented, with an arrow that
@@ -48,6 +49,19 @@ if (try w.palette(f, @src(), &app.palette_open, gpa, &app.query, items, .{})) |i
 Up and Down move through the matches while typing; Enter or a click chooses; Escape closes. Opening it focuses the
 field, closing it gives the focus back. The matcher, `zui.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
+
+- **Text area:** the text field's editing over wrapped lines. Up and Down keep the column the caret had, Page Up and
+  Page Down move by what fits, and the area scrolls to keep the caret in view. Enter starts a new line and Ctrl+Enter
+  submits. Give it a `TextHistory` and Ctrl+Z undoes, with typed words undone one at a time. It can be read-only, have
+  a maximum length and show a placeholder.
+
+```zig
+const r = try w.textArea(f, @src(), rect, gpa, &app.note, .{ .placeholder = "Write a note", .history = &app.history });
+if (r.submitted) app.send(); // Ctrl+Enter
+```
+
+The app keeps the text and its history, as with the text field; after changing the text itself, it calls
+`history.clear()`.
 
 - **Menus:** a list of items in a popup, each with an optional shortcut shown at the right, a check mark, or a line
   between groups. Three ways to open one: a right click (`contextMenu`), a control showing one choice of several
@@ -103,7 +117,9 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 
 ## Limits
 
-- The text field has no undo, password masking or caret blink, and lays out left to right.
+- The text field has no undo, password masking or caret blink, and lays out left to right. The text area wraps its whole
+  text every frame: fine for messages and notes, slow for a large file. Its arrow keys move through
+  right-to-left text in memory order, not on screen.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Menus have no submenus ([#338](https://github.com/forinda/z-ui/issues/338)). A dropdown opens from the keyboard
   (Space, Enter, Down), but the menu bar and context menus don't yet: F10 or Alt for the menu bar, the Menu key for a
