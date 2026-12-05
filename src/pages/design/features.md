@@ -13,8 +13,9 @@ lands; the [roadmap](/design/roadmap) says how the work is planned and the
 
 ## Where we are
 
-::: warning Pre-alpha
-Nothing is stable: APIs, file layout and behaviour change from one pull request to the next. Don't build on zui yet.
+::: warning Pre-1.0
+zui v0.1.0 is released and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
+[changelog](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md) says what changed and what to write instead.
 :::
 
 - **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
@@ -31,16 +32,16 @@ Nothing is stable: APIs, file layout and behaviour change from one pull request 
 | [M3 Edit and save](https://github.com/forinda/z-ui/milestone/3) | 30 | 0 |
 | [M4 Syntax highlighting](https://github.com/forinda/z-ui/milestone/4) | 19 | 0 |
 | [M5 Workbench](https://github.com/forinda/z-ui/milestone/5) | 18 | 5 |
-| [zui v0.1.0](https://github.com/forinda/z-ui/milestone/7): usable on Linux | 0 | 6 |
+| [zui v0.1.0](https://github.com/forinda/z-ui/milestone/7): usable on Linux | 6 | 0 |
 | [zui v1.0](https://github.com/forinda/z-ui/milestone/8): ships on Linux, Windows and macOS | 0 | 22 |
 | [swala v0.1.0](https://github.com/forinda/swala/milestone/1) | 0 | 10 |
 
 Counts of stories, as of December 2026. M1 to M4 are done. swala now lives in its own repository,
 [forinda/swala](https://github.com/forinda/swala), with its open issues; the swala rows on this page are its features.
 
-**What's next:** zui v0.1.0, a release usable for Linux apps: swala moved out, window controls, menus and dialogs,
-a multi-line text area (done), an API review, then the release as a Zig package. zui v1.0 ships apps on all three
-platforms.
+**Released:** [zui v0.1.0](https://github.com/forinda/z-ui/releases/tag/v0.1.0), usable for Linux apps, as a Zig
+package ([what's in it](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md)). **What's next:** zui v1.0, which
+ships apps on Linux, Windows and macOS.
 
 ## Needed for general apps
 
@@ -57,7 +58,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 - **Accessibility.** The semantic tree exists; screen readers see it in zui v1.0 (AT-SPI, UI Automation,
   NSAccessibility).
 - **Packaging.** No installers or app bundles (later epic, macOS bundle in zui v1.0).
-- **A stable API.** Pre-alpha; reviewed for v0.1.0, kept stable from v1.0. The reference is built
+- **A stable API.** Pre-1.0: v0.1.0 is reviewed, and later 0.x releases may still break it (the changelog
+  says how); stable from v1.0. The reference is built
   (`zig build docs`, [forinda.github.io/z-ui](https://forinda.github.io/z-ui/)).
 
 ## Status key
