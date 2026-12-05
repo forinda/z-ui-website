@@ -117,8 +117,9 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 
 ## Limits
 
-- The text field has no undo, password masking or caret blink, and lays out left to right. The text area wraps its whole
-  text every frame: fine for messages and notes, slow for a large file. Its arrow keys move through
+- The text field has no undo, password masking or caret blink, and lays out left to right. The text area lays out every
+  paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
+  large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Menus have no submenus ([#338](https://github.com/forinda/z-ui/issues/338)). A dropdown opens from the keyboard
