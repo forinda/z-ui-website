@@ -48,7 +48,7 @@ ships apps on Linux, Windows and macOS.
 What blocks an app that isn't swala, roughly in the order it would hit you:
 
 - **Widgets.** The basics are built (labels to text fields and areas, popups, split panes, tabs, lists and
-  trees; see [Widgets](/how-it-works/widgets)). No table, number field or toasts yet (zui v1.0).
+  trees; see [Widgets](/how-it-works/widgets)). A number field and toasts. No table yet (zui v1.0).
 - **Windows and macOS.** Linux on Wayland is the only platform (zui v1.0). No X11, no Web.
 - **Multiple windows.** One window per app (zui v1.0).
 - **File dialogs, notifications, tray icons.** No story yet.
@@ -159,6 +159,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
 | Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
 | Dropdown, context menu, menu bar, modal, tooltip | <span class="status done">Done</span> | Menus with shortcuts, checks and separators, driven by keys or pointer; a dropdown; a menu bar; modal dialogs that keep the focus; tooltips after a short wait. No submenus yet. | [#60](https://github.com/forinda/z-ui/issues/60) · zui v0.1.0 |
+| Number field, toasts | <span class="status done">Done</span> | Typed, stepped (keys, wheel notches), clamped and formatted; text that isn't a number kept and marked. Toasts stacked in the corner, timed, dismissed by Escape, with an action button; read as status. | [#327](https://github.com/forinda/z-ui/issues/327) · zui v1.0 |
 | Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.text.fuzzy`, after fzy), matched letters highlighted; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) |
 
 ## Accessibility
