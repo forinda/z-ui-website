@@ -178,7 +178,7 @@ the reference rather than restating an API.
   strategies. A short example is fine when it shows how a piece is used.
 - **Link the spec it follows** (the Wayland protocol, an OpenType table, a Unicode annex, an RFC).
 - **Say what isn't done.** Pages end with the limits a user would notice. Don't describe what isn't built as if it
-  were; z-ui is pre-alpha.
+  were; z-ui is pre-1.0 and much is still to come.
 
 ## Running the site
 

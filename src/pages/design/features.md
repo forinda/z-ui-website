@@ -13,8 +13,9 @@ lands; the [roadmap](/design/roadmap) says how the work is planned and the
 
 ## Where we are
 
-::: warning Pre-alpha
-Nothing is stable: APIs, file layout and behaviour change from one pull request to the next. Don't build on zui yet.
+::: warning Pre-1.0
+zui v0.1.0 is released and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
+[changelog](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md) says what changed and what to write instead.
 :::
 
 - **What works today:** Linux on Wayland only. swala, the editor, opens a file (even a huge one), scrolls it, edits
