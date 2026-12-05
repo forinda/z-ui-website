@@ -66,8 +66,10 @@ what `zig fmt` can't check.
    **Its title is its line in the changelog**, generated when the next release is made. Write it as a conventional
    commit, for app authors: `feat(widgets): multi-line text area with undo`, not `feat: text_area.zig`. `feat` lands
    under Added, `fix` under Fixed, `refactor` and `perf` under Changed; `docs`, `test`, `build`, `ci`, `chore` and
-   `style` are left out. A change that breaks apps gets a `!` (`refactor(api)!: zui.text holds all of text`), and its
-   description says what to write instead.
+   `style` are left out. When a line isn't enough, add a change file, `.changes/<name>.md`, whose text replaces the
+   title's ([`.changes/README.md`](https://github.com/forinda/z-ui/blob/main/.changes/README.md)). A change that
+   breaks apps gets a `!` (`refactor(api)!: zui.text holds all of text`) **and** a change file saying what to write
+   instead; CI checks.
 
 ## Pull request checklist
 
@@ -76,7 +78,7 @@ what `zig fmt` can't check.
 - [ ] Public declarations have `///` doc comments; new files have a `//!` header and the MPL header
 - [ ] Docs updated if a design decision changed ([Design](/design), README), with a matching pull request on the
   [website](https://github.com/forinda/z-ui-website) if behaviour changed (see [Writing docs](/guide/writing-docs))
-- [ ] The title reads as a changelog line, with `!` if it breaks apps
+- [ ] The title reads as a changelog line; `!` and a change file in `.changes/` if it breaks apps
 
 ## License
 
