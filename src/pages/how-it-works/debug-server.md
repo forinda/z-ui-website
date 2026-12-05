@@ -57,7 +57,7 @@ fn write(ctx: *anyopaque, w: *std.json.Stringify) !void {
 ui.stats_hook = .{ .ctx = &app, .write = write };
 ```
 
-The widgets example at 3840x2160 (scale 2), the pointer moving over it, release build: a frame that changes
+The widgets example at 1920x1080 (scale 2), the pointer moving over it, release build: a frame that changes
 a hover takes 0.34 ms at the median (build 0.06, render 0.28); the first, drawn whole, 36 ms. The run cache
 answered 99.6% of lookups, the glyph cache 96.5%.
 
