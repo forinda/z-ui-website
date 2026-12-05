@@ -29,7 +29,7 @@ You need [Zig 0.17](https://ziglang.org/download/). Nothing else: no system libr
 ```sh
 zig build test   # all tests
 zig build hello  # run an example (hello, todo, widgets)
-zig fmt src tools examples build.zig
+zig fmt src tools examples test build.zig
 ```
 
 | Path | What |
@@ -63,14 +63,20 @@ what `zig fmt` can't check.
 5. Commit with [Conventional Commits](https://www.conventionalcommits.org) and a scope: `feat(wayland):`,
    `fix(font):`, `docs:`, `test:`, `build:`, `chore:`.
 6. Open a pull request that says `Closes #<issue>`, what changed, why, and how you tested it. One story per PR.
+   **Its title is its line in the changelog**, generated when the next release is made. Write it as a conventional
+   commit, for app authors: `feat(widgets): multi-line text area with undo`, not `feat: text_area.zig`. `feat` lands
+   under Added, `fix` under Fixed, `refactor` and `perf` under Changed; `docs`, `test`, `build`, `ci`, `chore` and
+   `style` are left out. A change that breaks apps gets a `!` (`refactor(api)!: zui.text holds all of text`), and its
+   description says what to write instead.
 
 ## Pull request checklist
 
 - [ ] Tests added or updated, and `zig build test` passes
-- [ ] `zig fmt --check src tools examples build.zig` is clean
+- [ ] `zig fmt --check src tools examples test build.zig` is clean
 - [ ] Public declarations have `///` doc comments; new files have a `//!` header and the MPL header
 - [ ] Docs updated if a design decision changed ([Design](/design), README), with a matching pull request on the
   [website](https://github.com/forinda/z-ui-website) if behaviour changed (see [Writing docs](/guide/writing-docs))
+- [ ] The title reads as a changelog line, with `!` if it breaks apps
 
 ## License
 
