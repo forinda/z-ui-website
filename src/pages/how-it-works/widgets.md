@@ -88,8 +88,10 @@ if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" }
 }
 ```
 
-- **Tooltips:** a short text below a widget once the pointer has rested on it for half a second. An idle window
-  stays idle while it waits: zui asks for one frame when the wait is over.
+- **Tooltips:** a short text below a widget once the pointer has rested on it, or Tab has focused it, for half a
+  second. A press, moving on, or Escape hides it, and so does a popup opened over the widget. The text also
+  describes the widget in the semantic tree, so a screen reader reads it with the widget, shown or not. An idle
+  window stays idle while it waits: zui asks for one frame when the wait is over.
 
 - **The window's frame:** a title bar with minimize, maximize and close buttons, and borders that resize the window.
   zui draws them itself when the desktop leaves that to the app (GNOME) and asks the desktop to when it offers (KDE,
@@ -124,7 +126,6 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 - Menus have no submenus ([#338](https://github.com/forinda/z-ui/issues/338)). A dropdown opens from the keyboard
   (Space, Enter, Down), but the menu bar and context menus don't yet: F10 or Alt for the menu bar, the Menu key for a
   context menu ([#339](https://github.com/forinda/z-ui/issues/339)).
-  Tooltips show for the pointer, not for keyboard focus ([#340](https://github.com/forinda/z-ui/issues/340)).
 - List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 

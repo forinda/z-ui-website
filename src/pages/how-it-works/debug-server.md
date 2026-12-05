@@ -37,7 +37,7 @@ the click.
 | Method | Params | Result |
 |---|---|---|
 | `screenshot` | | `{"png": base64, "width", "height"}`: the next frame, drawn whole |
-| `tree` | | the semantic tree: `[{role, label, value, state, bounds, parent, depth}]` from the last frame |
+| `tree` | | the semantic tree: `[{role, label, value, description, state, bounds, parent, depth}]` from the last frame |
 | `click` | `x`, `y`, `button` (`left` default) | `true`, after the pointer moved there, pressed and released |
 | `type` | `text` (at most 4096 bytes) | `true`; text events, as a keyboard or input method sends |
 | `key` | `key` (`zui.Key` name: `enter`, `a`, `page_down`), `mods` (`["ctrl", "shift", "alt", "super"]`) | `true`; a press and a release, no text |
