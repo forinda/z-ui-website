@@ -157,7 +157,8 @@ Next: the [widgets](/how-it-works/widgets) there are, and how [frames and layout
 ## On the desktop
 
 Desktops show an app's name and icon, and group its windows with its launcher, through its **app id**: a reverse DNS
-name like `org.example.Hello`. Give the window yours after opening it, before `ui.run` (zui 0.2.0 and later):
+name like `org.example.Hello`. Give the window yours after opening it, before `ui.run` (from zui 0.2.0, the next
+release; on Linux, like the rest of zui for now):
 
 ```zig
 try window.setAppId("org.example.Hello");
