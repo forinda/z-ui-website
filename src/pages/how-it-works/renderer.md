@@ -21,6 +21,8 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 
 - **Correct blending.** Colours are blended in linear light, not as raw sRGB values, so anti-aliased edges and text
   keep their weight on light and dark backgrounds alike.
+- **Images scaled smoothly.** Scaled images mix their pixels in linear light; shrunk past 2×, each screen pixel
+  averages every image pixel it covers, so thumbnails don't shimmer or skip detail.
 - **Anti-aliased shapes.** Every outline goes through one coverage rasterizer, the method fast font renderers use.
 - **Only what changed.** Two frames' draw lists are compared, and only the damaged areas are redrawn and sent to the
   compositor: up to four rectangles, so a caret blinking at the top and a clock ticking at the bottom redraw two small
@@ -39,6 +41,7 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - CPU only; a GPU renderer is planned.
 - Draw commands are compared by position, so a command inserted early in the list damages everything after it.
 - Clip edges are whole pixels, not anti-aliased.
-- Images shrunk a lot can alias (no mipmaps yet). There are no image decoders yet.
+- Images shrunk past 2× average every pixel they cover, each time they are drawn: a large image drawn small costs its
+  whole size per redraw (no mip chain yet). There are no image decoders yet.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
