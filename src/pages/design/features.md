@@ -92,6 +92,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Shadows | <span class="status done">Done</span> | Box shadows, blur approximated per pixel. | [#23](https://github.com/forinda/z-ui/issues/23) |
 | Images | <span class="status done">Done</span> | Scaled into a rect, filtered in linear light; shrunk past 2×, every covered pixel averaged (no mip chain: big images drawn small cost their size per redraw). Decoders are planned. | [#24](https://github.com/forinda/z-ui/issues/24) · [#164](https://github.com/forinda/z-ui/issues/164) |
 | Damage (redraw only what changed) | <span class="status done">Done</span> | Up to four rectangles: far-apart changes (a caret and a status bar) redraw two small areas. Commands are lined up from both ends: one typed in damages only itself. | [#25](https://github.com/forinda/z-ui/issues/25) · [#163](https://github.com/forinda/z-ui/issues/163) |
+| Inflate (DEFLATE, zlib) | <span class="status done">Done</span> | From scratch, for PNG and PDF: every block type, the zlib checks, output capped by the caller (a decompression bomb is an error), malformed streams an error, mutation-tested. `zui.media.inflate`. | [#233](https://github.com/forinda/z-ui/issues/233) |
 | GPU renderer | <span class="status not-planned">Not planned yet</span> | A later epic (Vulkan, Metal, D3D) behind the same draw list. | [#84](https://github.com/forinda/z-ui/issues/84) |
 
 ## Fonts and text
