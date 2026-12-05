@@ -29,7 +29,7 @@ git clone https://github.com/forinda/z-ui
 cd z-ui
 zig build test                        # all tests (zui and the examples)
 zig build hello                       # run the hello example (also: todo, widgets)
-zig fmt src tools examples build.zig  # format; CI checks with --check
+zig fmt src tools examples test build.zig  # format; CI checks with --check
 zig build docs                        # API reference into zig-out/docs
 ```
 
@@ -38,7 +38,7 @@ The API reference is also published at [forinda.github.io/z-ui](https://forinda.
 An app can turn on zui's debug server, so a test, a script or an agent drives it over a Unix socket: see
 [Debug server](/how-it-works/debug-server).
 
-Run `zig fmt --check src tools examples build.zig` and `zig build test` before calling work done.
+Run `zig fmt --check src tools examples test build.zig` and `zig build test` before calling work done.
 
 ## Your first app
 
