@@ -48,13 +48,13 @@ ships apps on Linux, Windows and macOS.
 What blocks an app that isn't swala, roughly in the order it would hit you:
 
 - **Widgets.** The basics are built (labels to text fields and areas, popups, split panes, tabs, lists and
-  trees; see [Widgets](/how-it-works/widgets)). No table, number field or toasts yet (zui v1.0).
+  trees; see [Widgets](/how-it-works/widgets)). No number field or toasts yet (zui v1.0).
 - **Windows and macOS.** Linux on Wayland is the only platform (zui v1.0). No X11, no Web.
 - **Multiple windows.** One window per app (zui v1.0).
 - **File dialogs, notifications, tray icons.** No story yet.
 - **Following the desktop's dark or light setting.** Theme tokens and both presets exist; the app picks one.
 - **Text layout.** No complex-script shaping (Arabic joining, Indic reordering, mark positioning).
-- **Drag and drop**, and clipboard formats beyond text (zui v1.0).
+- **Dragging out to other apps**, and clipboard formats beyond text (zui v1.0).
 - **Accessibility.** The semantic tree exists; screen readers see it in zui v1.0 (AT-SPI, UI Automation,
   NSAccessibility).
 - **Packaging.** No installers or app bundles (later epic, macOS bundle in zui v1.0).
@@ -121,7 +121,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Dead keys and Compose | <span class="status done">Done</span> | Dead keys accent ASCII letters only; Compose (Multi_key) sequences from the X11 Compose file. | [#151](https://github.com/forinda/z-ui/issues/151) · [#180](https://github.com/forinda/z-ui/issues/180) |
 | Input methods (IME) | <span class="status done">Done</span> | text-input-v3, preedit and commit; the longest commits fit the event queue whole. | [#16](https://github.com/forinda/z-ui/issues/16) · [#209](https://github.com/forinda/z-ui/issues/209) |
 | Clipboard | <span class="status partial">Partial</span> | Text copy and paste, never blocking the event thread (pastes read in the background). Other formats (images, files) are not offered. | [#15](https://github.com/forinda/z-ui/issues/15) · [#208](https://github.com/forinda/z-ui/issues/208) |
-| Drag and drop | <span class="status not-planned">Not planned yet</span> | Named in the design as a platform must-have; no story yet. Offers are dropped unread. | [Design](/design) |
+| Drag and drop | <span class="status done">Done</span> | Inside the app: any widget can be a drag source and any area a drop target, by kind of payload; the cursor shows whether a drop would land; Escape cancels. Lists reorder rows by dragging. From other apps (Wayland): files and text dropped on the window, file paths read from the URI list. Dragging out to other apps is not built yet. | [#328](https://github.com/forinda/z-ui/issues/328) |
 | Touch and tablet | <span class="status not-planned">Not planned yet</span> | One seat, one pointer, one keyboard. |  |
 
 ## UI core
@@ -157,7 +157,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Single-line text field | <span class="status done">Done</span> | Caret and selection by grapheme, word moves, clipboard, input methods, scrolling. Left-to-right layout only. | [#56](https://github.com/forinda/z-ui/issues/56) · [#277](https://github.com/forinda/z-ui/pull/277) |
 | Multi-line text area | <span class="status done">Done</span> | Wrapped lines, each paragraph in its own direction; Up/Down keep the column; scrolling with the caret kept in view; undo and redo; read-only, maximum length, placeholder. For messages and notes, not large files. | [#323](https://github.com/forinda/z-ui/issues/323) · zui v0.1.0 |
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
-| Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
+| Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Shift for a range, Enter activates; tree rows indent and open/close. Fixed row height. | [#59](https://github.com/forinda/z-ui/issues/59) |
+| Table | <span class="status done">Done</span> | Columns fixed, fit or grow (min/max), resized by dragging, sorted by a click on the title (the app sorts); rows virtualized, a range selected; horizontal scroll; a grid for screen readers. Rows, not cells, take the keys. | [#326](https://github.com/forinda/z-ui/issues/326) |
 | Dropdown, context menu, menu bar, modal, tooltip | <span class="status done">Done</span> | Menus with shortcuts, checks and separators, driven by keys or pointer; a dropdown; a menu bar; modal dialogs that keep the focus; tooltips after a short wait. No submenus yet. | [#60](https://github.com/forinda/z-ui/issues/60) · zui v0.1.0 |
 | Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.text.fuzzy`, after fzy), matched letters highlighted; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) |
 
