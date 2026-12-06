@@ -182,6 +182,8 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
   only, ASCII letters and digits; items in an open menu have none.
 - List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows, type-ahead or drag).
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
+- Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
+  longer grow with the window.
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
