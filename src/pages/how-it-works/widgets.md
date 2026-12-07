@@ -77,14 +77,16 @@ field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alo
 - **Number field:** a text field holding a number. Typing sets it, kept within its minimum and maximum; Up and Down,
   and the wheel while it has the focus, step it. Text that isn't a number stays as typed, outlined in the theme's
   `invalid` color, and the value waits until it's fixed. Off the keyboard the text shows the value with its decimals.
+  The number field and toasts come in zui 0.3.0, like tables.
 
 ```zig
 if (try w.numberField(f, @src(), rect, &app.font_size, .{ .label = "Font size", .min = 6, .max = 72, .step = 1 })) app.relayout();
 ```
 
 - **Toasts:** short messages over the window's bottom right corner, newest lowest. Each goes after its time, on Escape
-  (the newest first), or when its action button is pressed. The app keeps them in a `Toasts` and draws them last in
-  the frame; screen readers hear them as status messages.
+  (the newest first), or when its action button is pressed. Four are up at most: a fifth pushes out the oldest, its
+  time left or not. The app keeps them in a `Toasts` and draws them last in the frame. The semantic tree describes
+  each as a status message; screen readers hear them in zui v1.0.
 
 ```zig
 _ = app.toasts.show("File deleted", .{ .action = "Undo" }); // anywhere: from a key, a background task's result

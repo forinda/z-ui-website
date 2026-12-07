@@ -47,8 +47,8 @@ ships apps on Linux, Windows and macOS.
 
 What blocks an app that isn't swala, roughly in the order it would hit you:
 
-- **Widgets.** The basics are built (labels to text fields and areas, popups, split panes, tabs, lists and
-  trees; see [Widgets](/how-it-works/widgets)). A number field, toasts and a table.
+- **Widgets.** The basics are built: labels to text fields and areas, popups, split panes, tabs, lists and trees,
+  tables, a number field and toasts (see [Widgets](/how-it-works/widgets)).
 - **Windows and macOS.** Linux on Wayland is the only platform (zui v1.0). No X11, no Web.
 - **Multiple windows.** One window per app (zui v1.0).
 - **File dialogs, notifications, tray icons.** No story yet.
