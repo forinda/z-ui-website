@@ -2,7 +2,7 @@
 title: "Widgets"
 description: "zui's widgets: plain functions that draw into a rectangle, what there is so far, and how they fit together."
 group: "Layers"
-order: 6
+order: 7
 ---
 
 # Widgets

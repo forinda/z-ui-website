@@ -2,7 +2,7 @@
 title: "Font engine"
 description: "zui reads TrueType and OpenType fonts itself, with no FreeType or HarfBuzz: what it supports, how fonts are found, and its limits."
 group: "Layers"
-order: 4
+order: 5
 ---
 
 # Font engine

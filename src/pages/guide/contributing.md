@@ -36,6 +36,7 @@ zig fmt src tools examples test build.zig
 |---|---|
 | `src/ui/` | zui, the framework |
 | `src/ui/platform/wayland/` | Wayland client from scratch: `wire.zig` (wire format), `Connection.zig` (socket, fd passing), `Window.zig` (toplevel window) |
+| `src/ui/platform/dbus/` | D-Bus client from scratch: `wire.zig` (wire format), `address.zig` (bus addresses), `auth.zig` (SASL EXTERNAL), `Connection.zig` (calls, signals, fds) |
 | `src/ui/render/` | software renderer: colors and sRGB, pixel buffer and blending, coverage rasterizer, draw list, PNG and golden-image tests |
 | `src/ui/font/` | font engine: OpenType parsing, glyph rasterizing and cache, system font discovery, bundled fonts |
 | `src/ui/text/` | UTF-8, grapheme clusters (UAX #29), measuring and drawing text |
