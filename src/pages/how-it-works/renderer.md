@@ -46,6 +46,6 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
   themselves; changes in two far-apart places of the list damage everything between them.
 - Clip edges are whole pixels, not anti-aliased.
 - Images shrunk past 2× average every pixel they cover, each time they are drawn: a large image drawn small costs its
-  whole size per redraw (no mip chain yet). There are no image decoders yet.
+  whole size per redraw (no mip chain yet). PNG is the one image format decoded so far.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
