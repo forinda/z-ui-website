@@ -65,10 +65,12 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
 - **Application:** toolkit name, version, the id the registry sets.
 - **Component:** extents, position and size, the object at a point (the one on top), `Contains`, layer.
   `GrabFocus` focuses the node, as `Frame.focus` does (a spin button's inner field takes focus, not the button).
-- **Action** on what can be activated: "click" (buttons, radios, tabs, menu items, list rows, column headers),
+- **Action** on what can be activated: "click" (buttons, radios, tabs, menu items, list and table rows, the headers of columns that sort; not a
+  table's header row),
   "toggle" (checkboxes, switches), "press" (comboboxes). `DoAction` clicks the node's centre through zui's own input,
   as a user would, so the widget does exactly what a click does. It answers false at once for a node that is
-  disabled, clipped, off the window or covered by another node, and past 8 actions waiting in one turn.
+  disabled, clipped, off the window or covered by another node, and past 8 actions waiting in one turn. Requests
+  are carried out one at a time, in the order they came: each click gets its own frame, so none is lost.
 - **Value** on sliders, progress bars, spin buttons and scrollbars: minimum, maximum, step, current value and its
   text, from the node's `range`. Setting `CurrentValue` moves a slider or number field: the widget reads the request
   in its next frame (`Frame.requestedValue`), clamps it and snaps it to its step. Progress bars and scrollbars are
