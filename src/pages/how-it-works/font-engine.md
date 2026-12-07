@@ -23,17 +23,45 @@ error, never a crash.
   the main font lacks them.
 - **Bundled fonts:** JetBrains Mono and Inter (OFL 1.1) are built in, so an app has text without any system fonts.
 
+## Light autohinting
+
+At small sizes a lowercase letter's top often falls in the middle of a pixel row, which then comes out half covered
+and blurry. zui takes the first step of [FreeType's light autohinter](https://freetype.org/autohinting/hinter.html):
+up to `ui.glyphs.hint_max_px` (20 px by default; 0 turns it off), each outline is scaled vertically so the font's
+x-height lands on a whole pixel, rounded up from 3/8 of a pixel as FreeType does. The baseline already is on one, so
+lowercase tops and bottoms end on pixel edges.
+
+- **Vertical only.** Nothing moves sideways: advances, glyph positions, layout and hit testing are the same hinted or
+  not.
+- **Where the x-height comes from:** the font's OS/2 table
+  ([`sxHeight`](https://learn.microsoft.com/typography/opentype/spec/os2#sxheight)), otherwise measured from the top
+  of its 'x' when the font is added. A font with neither is drawn unhinted.
+
+Inter's x-height, in pixels, unhinted and hinted:
+
+| Size | Unhinted | Hinted |
+|---|---|---|
+| 11 px | 6.005 | 6 |
+| 12 px | 6.55 | 7 |
+| 13 px | 7.10 | 7 |
+| 14 px | 7.64 | 8 |
+
+The whole outline is scaled at once. There are no blue zones (cap height, ascenders and overshoots snapped on their
+own) and no stem snapping, so capitals and ascenders stretch with the x-height, by up to about 7% at 12 px. The
+renderer's [text contrast and gamma](/how-it-works/renderer#text-contrast-and-gamma) works alongside it, on the
+coverage.
+
 ## Specs
 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
-  `GPOS`, `GSUB`, `kern`, `name`
+  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`
+- FreeType, [the autohinter](https://freetype.org/autohinting/hinter.html) and its
+  [light hinting](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html#ft_load_target_light)
 - [The Type 2 Charstring Format](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5177.Type2.pdf)
 
 ## Limits
 
-- No hinting: outlines are scaled as they are. Light autohinting is coming next
-  ([#409](https://github.com/forinda/z-ui/issues/409)); text contrast and gamma already are in the
-  [renderer](/how-it-works/renderer#text-contrast-and-gamma).
+- Light autohinting only: no blue zones or stem snapping (below).
 - Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
 - Variable CFF2 fonts draw their default instance only.
 - Font discovery is Linux only, and rescans the directories at every start.

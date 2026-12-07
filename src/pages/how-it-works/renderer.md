@@ -92,8 +92,8 @@ Build the tables once when the settings change, not per frame; the change shows 
 
 - CPU only; a GPU renderer is planned.
 - Text contrast guesses the background as the text colour's opposite and rounds the text colour to one of 8
-  luminances, so the weights match within about 3%, not exactly. Glyphs are not hinted yet; light autohinting comes
-  next ([#409](https://github.com/forinda/z-ui/issues/409)).
+  luminances, so the weights match within about 3%, not exactly. Hinting is vertical only, the x-height snapped:
+  [light autohinting](/how-it-works/font-engine#light-autohinting).
 - Draw commands are lined up from both ends, so commands added or removed in one place (a typed letter) damage only
   themselves; changes in two far-apart places of the list damage everything between them.
 - Clip edges are whole pixels, not anti-aliased (a group's clip path is anti-aliased). A group's layer is the size of
