@@ -54,7 +54,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 - **File dialogs, notifications, tray icons.** No story yet.
 - **Following the desktop's dark or light setting.** Theme tokens and both presets exist; the app picks one.
 - **Text layout.** No complex-script shaping (Arabic joining, Indic reordering, mark positioning).
-- **Drag and drop**, and clipboard formats beyond text (zui v1.0).
+- **Dragging out to other apps**, and clipboard formats beyond text (zui v1.0).
 - **Accessibility.** The semantic tree exists; screen readers see it in zui v1.0 (AT-SPI, UI Automation,
   NSAccessibility).
 - **Packaging.** No installers or app bundles (later epic, macOS bundle in zui v1.0).
@@ -93,6 +93,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Images | <span class="status done">Done</span> | Scaled into a rect, filtered in linear light; shrunk past 2×, every covered pixel averaged (no mip chain: big images drawn small cost their size per redraw). Decoders are planned. | [#24](https://github.com/forinda/z-ui/issues/24) · [#164](https://github.com/forinda/z-ui/issues/164) |
 | Damage (redraw only what changed) | <span class="status done">Done</span> | Up to four rectangles: far-apart changes (a caret and a status bar) redraw two small areas. Commands are lined up from both ends: one typed in damages only itself. | [#25](https://github.com/forinda/z-ui/issues/25) · [#163](https://github.com/forinda/z-ui/issues/163) |
 | Inflate (DEFLATE, zlib) | <span class="status done">Done</span> | From scratch, for PNG and PDF: every block type, the zlib checks, output capped by the caller (a decompression bomb is an error), malformed streams an error, mutation-tested. `zui.media.inflate`. | [#233](https://github.com/forinda/z-ui/issues/233) |
+| PNG decoder | <span class="status done">Done</span> | Every color type and bit depth, palettes and transparency, interlacing, gamma to sRGB; size capped before memory is taken; malformed files an error. `zui.media.png`. No APNG frames; ICC profiles not applied. | [#234](https://github.com/forinda/z-ui/issues/234) |
+| Damage (redraw only what changed) | <span class="status done">Done</span> | Up to four rectangles: far-apart changes (a caret and a status bar) redraw two small areas. Commands are matched by position, so one inserted early damages what follows. | [#25](https://github.com/forinda/z-ui/issues/25) · [#163](https://github.com/forinda/z-ui/issues/163) |
 | GPU renderer | <span class="status not-planned">Not planned yet</span> | A later epic (Vulkan, Metal, D3D) behind the same draw list. | [#84](https://github.com/forinda/z-ui/issues/84) |
 
 ## Fonts and text
@@ -122,7 +124,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Dead keys and Compose | <span class="status done">Done</span> | Dead keys accent ASCII letters only; Compose (Multi_key) sequences from the X11 Compose file. | [#151](https://github.com/forinda/z-ui/issues/151) · [#180](https://github.com/forinda/z-ui/issues/180) |
 | Input methods (IME) | <span class="status done">Done</span> | text-input-v3, preedit and commit; the longest commits fit the event queue whole. | [#16](https://github.com/forinda/z-ui/issues/16) · [#209](https://github.com/forinda/z-ui/issues/209) |
 | Clipboard | <span class="status partial">Partial</span> | Text copy and paste, never blocking the event thread (pastes read in the background). Other formats (images, files) are not offered. | [#15](https://github.com/forinda/z-ui/issues/15) · [#208](https://github.com/forinda/z-ui/issues/208) |
-| Drag and drop | <span class="status not-planned">Not planned yet</span> | Named in the design as a platform must-have; no story yet. Offers are dropped unread. | [Design](/design) |
+| Drag and drop | <span class="status done">Done</span> | Inside the app: any widget can be a drag source and any area a drop target, by kind of payload; the cursor shows whether a drop would land; Escape cancels. Lists reorder rows by dragging. From other apps (Wayland): files and text dropped on the window, file paths read from the URI list. Dragging out to other apps is not built yet. | [#328](https://github.com/forinda/z-ui/issues/328) |
 | Touch and tablet | <span class="status not-planned">Not planned yet</span> | One seat, one pointer, one keyboard. |  |
 
 ## UI core

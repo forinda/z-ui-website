@@ -180,7 +180,7 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
-- List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows, type-ahead or drag).
+- List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows or type-ahead).
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
