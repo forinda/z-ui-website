@@ -14,6 +14,8 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 
 - Rectangles with a different radius at each corner, borders, soft shadows, and lines.
 - Images, scaled into a rectangle.
+- Vector paths: lines, curves and arcs, filled or stroked, in a color or a gradient, through any transform (what SVG
+  and PDF pages are drawn with).
 - Glyphs from the [font engine](/how-it-works/font-engine), cached once rasterized.
 - Clipping, nested.
 
@@ -24,6 +26,9 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - **Images scaled smoothly.** Scaled images mix their pixels in linear light; shrunk past 2×, each screen pixel
   averages every image pixel it covers, so thumbnails don't shimmer or skip detail.
 - **Anti-aliased shapes.** Every outline goes through one coverage rasterizer, the method fast font renderers use.
+- **Paths stay smooth at any size.** Curves are cut into lines just fine enough for the scale they're drawn at; strokes
+  become polygons with their joins and caps, filled by the non-zero or even-odd rule; gradients are worked out per
+  pixel.
 - **Only what changed.** Two frames' draw lists are compared, and only the damaged areas are redrawn and sent to the
   compositor: up to four rectangles, so a caret blinking at the top and a clock ticking at the bottom redraw two small
   areas, not everything between them. Areas that overlap or nearly touch are merged.
@@ -45,6 +50,9 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - Draw commands are lined up from both ends, so commands added or removed in one place (a typed letter) damage only
   themselves; changes in two far-apart places of the list damage everything between them.
 - Clip edges are whole pixels, not anti-aliased.
+- A stroke is drawn as overlapping pieces, so pixels on the edge where a join meets its line are a little heavier in a
+  translucent stroke. A path that would take over a million points (a curve scaled far past any screen, dashes too fine
+  for their length) is left out.
 - Images shrunk past 2× average every pixel they cover, each time they are drawn: a large image drawn small costs its
   whole size per redraw (no mip chain yet). PNG is the one image format decoded so far.
 
