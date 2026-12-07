@@ -1,17 +1,16 @@
 ---
 title: "Roadmap"
-description: "How the work is planned: milestones (vertical slices of the editor) and epics (layers), with the stories in each."
+description: "How the work is planned: milestones (releases) and epics (layers and areas), with the stories in each."
 group: "Decisions and plan"
 order: 2
 ---
 
 # Roadmap
 
-Work is planned in **milestones** (vertical slices of the editor) and
-**epics** (layers). Epics are GitHub issues labelled `epic`; stories are
-sub-issues labelled `story` + an area label. Each story belongs to one
-epic and one milestone. `area:editor` is editor code; every other area is
-`zui` framework code.
+Work is planned in **milestones** (releases) and **epics** (layers and areas). Epics are GitHub issues labelled
+`epic`; stories are sub-issues labelled `story` + an area label. Each story belongs to one epic and at most one
+milestone; stories with the label `later` have none yet. Editor work is planned in
+[forinda/swala](https://github.com/forinda/swala).
 
 ## Milestones
 
@@ -23,11 +22,13 @@ epic and one milestone. `area:editor` is editor code; every other area is
 | M4 Syntax highlighting | tree-sitter highlighting, themes, ligatures, system fonts, wrapping |
 | M5 Workbench | File tree sidebar, tabs, splits, command palette, menus, decorations |
 | zui v0.1.0 | zui usable for Linux apps, released as a Zig package: swala in its own repo, window controls, menus and dialogs, a multi-line text area, the API reviewed |
-| zui v1.0 | zui ships apps on Linux, Windows and macOS: the Win32 and Cocoa backends, multiple windows, screen readers, a stable API |
+| zui v0.2.0 | What swala v0.1.0 needs from zui: app id, shipped notices |
+| zui v0.4.0 | zui complete on Linux: desktop integration over D-Bus (portals, AT-SPI screen readers), several windows and native popups, actions, scripts beyond Latin, motion, styles and icons, the widgets productivity apps expect, every clipboard format, layout II, editing building blocks, a faster renderer. Heavy on purpose |
+| zui v1.0 | zui ships apps on Linux, Windows and macOS, stable: the Win32 and Cocoa backends (window controls, input, IME, fonts, screen readers), packaging for each, every `ponytail:` shortcut decided, the remaining font work (Indic shaping, COLRv1, variable fonts), an API kept stable from here |
 
 M1 to M5 were swala's milestones while it shared this repository; M6 (cross-platform) became zui v1.0. swala's own
 plan lives in [forinda/swala](https://github.com/forinda/swala/milestones). Story ↔ milestone assignment lives on
-GitHub (milestone pages).
+GitHub ([milestones](https://github.com/forinda/z-ui/milestones)). Epics E0 to E6, E10 and E17 are done.
 
 # Epics
 
@@ -100,19 +101,14 @@ GitHub (milestone pages).
 - Dropdown/select, context menu, menu bar, modal, tooltip
 - Command palette (fuzzy filter)
 
-## E7 — Code editor view `area:editor`
-- Rope text buffer with line index and snapshots
-- Virtualized line rendering, gutter with line numbers
-- Cursor, selection, multi-cursor, undo/redo
-- Keybinding/command system with chords
-- tree-sitter integration: incremental parse + highlighting
-- Decorations: squiggles, inline hints, highlights
+E7 (code editor view) moved to swala with the editor.
 
 ## E8 — Windows platform `area:platform`
 - Win32 window + message loop, GDI DIB present
 - Keyboard/mouse/scroll, DPI awareness (per-monitor v2)
 - Clipboard, cursors, IME (IMM32 or TSF)
 - Font discovery (`C:\Windows\Fonts`)
+- Waking the loop and the debug server's transport on Windows
 
 ## E9 — macOS platform `area:platform`
 - Objective-C runtime bindings from Zig (`objc_msgSend`, classes, selectors)
@@ -120,11 +116,25 @@ GitHub (milestone pages).
 - Input, Retina scale, clipboard, cursors, `NSTextInputClient` IME
 - Menu bar, app bundle build step
 - Font discovery (`/System/Library/Fonts`)
+- Waking the loop and the debug server's transport on macOS
 
 ## E10 — Docs and examples `area:docs`
 - Getting started guide
 - "How it works" note per layer (Wayland, rasterizer, font engine, layout)
 - Example gallery (hello, widgets demo, mini editor)
+
+## E12 — Accessibility `area:a11y`
+- D-Bus client from scratch (shared with E23)
+- Semantic tree completeness: states, roles, actions, relations
+- Tree changes as events (a diff per frame)
+- AT-SPI bridge (Linux, zui v0.4.0); UI Automation (Windows) and NSAccessibility (macOS) in zui v1.0
+
+## E14 — Packaging and releases `area:build`
+- AppImage (and a Flatpak manifest), .zip and MSIX, .app bundle and .dmg, each a build step
+
+## E18 — Media and documents `area:render`
+- Done: vector paths, inflate, PNG, JPEG, GIF and animation, SVG, PDF
+- Image and PDF viewer widgets; images drawn through any transform
 
 ## E20 — Performance: speed everywhere
 Speed is a consideration in every epic; this one gives it numbers. Each part gets a benchmark and a budget.
@@ -133,21 +143,61 @@ Speed is a consideration in every epic; this one gives it numbers. Each part get
 - Startup to first frame
 - Frame time while typing and scrolling, at 4K, on big files
 - Numbers readable from outside (debug server `stats`)
+- zui's own benchmarks in CI (swala keeps the editor's)
+- Faster software rendering: SIMD blending, rows across threads, cached downscales, fractional clips
 
-## E21 — Git, from scratch `area:editor`
-swala reads repositories itself (no libgit2) and must not lose to the `git` CLI on a big repository.
-- Repository reader: refs, loose objects, packfiles, the index
-- Status: index against the working tree, untracked files through the project search's walk
-- Diff engine: Myers and histogram, word diffs
-- Gutter marks for changes since HEAD, live as you type
-- Diff view, inline and side by side
-- Later: staging hunks, blame
+E21 (Git) moved to swala with the editor.
+
+## E22 — Deliberate shortcuts
+Every `ponytail:` comment, one story per layer: lifted, or kept on purpose with a note, before zui v1.0.
+
+## E23 — Desktop integration `area:platform` (zui v0.4.0)
+Through D-Bus (our own client) and xdg-desktop-portal.
+- Settings portal: color scheme, accent, contrast, reduced motion, followed live
+- File chooser: open, save, choose a folder
+- Notifications with actions; open a link or file in its default app
+- Single instance; inhibit sleep and idle; tray icon with a menu
+
+## E24 — App framework `area:core` (zui v0.4.0)
+- Several windows; native popups (xdg_popup); the app can refuse a close
+- Window constraints and saved state
+- The app's own timers, fds and async results in the frame loop
+- Actions: one command for menu, toolbar, palette and shortcut
+- Settings and data paths; faster startup; distinct errors when the window can't open
+
+## E25 — Text for every script, richer fonts `area:text` `area:font`
+- Script runs (UAX #24); GPOS marks and cursive attachment; the Arabic shaper (zui v0.4.0)
+- Colour emoji (CBDT, COLRv0); bundled bold and italic; text contrast and light hinting (zui v0.4.0)
+- Indic and the Universal Shaping Engine; COLRv1; variable fonts (zui v1.0)
+
+## E26 — Motion `area:core` `area:widgets` (zui v0.4.0)
+- Animated values (tween, spring, easing); reduced motion; transitions on existing widgets; spinner and progress ring
+
+## E27 — Styling, icons and themes `area:widgets` (zui v0.4.0)
+- Per-widget styles and scoped themes; the system accent and high contrast
+- Icons: Lucide bundled, any Iconify set generated into Zig at build time
+- Arrow-key focus groups
+
+## E28 — Widgets II `area:widgets` (zui v0.4.0)
+- Text field undo and password mode; rich label with links; expander; toolbar; info bar; badge and segmented control
+- Filtering combobox; form fields; preference rows and about dialog; color and date pickers
+- Menus that scroll; tabs that overflow, close and reorder
+
+## E30 — Clipboard and drag-and-drop `area:platform` (zui v0.4.0)
+- Several MIME types, HTML and images; primary selection; dragging out to other apps
+
+## E32 — Layout II `area:core` (zui v0.4.0)
+- Flex wrap, percentages, grow weights, stretch; a grid layout; examples built on the layout engine
+
+## E34 — Editing building blocks `area:widgets` `area:text` (zui v0.4.0)
+- Styled spans, a gutter, a find bar, folding and several carets in the text area: general pieces for any app that edits long text
 
 ## Later (epics opened, not scheduled)
-- E11 GPU renderer (Vulkan/Metal/D3D) `area:render`
-- E12 Accessibility (AT-SPI, UIA, NSAccessibility) `area:a11y`
-- E13 WebAssembly target `area:platform`
-- E15 AI editing and agent harness `area:editor`
-- E17 Debugging and agent access (semantic tree, headless backend, debug server / MCP) `area:debug`, stories scheduled in M2–M3
-- E16 Real-time collaboration `area:editor`
-- E14 Packaging and releases (AppImage, .zip/MSIX, .app/.dmg) `area:build`
+- E11 GPU renderer (Vulkan/Metal/D3D) `area:render`: a design spike first
+- E13 WebAssembly target `area:platform`: a design spike first
+- E29 Docking and workspaces `area:widgets`
+- E31 Languages and locales `area:text` `area:core`
+- E33 Media II: color profiles, WebP/BMP/ICO, fuller SVG and PDF `area:render`
+- E35 Touch, tablet and pen `area:platform`
+
+X11 has no epic: X11 desktops run zui apps through XWayland. E15, E16, E19 and E21 are swala's.
