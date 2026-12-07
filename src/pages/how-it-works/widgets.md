@@ -38,11 +38,13 @@ if ((try l.end()).activated) |i| app.open(files[i]);
 A list of a million rows costs what the dozen in view cost. Click a row to select it; focused, the arrows, Page Up/Down
 and Home/End move the selection and scroll it into view, Enter activates it. In a tree, Right and Left ask to open and
 close the selected row: the app owns the tree and shows the rows of its open folders. Given an anchor, Shift+click and
-Shift with the keys select a range of rows.
+Shift with the keys select a range of rows (from zui 0.3.0, the next release: until then, follow the main branch by
+leaving out the `#v…` in `zig fetch`).
 
 - **Tables:** a header of columns over a list's rows. A column is fixed, as wide as its title, or shares what is left,
   each within a least and most width. Drag a column's edge to resize it; click a title to sort by it, again for the
-  other way. The table says which column and direction, and the app sorts its rows.
+  other way. The table says which column and direction, and the app sorts its rows. Tables come in zui 0.3.0, like
+  ranges.
 
 ```zig
 const columns = [_]w.Column{
@@ -58,7 +60,8 @@ if ((try t.end()).sorted) app.sortBy(app.sort.?);
 ```
 
 Rows select as a list's, a range with Shift. Columns wider than the table scroll sideways, the header with them.
-Screen readers see a grid of rows, column headers (with the sort direction) and cells.
+The semantic tree describes it as a grid of rows, column headers (with the sort direction) and cells; screen readers
+see it in zui v1.0.
 
 - **Command palette:** a field over a list in a popup. Typing filters the items by fuzzy match, best first, the
   matched letters highlighted.
