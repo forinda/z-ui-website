@@ -50,16 +50,59 @@ deeply it nests. A malformed message hangs up the connection, as GDBus and sd-bu
 after it. The tests run against a fake bus on a thread, plus one check against the real session bus when
 `ZUI_DBUS_LIVE=1` is set.
 
+## Opening links and files
+
+An app opens a link, a file or its folder in the app the user picked for it through
+`org.freedesktop.portal.OpenURI`, over the connection `ui.connectDesktop` made (see
+[Themes](/guide/themes#following-the-desktop)). From a frame:
+
+```zig
+if (clicked) _ = try f.openUri("https://example.org"); // a browser
+if (show_file) _ = try f.openFile("notes.txt"); // the app for its type
+if (reveal) _ = try f.openDirectory("notes.txt"); // the file manager, the file selected
+
+for (f.opened) |o| switch (o.result) {
+    .opened => {},
+    .cancelled => {}, // the user closed the app chooser
+    .failed => {}, // no app for it, an older portal, or the bus went away
+};
+```
+
+Each call returns at once with an id; how it went comes in a later frame's `f.opened`, with that id. Nothing waits on
+the portal, which may be showing an app chooser for as long as the user likes.
+
+**Which links open.** Only `http`, `https`, `mailto` and `file`; anything else is `error.UnsafeUri` and nothing is
+sent. The app that handles a scheme is whatever registered for it, and some run code from the link itself
+(`javascript:`, `data:`, an IDE's or a game launcher's own scheme). A link in a document or a message is someone
+else's text, so it gets the schemes that only show a page, write a mail or open a file. A link with a space, a control
+character or bytes that aren't UTF-8 is refused too. A `file:` link opens as the file it names.
+
+**How it works.** The first open adds a match rule for the portal's `org.freedesktop.portal.Request.Response`
+signal, sent before the call so the bus has it in place first. `OpenURI(parent_window, uri, options)` returns a
+Request object's path; the portal later sends `Response` on that path: 0 opened, 1 cancelled, anything else failed.
+Only the portal that answered the call counts, on that path. `openFile` and `openDirectory` open the file with
+`O_PATH` and pass the fd (`OpenFile`, `OpenDirectory`): the portal sees which file, never a path it might read
+differently. An error reply, or the bus going away, makes the open `failed`.
+
+Without `connectDesktop`, a session bus or a portal, and off Linux, the calls return `error.NoPortal`. A file that
+can't be opened here is `error.CantOpenFile`.
+
 ## Specs
 
 - [D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html): type system, marshalling,
   message format, addresses, authentication, the message bus
+- [OpenURI portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) and
+  [Request](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Request.html)
+- [RFC 3986 § 3.1](https://www.rfc-editor.org/rfc/rfc3986#section-3.1): URI schemes
 
 ## Limits
 
 - The session bus only, on Linux; the system bus and other transports (TCP) are not supported.
 - `callWait` and the bus helpers block until the bus answers or their timeout; the frame loop uses `call`, then
   `receive` and `next` when the connection's fd is readable.
+- Opening: the app chooser isn't tied to the window (no xdg-foreign `parent_window`), so it may open behind it, and
+  the opened app gets no activation token, so it may not take focus. The allowed schemes are a fixed list; an app
+  can't add its own deep-link scheme yet.
 - No introspection data (`Introspectable`) from the client itself; the [AT-SPI bridge](/how-it-works/screen-readers)
   answers a minimal one for its objects.
 
