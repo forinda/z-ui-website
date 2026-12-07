@@ -20,7 +20,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 
 ## What there is
 
-- **Basics:** label (one line or wrapped), icon, image, separator.
+- **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar.
 - **Text field:** a single line, with selection, word moves, clipboard and input methods.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
