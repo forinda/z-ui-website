@@ -80,7 +80,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 
 | Feature | Status | Notes | Links |
 |---|---|---|---|
-| Linux (Wayland) | <span class="status done">Done</span> | Window, resize, close, title, frame callbacks, idle at 0% CPU, HiDPI (fractional scale). Wire protocol written from scratch, no libwayland. | [#6](https://github.com/forinda/z-ui/issues/6) · [Wayland](/how-it-works/wayland) |
+| Linux (Wayland) | <span class="status done">Done</span> | Window, resize, close, title, frame callbacks, idle at 0% CPU, HiDPI (fractional scale). Wire protocol written from scratch, no libwayland. Distinct errors when the window can't open (no display, no compositor, a missing global). | [#6](https://github.com/forinda/z-ui/issues/6) · [#399](https://github.com/forinda/z-ui/issues/399) · [Wayland](/how-it-works/wayland) |
 | Linux (X11) | <span class="status not-planned">Not planned yet</span> | No epic: Wayland only; X11 desktops run zui apps through XWayland. |  |
 | Windows | <span class="status planned">Planned</span> | Win32 window and message loop, input, DPI, clipboard, IME, fonts. Nothing built yet. | [#69](https://github.com/forinda/z-ui/issues/69) · zui v1.0 |
 | macOS | <span class="status planned">Planned</span> | Cocoa through the Objective-C runtime, Retina, IME, menu bar, app bundle. Nothing built yet. | [#74](https://github.com/forinda/z-ui/issues/74) · zui v1.0 |
