@@ -54,6 +54,6 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
   translucent stroke. A path that would take over a million points (a curve scaled far past any screen, dashes too fine
   for their length) is left out.
 - Images shrunk past 2× average every pixel they cover, each time they are drawn: a large image drawn small costs its
-  whole size per redraw (no mip chain yet). PNG is the one image format decoded so far.
+  whole size per redraw (no mip chain yet). PNG and JPEG are the image formats decoded so far.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
