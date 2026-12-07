@@ -28,8 +28,10 @@ error, never a crash.
 At small sizes a lowercase letter's top often falls in the middle of a pixel row, which then comes out half covered
 and blurry. zui takes the first step of [FreeType's light autohinter](https://freetype.org/autohinting/hinter.html):
 up to `ui.glyphs.hint_max_px` (20 px by default; 0 turns it off), each outline is scaled vertically so the font's
-x-height lands on a whole pixel, rounded up from 3/8 of a pixel as FreeType does. The baseline already is on one, so
-lowercase tops and bottoms end on pixel edges.
+x-height lands on a whole pixel, rounded up from 3/8 of a pixel as FreeType does; an x-height under 2 px is left as
+it is, too small to snap. The baseline already is on one, so the baseline and the x-height end on pixel edges (round
+letters such as "o" overshoot both a little, and those overshoots aren't snapped). The size checked against
+`hint_max_px` and drawn is the glyph cache's, rounded to 1/64 px, and changing either setting repaints the window.
 
 - **Vertical only.** Nothing moves sideways: advances, glyph positions, layout and hit testing are the same hinted or
   not.
@@ -61,7 +63,7 @@ coverage.
 
 ## Limits
 
-- Light autohinting only: no blue zones or stem snapping (below).
+- Light autohinting only: no blue zones or stem snapping ([above](#light-autohinting)).
 - Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
 - Variable CFF2 fonts draw their default instance only.
 - Font discovery is Linux only, and rescans the directories at every start.

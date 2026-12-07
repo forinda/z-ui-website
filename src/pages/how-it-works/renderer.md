@@ -92,7 +92,8 @@ Build the tables once when the settings change, not per frame; the change shows 
 
 - CPU only; a GPU renderer is planned.
 - Text contrast guesses the background as the text colour's opposite and rounds the text colour to one of 8
-  luminances, so the weights match within about 3%, not exactly. Hinting is vertical only, the x-height snapped:
+  luminances, so weights match only approximately: within about 3% as measured for Inter at 11–14 px in the two
+  preset themes (the table above), not for every pair of colours. Hinting is vertical only, the x-height snapped:
   [light autohinting](/how-it-works/font-engine#light-autohinting).
 - Draw commands are lined up from both ends, so commands added or removed in one place (a typed letter) damage only
   themselves; changes in two far-apart places of the list damage everything between them.
