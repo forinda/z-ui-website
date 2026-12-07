@@ -37,7 +37,31 @@ if ((try l.end()).activated) |i| app.open(files[i]);
 
 A list of a million rows costs what the dozen in view cost. Click a row to select it; focused, the arrows, Page Up/Down
 and Home/End move the selection and scroll it into view, Enter activates it. In a tree, Right and Left ask to open and
-close the selected row: the app owns the tree and shows the rows of its open folders.
+close the selected row: the app owns the tree and shows the rows of its open folders. Given an anchor, Shift+click and
+Shift with the keys select a range of rows (from zui 0.3.0, the next release: until then, follow the main branch by
+leaving out the `#v…` in `zig fetch`).
+
+- **Tables:** a header of columns over a list's rows. A column is fixed, as wide as its title, or shares what is left,
+  each within a least and most width. Drag a column's edge to resize it; click a title to sort by it, again for the
+  other way. The table says which column and direction, and the app sorts its rows. Tables come in zui 0.3.0, like
+  ranges.
+
+```zig
+const columns = [_]w.Column{
+    .{ .label = "Name", .width = .{ .grow = 1 } },
+    .{ .label = "Size", .width = .{ .fixed = 80 } },
+};
+var t = try w.beginTable(f, @src(), rect, &columns, files.len, &app.selection, &app.sort, .{ .label = "Files" });
+while (try t.next()) |row| {
+    try w.label(f, try row.cell(0), files[row.index].name, .{});
+    try w.label(f, try row.cell(1), files[row.index].size, .{});
+}
+if ((try t.end()).sorted) app.sortBy(app.sort.?);
+```
+
+Rows select as a list's, a range with Shift. Columns wider than the table scroll sideways, the header with them.
+The semantic tree describes it as a grid of rows, column headers (with the sort direction) and cells; screen readers
+see it in zui v1.0.
 
 - **Command palette:** a field over a list in a popup. Typing filters the items by fuzzy match, best first, the
   matched letters highlighted.
@@ -49,6 +73,25 @@ if (try w.palette(f, @src(), &app.palette_open, gpa, &app.query, items, .{})) |i
 Up and Down move through the matches while typing; Enter or a click chooses; Escape closes. Opening it focuses the
 field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
+
+- **Number field:** a text field holding a number. Typing sets it, kept within its minimum and maximum; Up and Down,
+  and the wheel while it has the focus, step it. Text that isn't a number stays as typed, outlined in the theme's
+  `invalid` color, and the value waits until it's fixed. Off the keyboard the text shows the value with its decimals.
+  The number field and toasts come in zui 0.3.0, like tables.
+
+```zig
+if (try w.numberField(f, @src(), rect, &app.font_size, .{ .label = "Font size", .min = 6, .max = 72, .step = 1 })) app.relayout();
+```
+
+- **Toasts:** short messages over the window's bottom right corner, newest lowest. Each goes after its time, on Escape
+  (the newest first), or when its action button is pressed. Four are up at most: a fifth pushes out the oldest, its
+  time left or not. The app keeps them in a `Toasts` and draws them last in the frame. The semantic tree describes
+  each as a status message; screen readers hear them in zui v1.0.
+
+```zig
+_ = app.toasts.show("File deleted", .{ .action = "Undo" }); // anywhere: from a key, a background task's result
+if (try w.toasts(f, @src(), &app.toasts)) |id| app.undo(id); // last in the frame
+```
 
 - **Text area:** the text field's editing over wrapped lines. Up and Down keep the column the caret had, Page Up and
   Page Down move by what fits, and the area scrolls to keep the caret in view. Enter starts a new line and Ctrl+Enter
@@ -83,6 +126,16 @@ when its item is pointed at, leaving the keyboard with its menu, or with Right o
 it; Left or Escape closes just the submenu. In a menu bar, pointing
 at another title or pressing Left and Right moves to the next menu. `contextMenu` returns a pick: `.item`, and
 `.sub` for a choice in a submenu.
+
+From the keyboard, F10, or Alt pressed and released alone, puts the keyboard on the menu bar's first title; Left and
+Right move along, Down or Enter opens the menu, Escape goes back. A `&` in a title marks its letter: `"&File"` shows
+as File, F underlined while Alt is held, and Alt+F opens it. The Menu key or Shift+F10 opens a context menu below the
+focused widget. An app that binds those keys itself turns this off with `.keys = false`. With a modal dialog up, none
+of them reach what's beneath it.
+
+```zig
+if (try w.menuBar(f, @src(), bar, &.{ .{ .label = "&File", .items = &file }, .{ .label = "&Edit", .items = &edit } }, .{})) |c| app.run(c);
+```
 
 - **Dialogs:** a panel in the middle of the window, which dims behind it and takes no clicks until the dialog closes.
   Its first control has the focus, Tab stays inside it, Escape closes it.
@@ -125,14 +178,17 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 
 ## Limits
 
-- The text field has no undo, password masking or caret blink, and lays out left to right. The text area wraps its whole
-  text every frame: fine for messages and notes, slow for a large file. Its arrow keys move through
+- The text field has no undo, password masking or caret blink, and lays out left to right. The text area lays out every
+  paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
+  large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
-- Submenus go one level deep: a submenu's items don't open submenus of their own. A dropdown opens from the keyboard
-  (Space, Enter, Down), but the menu bar and context menus don't yet: F10 or Alt for the menu bar, the Menu key for a
-  context menu ([#339](https://github.com/forinda/z-ui/issues/339)).
-- List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
+- Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
+  only, ASCII letters and digits; items in an open menu have none.
+- List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows or type-ahead).
+- A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
+- Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
+  longer grow with the window.
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 
 API: [zui reference](https://forinda.github.io/z-ui/).

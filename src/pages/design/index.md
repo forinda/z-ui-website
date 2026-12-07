@@ -121,7 +121,7 @@ input. We own every pixel and the widget tree, so no screen scraping:
 - **Debug server** (opt-in, `-Ddebug-server`, never in release builds by
   default): JSON-RPC 2.0 on a Unix socket, exposed as MCP tools:
   `screenshot` (PNG of the framebuffer), `tree` (semantic tree as JSON),
-  `click`, `type`, `key`, `scroll`, `wait_idle`. Binds to a socket only
+  `click`, `type`, `key`, `scroll`, `wait_idle`, `stats` (performance numbers). Binds to a socket only
   the user can open; no network listener.
 - **OS accessibility** (E12) exports the same tree to AT-SPI, UIA and
   NSAccessibility, so generic desktop agents see it too.
