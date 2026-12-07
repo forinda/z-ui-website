@@ -42,8 +42,45 @@ widget objects to keep in sync with the app's data.
 - **Headless:** the same app runs in a window with no screen. Frames go to memory, input is injected and time is
   stepped, which is how the tests run.
 
+## Animated values
+
+A widget that wants a number to glide rather than jump asks for it every frame with `f.animate`, giving a key of its
+own, the value it should end at and how to get there:
+
+```zig
+// The switch's knob: 0 off, 1 on, sliding over 150 ms and slowing at the end.
+const t = try f.animate(.of(id, @src(), 0), if (on) 1 else 0, .eased(150, .ease_out));
+knob.x = off_x + (on_x - off_x) * t;
+```
+
+The curves (`zui.animate.Curve`):
+
+- `.linear(ms)`: even speed.
+- `.eased(ms, bezier)`: along a cubic Bézier, as CSS's `cubic-bezier()`: `.ease`, `.ease_in`, `.ease_out`,
+  `.ease_in_out`, or control points of the app's own (`zui.animate.Bezier`; y may overshoot).
+- `.spring(ms)` or `.springStiffness(k)`: a critically damped spring, the fastest way back with no overshoot, settled
+  (within 0.1% of the distance) in `ms`, or with ω = √k.
+
+How it works:
+
+- **State in the store.** Each key keeps where its move began (value, speed, time) and its target, in the same
+  per-widget store as other state, dropped when a frame stops asking for it.
+- **Worked out, not stepped.** The value at the frame's time (`f.time_ms`) is computed from the start: a tween's
+  progress through its easing, a spring's exact solution `x(t) = target + (c1 + c2·t)·e^(−ωt)`. A slow frame doesn't
+  slow the motion, a frame built twice gets one value, and any gap between frames is fine.
+- **Retargeting.** A new target starts a new move from where the value is now; a spring keeps its speed, so it turns
+  around smoothly.
+- **The first frame snaps.** The first time a key is asked for, it gives its target: nothing slides in from zero
+  when a window opens.
+- **Idle stays idle.** While it moves, `animate` asks for another frame (`f.redraw`, paced by the compositor); once
+  there, it asks for nothing more.
+- **Easing as browsers do.** x is solved for the curve's parameter by Newton's method, with bisection where the
+  slope is too flat, as WebKit's `UnitBezier`; checked against CSS's named curves.
+
 ## Specs
 
+- [CSS Easing Functions: cubic Bézier](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions),
+  [critical damping](https://en.wikipedia.org/wiki/Damping#Critical_damping_(%CE%B6_=_1))
 - [UAX #29 Text Segmentation](https://www.unicode.org/reports/tr29/), [UAX #14 Line Breaking](https://www.unicode.org/reports/tr14/),
   [UAX #9 Bidirectional Algorithm](https://www.unicode.org/reports/tr9/), [Unicode Character Database](https://www.unicode.org/ucd/)
 
@@ -53,5 +90,7 @@ widget objects to keep in sync with the app's data.
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
 - Layout has no wrapping of children onto a next line, and no percentages.
+- Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
+  starts it at rest. Reduced motion isn't followed yet ([#412](https://github.com/forinda/z-ui/issues/412)).
 
 API: [zui reference](https://forinda.github.io/z-ui/).
