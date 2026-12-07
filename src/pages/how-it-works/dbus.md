@@ -7,7 +7,7 @@ order: 3
 
 # D-Bus
 
-On Linux, desktop services live on D-Bus: screen readers (AT-SPI), the desktop's settings, file chooser and
+On Linux, desktop services live on D-Bus: [screen readers](/how-it-works/screen-readers) (AT-SPI), the desktop's settings, file chooser and
 notifications (xdg-desktop-portal), tray icons. zui speaks D-Bus itself, as it speaks Wayland: no libdbus, GDBus or
 sd-bus. It connects to the bus's Unix socket and reads and writes the protocol's messages as bytes.
 
@@ -60,6 +60,7 @@ after it. The tests run against a fake bus on a thread, plus one check against t
 - The session bus only, on Linux; the system bus and other transports (TCP) are not supported.
 - `callWait` and the bus helpers block until the bus answers or their timeout; the frame loop uses `call`, then
   `receive` and `next` when the connection's fd is readable.
-- No introspection data (`Introspectable`) yet; it comes with the AT-SPI bridge.
+- No introspection data (`Introspectable`) from the client itself; the [AT-SPI bridge](/how-it-works/screen-readers)
+  answers a minimal one for its objects.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
