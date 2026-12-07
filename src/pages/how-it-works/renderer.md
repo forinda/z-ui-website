@@ -22,8 +22,9 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 
 ## Highlights
 
-- **Correct blending.** Colours are blended in linear light, not as raw sRGB values, so anti-aliased edges and text
-  keep their weight on light and dark backgrounds alike.
+- **Correct blending.** Colours are blended in linear light, not as raw sRGB values, so anti-aliased edges keep
+  their weight on light and dark backgrounds alike. Text gets a correction of its own:
+  [text contrast and gamma](#text-contrast-and-gamma).
 - **Images scaled smoothly.** Scaled images mix their pixels in linear light; shrunk past 2×, each screen pixel
   averages every image pixel it covers, so thumbnails don't shimmer or skip detail.
 - **Anti-aliased shapes.** Every outline goes through one coverage rasterizer, the method fast font renderers use.
@@ -39,15 +40,60 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - **Golden-image tests.** Widgets and shapes are drawn and compared pixel for pixel with PNGs kept in the repository,
   in dark and light themes.
 
+## Text contrast and gamma
+
+Linear light is right for shapes but not for text. Eyes judge a stem by how light its pixels look, which is closer to
+sRGB-encoded values than to linear light. So a pixel half covered by a dark glyph on a light background comes out too
+light, and dark-on-light text looks thin and grey, while light-on-dark text looks heavy. Measured on Inter at small
+sizes, the light theme's text carried only about 60% of the dark theme's ink.
+
+zui corrects glyphs the way Skia does with its preblend tables
+([`SkMaskGamma`](https://skia.googlesource.com/skia/+/main/src/core/SkMaskGamma.cpp)), with
+[DirectWrite's](https://learn.microsoft.com/windows/win32/api/dwrite/nf-dwrite-idwritefactory-createcustomrenderingparams)
+grayscale defaults: **contrast 1**, **gamma 1.8**.
+
+- **A table per text luminance.** The text colour's luminance picks one of **8 buckets**, each with a 256-entry table
+  built for that luminance over its opposite (the background isn't known when the table is built). Contrast thickens
+  partial coverage for dark text; gamma mixes it in a space flatter than linear light.
+- **One lookup per pixel.** Each glyph pixel's coverage goes through the table before the usual linear-light blend.
+  Full and empty coverage stay put; only the edges of stems move.
+- **Glyphs only.** Shapes, paths and images keep exact linear-light blending.
+
+Ink of dark-on-light text over light-on-dark text (bundled Inter, the light and dark themes' text on their
+surfaces; 1 is the same weight):
+
+| Size | Before | After |
+|---|---|---|
+| 11 px | 0.617 | 0.976 |
+| 12 px | 0.599 | 0.974 |
+| 13 px | 0.649 | 0.976 |
+| 14 px | 0.646 | 0.976 |
+
+An app tunes it, or turns it off for plain linear light, on the glyph cache:
+
+```zig
+ui.glyphs.contrast = zui.TextContrast.init(.{ .contrast = 0.5, .gamma = 2 });
+ui.glyphs.contrast = .off;
+```
+
+Build the tables once when the settings change, not per frame; the change shows where the window is drawn next.
+[TextContrast.zig](https://github.com/forinda/z-ui/blob/main/src/ui/render/TextContrast.zig) has the details.
+
 ## Further reading
 
 - Raph Levien, [Inside the fastest font renderer in the world](https://medium.com/@raphlinus/inside-the-fastest-font-renderer-in-the-world-75ae5270c445):
   the rasterizer this one follows.
+- Skia, [SkMaskGamma.cpp](https://skia.googlesource.com/skia/+/main/src/core/SkMaskGamma.cpp) and Microsoft,
+  [DirectWrite rendering parameters](https://learn.microsoft.com/windows/win32/api/dwrite/nf-dwrite-idwritefactory-createcustomrenderingparams):
+  the text contrast and gamma zui follows.
 - [sRGB transfer function](https://en.wikipedia.org/wiki/SRGB#Transfer_function_(%22gamma%22)).
 
 ## Limits
 
 - CPU only; a GPU renderer is planned.
+- Text contrast guesses the background as the text colour's opposite and rounds the text colour to one of 8
+  luminances, so the weights match within about 3%, not exactly. Glyphs are not hinted yet; light autohinting comes
+  next ([#409](https://github.com/forinda/z-ui/issues/409)).
 - Draw commands are lined up from both ends, so commands added or removed in one place (a typed letter) damage only
   themselves; changes in two far-apart places of the list damage everything between them.
 - Clip edges are whole pixels, not anti-aliased (a group's clip path is anti-aliased). A group's layer is the size of

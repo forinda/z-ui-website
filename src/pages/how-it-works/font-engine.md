@@ -31,7 +31,9 @@ error, never a crash.
 
 ## Limits
 
-- No hinting: outlines are scaled as they are.
+- No hinting: outlines are scaled as they are. Light autohinting is coming next
+  ([#409](https://github.com/forinda/z-ui/issues/409)); text contrast and gamma already are in the
+  [renderer](/how-it-works/renderer#text-contrast-and-gamma).
 - Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
 - Variable CFF2 fonts draw their default instance only.
 - Font discovery is Linux only, and rescans the directories at every start.
