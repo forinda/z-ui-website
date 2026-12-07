@@ -64,7 +64,19 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
   relations are empty for now.
 - **Application:** toolkit name, version, the id the registry sets.
 - **Component:** extents, position and size, the object at a point (the one on top), `Contains`, layer.
-  `GrabFocus` answers false: focus from outside comes with actions.
+  `GrabFocus` focuses the node, as `Frame.focus` does (a spin button's inner field takes focus, not the button).
+- **Action** on what can be activated: "click" (buttons, radios, tabs, menu items, list rows, column headers),
+  "toggle" (checkboxes, switches), "press" (comboboxes). `DoAction` clicks the node's centre through zui's own input,
+  as a user would, so the widget does exactly what a click does. It answers false at once for a node that is
+  disabled, clipped, off the window or covered by another node, and past 8 actions waiting in one turn.
+- **Value** on sliders, progress bars, spin buttons and scrollbars: minimum, maximum, step, current value and its
+  text, from the node's `range`. Setting `CurrentValue` moves a slider or number field: the widget reads the request
+  in its next frame (`Frame.requestedValue`), clamps it and snaps it to its step. Progress bars and scrollbars are
+  read-only.
+- **Text** (reading) on labels, fields and anything with text: `GetText`, the character count, the caret and
+  selection (from the node's `caret`), and the character, word, sentence or line around an offset. Offsets count
+  code points, as AT-SPI does, converted from zui's UTF-8 byte offsets; offsets out of range are `InvalidArgs`,
+  and a line too long to send is `LimitsExceeded`.
 - **Properties:** `Get` and `GetAll` for the above; `Set` only for `Application.Id`.
 - **Introspectable**, minimal, and an empty `Cache.GetItems`: clients walk the tree instead.
 
@@ -97,6 +109,9 @@ on Wayland answers the same way. "Parent" coordinates are relative to the parent
 After each frame shown, the bridge compares its tree with the last one and sends what changed, in the shape GTK 4
 sends it ([gtkatspicontext.c](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gtk/a11y/gtkatspicontext.c)):
 
+- **Text:** a field's edits as `TextChanged` delete and insert (from the common start and end of its old and new
+  text), then `TextCaretMoved` and `TextSelectionChanged`. The bridge keeps a copy of each field's text, at most
+  1 MiB a field and 4 MiB in all; past that a field's change goes as `accessible-value`.
 - **Focus:** `StateChanged focused` off on the node that had it and on for the one that has it, then `Focus`.
 - **States:** `StateChanged` for each that changed: checked, pressed, expanded, enabled, invalid, selected...
 - **Name, description, value:** `PropertyChange` with the new text.
@@ -153,9 +168,12 @@ The tests play the registry and a client on a fake bus.
 
 ## Limits
 
-- **No Action, Text or Value yet** (in progress, [#330](https://github.com/forinda/z-ui/issues/330)): a screen reader
-  can read and follow the app but not press a button or read a field's caret and text by character. A field's text
-  goes as its `accessible-value`.
+- **Reading text only.** No `EditableText`, no setting the caret or selection, no offset at a point, no text
+  attributes. Lines are paragraphs (the bridge has no layout), words and sentences a simple scan rather than
+  UAX #29, and character extents the node's own bounds.
+- **Actions are clicks.** A click blocked by something outside the tree (a modal's backdrop) is lost though
+  `DoAction` said true, and the pointer stays where it clicked, so the widget shows hovered until the mouse moves.
+- **Scrollbars' values can't be set.**
 - **Linux only.** UI Automation on Windows ([#331](https://github.com/forinda/z-ui/issues/331)) and NSAccessibility
   on macOS ([#332](https://github.com/forinda/z-ui/issues/332)) come in zui v1.0.
 - **Flat groups.** The semantic tree doesn't yet group what belongs together (a toolbar's buttons, a form's fields)
