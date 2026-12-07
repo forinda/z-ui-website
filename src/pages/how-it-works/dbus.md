@@ -87,12 +87,40 @@ differently. An error reply, or the bus going away, makes the open `failed`.
 Without `connectDesktop`, a session bus or a portal, and off Linux, the calls return `error.NoPortal`. A file that
 can't be opened here is `error.CantOpenFile`.
 
+## Keeping awake
+
+While an app works (a build, an export, a video playing) it can keep the screen on and the computer from suspending,
+through `org.freedesktop.portal.Inhibit`, over the same connection. A frame asks, every frame the work goes on:
+
+```zig
+if (exporting) try f.keepAwake(.{ .idle = true, .sleep = true }, "Exporting video");
+```
+
+`idle` keeps the screen on and unlocked, `sleep` holds off suspend; `logout` and `user_switch` make the desktop ask
+first. The reason is shown by the desktop (GNOME lists it when you try to log out or suspend).
+
+**Why every frame.** It works like widget state: what a frame asks for is held, and the first frame `run` builds
+without it lets go. There is no handle to forget, so nothing stays held after the work stops, whichever way it stops.
+Calls in one frame are joined (an export and a player together hold both), keeping the first reason. Between frames
+nothing changes: an app that builds no frames while a job runs in the background stays inhibited until it builds one
+without asking. A frame built when the job ends (`ui.wake` from the worker) releases it.
+
+**How it works.** After each frame is built, zui compares what it asked for with what is held. Something new sends
+`Inhibit(parent_window, flags, {reason})` (flags: logout 1, user switch 2, suspend 4, idle 8), which returns a Request
+object's path; letting go calls `org.freedesktop.portal.Request.Close` on it. A change while the call is still on its
+way closes that Request as soon as the reply names it. The same flags as last time send nothing. When the app quits
+(`ui.deinit` hangs up) the portal drops whatever its caller held. An error reply is logged at info and not retried
+for the same flags.
+
+Without `connectDesktop`, a session bus or a portal, and off Linux, `keepAwake` holds nothing.
+
 ## Specs
 
 - [D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html): type system, marshalling,
   message format, addresses, authentication, the message bus
 - [OpenURI portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) and
   [Request](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Request.html)
+- [Inhibit portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)
 - [RFC 3986 § 3.1](https://www.rfc-editor.org/rfc/rfc3986#section-3.1): URI schemes
 
 ## Limits
@@ -103,6 +131,9 @@ can't be opened here is `error.CantOpenFile`.
 - Opening: the app chooser isn't tied to the window (no xdg-foreign `parent_window`), so it may open behind it, and
   the opened app gets no activation token, so it may not take focus. The allowed schemes are a fixed list; an app
   can't add its own deep-link scheme yet.
+- Keeping awake: the portal only. A desktop whose portal has no Inhibit (wlroots' `xdg-desktop-portal-wlr`) holds
+  nothing; Wayland's `idle-inhibit-unstable-v1` on the window would cover idle there while the window shows. A new
+  reason with the same flags isn't sent.
 - No introspection data (`Introspectable`) from the client itself; the [AT-SPI bridge](/how-it-works/screen-readers)
   answers a minimal one for its objects.
 
