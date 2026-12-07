@@ -37,7 +37,31 @@ if ((try l.end()).activated) |i| app.open(files[i]);
 
 A list of a million rows costs what the dozen in view cost. Click a row to select it; focused, the arrows, Page Up/Down
 and Home/End move the selection and scroll it into view, Enter activates it. In a tree, Right and Left ask to open and
-close the selected row: the app owns the tree and shows the rows of its open folders.
+close the selected row: the app owns the tree and shows the rows of its open folders. Given an anchor, Shift+click and
+Shift with the keys select a range of rows (from zui 0.3.0, the next release: until then, follow the main branch by
+leaving out the `#v…` in `zig fetch`).
+
+- **Tables:** a header of columns over a list's rows. A column is fixed, as wide as its title, or shares what is left,
+  each within a least and most width. Drag a column's edge to resize it; click a title to sort by it, again for the
+  other way. The table says which column and direction, and the app sorts its rows. Tables come in zui 0.3.0, like
+  ranges.
+
+```zig
+const columns = [_]w.Column{
+    .{ .label = "Name", .width = .{ .grow = 1 } },
+    .{ .label = "Size", .width = .{ .fixed = 80 } },
+};
+var t = try w.beginTable(f, @src(), rect, &columns, files.len, &app.selection, &app.sort, .{ .label = "Files" });
+while (try t.next()) |row| {
+    try w.label(f, try row.cell(0), files[row.index].name, .{});
+    try w.label(f, try row.cell(1), files[row.index].size, .{});
+}
+if ((try t.end()).sorted) app.sortBy(app.sort.?);
+```
+
+Rows select as a list's, a range with Shift. Columns wider than the table scroll sideways, the header with them.
+The semantic tree describes it as a grid of rows, column headers (with the sort direction) and cells; screen readers
+see it in zui v1.0.
 
 - **Command palette:** a field over a list in a popup. Typing filters the items by fuzzy match, best first, the
   matched letters highlighted.
@@ -152,13 +176,17 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 
 ## Limits
 
-- The text field has no undo, password masking or caret blink, and lays out left to right. The text area wraps its whole
-  text every frame: fine for messages and notes, slow for a large file. Its arrow keys move through
+- The text field has no undo, password masking or caret blink, and lays out left to right. The text area lays out every
+  paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
+  large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
-- List rows are all the same height, and one row is selected at a time (no multi-select, type-ahead or drag).
+- List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows or type-ahead).
+- A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
+- Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
+  longer grow with the window.
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
