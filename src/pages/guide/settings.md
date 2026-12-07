@@ -1,6 +1,6 @@
 ---
 title: "Settings and files"
-description: "Where a zui app keeps its files (XDG directories per app id) and how it saves its settings: a typed store in a small text file, read with budgets and written atomically."
+description: "Where a zui app keeps its files (XDG directories per app id) and how it saves its settings: a typed store in a small text file, read with budgets and written atomically; the window's size and state kept between launches."
 group: "Start"
 order: 4
 ---
@@ -82,6 +82,48 @@ with every prefix of a file, every byte flipped and random input.
 leaves the old settings or the new ones, never half a file. The file is mode 0600 and the directory 0700: settings may
 hold things other users shouldn't read.
 
+## Window size and state
+
+An app usually wants to open at the size the user left it, maximized if it was. `zui.WindowState` saves that in the
+settings store and gives it back; the app calls it, nothing happens on its own:
+
+```zig
+var window = try zui.Window.openFromEnv(gpa, init.environ_map, "Notes", null);
+defer window.close();
+try window.setLimits(.{ .min_width = 480, .min_height = 320 }); // logical pixels, 0 for none
+
+// Before the first frame: last launch's size, else the app's own.
+if (zui.WindowState.load(&settings)) |ws| try ws.apply(&window) else try window.setSize(1024, 768);
+
+try ui.run(init.io, &window, &app, App.build);
+
+try zui.WindowState.of(&window).save(&settings); // window.width, window.height, window.maximized
+try settings.save();
+```
+
+How it works:
+
+- **The size to come back to.** The window keeps its last *floating* size: the size of the last configure that wasn't
+  maximized, fullscreen or tiled. `WindowState.of` saves that, so a window closed while maximized still comes back
+  to its old size when the user unmaximizes it next time. The same size is used when the compositor leaves the size
+  to the app (a configure of 0 × 0, as GNOME sends after unmaximizing).
+- **An initial size.** `window.setSize(w, h)` sets that floating size. On Wayland the compositor usually leaves a new
+  window's size to the app, so called before the first frame it is the size the window opens at; a size the
+  compositor sets (a tiling compositor) wins. Without it the window opens at 800 × 600.
+- **Limits.** `window.setLimits` sends xdg_toplevel's `set_min_size` and `set_max_size`; the compositor keeps the
+  user's resizes within them, and a size zui picks is kept within them too. A side whose min equals its max is
+  fixed: zui's resize borders leave it out. Negative values are 0, sides over 16383 are cut, a max below its min
+  is raised to it.
+- **Fullscreen and maximized.** Set `f.window_request = .fullscreen` (or `.unfullscreen`, `.maximize`,
+  `.unmaximize`) in a frame; the compositor decides, and `f.window.state` says what it did. zui hides its title bar
+  while fullscreen.
+- **Bad saved values.** The file is something a person can edit. A width or height that is missing, not an integer,
+  or 0 or less makes `load` give null (the app's defaults are used); a side over 16383 is cut to it; a
+  `window.maximized` that isn't a bool is false.
+
+The headless window does the same: it records the requests, resizes to `setSize`
+and keeps its resizes within the limits, so this is tested without a screen.
+
 ## Limits
 
 - **XDG everywhere.** Windows (`%APPDATA%`, `%LOCALAPPDATA%`) and macOS (`~/Library/Application Support`,
@@ -92,3 +134,8 @@ hold things other users shouldn't read.
 - **The directory isn't synced after the rename,** so a power cut right after saving may bring back the old file
   (never a broken one).
 - **Loading blocks.** The file is small and read once at startup, on the caller's thread.
+- **No window position.** Wayland doesn't let a client place its window or learn where it is; the compositor does.
+  `WindowState` saves the size and maximized state only.
+- **One window's state.** The keys are fixed (`window.width`, `window.height`, `window.maximized`); several windows
+  come with [#230](https://github.com/forinda/z-ui/issues/230).
+- **Fullscreen on the compositor's output.** `.fullscreen` doesn't pick a monitor.
