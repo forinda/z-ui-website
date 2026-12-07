@@ -31,7 +31,7 @@ zui is released (v0.2.0, the latest) and usable for apps on Linux (Wayland). The
 | M1 to M5 (swala's slices while it lived here) | 115 | 0 |
 | [zui v0.1.0](https://github.com/forinda/z-ui/milestone/7): usable on Linux | 6 | 0 |
 | [zui v0.2.0](https://github.com/forinda/z-ui/milestone/9): what swala v0.1.0 needs | 3 | 0 |
-| [zui v0.4.0](https://github.com/forinda/z-ui/milestone/10): complete on Linux | 0 | 69 |
+| [zui v0.4.0](https://github.com/forinda/z-ui/milestone/10): complete on Linux | 1 | 68 |
 | [zui v1.0](https://github.com/forinda/z-ui/milestone/8): ships on Linux, Windows and macOS, stable | 9 | 30 |
 | [swala v0.1.0](https://github.com/forinda/swala/milestone/1) | 4 | 11 |
 
@@ -115,6 +115,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | TrueType fonts (glyf) | <span class="status done">Done</span> | Table directory, `.ttc` collections, cmap 4/12, simple and composite outlines, parsed defensively. | [#27](https://github.com/forinda/z-ui/issues/27) · [Font engine](/how-it-works/font-engine) |
 | OpenType CFF/CFF2 fonts | <span class="status done">Done</span> | Type 2 charstrings (subroutines, hints skipped, flex), CID-keyed fonts, CFF2 at its default instance; cubics split into quadratics. Checked on real `.otf` fonts, Noto Sans CJK included. | [#34](https://github.com/forinda/z-ui/issues/34) · [#268](https://github.com/forinda/z-ui/pull/268) · [Font engine](/how-it-works/font-engine) |
 | Glyph rasterizing and cache | <span class="status done">Done</span> | Quarter-pixel x positions, cache with a budget. | [GlyphCache.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/GlyphCache.zig) |
+| Text contrast and gamma | <span class="status done">Done</span> | Glyph coverage through a table per text luminance (8), after Skia's preblend tables, with DirectWrite's defaults (contrast 1, gamma 1.8): dark text on light weighs as much as light on dark (Inter at 11–14 px: 0.60–0.65 of the ink before, 0.97–0.98 after). Glyphs only; tuned or turned off with `ui.glyphs.contrast` (`zui.TextContrast`). | [#409](https://github.com/forinda/z-ui/issues/409) · [#483](https://github.com/forinda/z-ui/pull/483) · [Renderer](/how-it-works/renderer#text-contrast-and-gamma) |
+| Light autohinting | <span class="status done">Done</span> | Up to 20 px (`ui.glyphs.hint_max_px`; 0 is off), the x-height snapped to the pixel grid, from OS/2 `sxHeight` or measured from 'x'; vertical only, advances unchanged. No blue zones or stem snapping: caps stretch with the x-height (up to about 7% at 12 px). | [#409](https://github.com/forinda/z-ui/issues/409) · [#484](https://github.com/forinda/z-ui/pull/484) · [Font engine](/how-it-works/font-engine#light-autohinting) |
 | System fonts and fallback | <span class="status partial">Partial</span> | Linux (XDG dirs) only; per-code-point fallback list. Windows and macOS discovery come with their platforms. | [#35](https://github.com/forinda/z-ui/issues/35) · [#73](https://github.com/forinda/z-ui/issues/73) · [#79](https://github.com/forinda/z-ui/issues/79) |
 | Bundled fonts | <span class="status done">Done</span> | JetBrains Mono and Inter, OFL 1.1. | [#36](https://github.com/forinda/z-ui/issues/36) |
 | Kerning | <span class="status done">Done</span> | GPOS pair adjustment (glyph pairs and classes, through extensions), else the `kern` table; matches HarfBuzz on the fonts tested. Not across fallback fonts or in fixed-pitch ones. | [#32](https://github.com/forinda/z-ui/issues/32) · M3 |
