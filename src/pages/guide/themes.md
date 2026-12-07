@@ -138,11 +138,34 @@ exempted: only lightness and alpha changed, Catppuccin's hues are kept.
 The thumbs are now nearly opaque: at Catppuccin's 38% no colour reaches 3:1 on the light background. The light text
 pairs keep a margin above 4.5:1 so checkers that round differently agree.
 
+## Following the desktop
+
+After opening the window, an app can follow the desktop's settings:
+
+```zig
+try ui.connectDesktop(init.environ_map);
+```
+
+zui then reads `org.freedesktop.portal.Settings` over the session bus and keeps watching it. `ui.theme` follows
+the desktop's dark or light style and its accent colour as they change; set `ui.follow_system = false` to keep your
+own theme. The rest is in `ui.system` (and `f.system` in a frame), every field optional because a desktop may not
+say: contrast, reduced motion (`reduceMotion()`: the portal's setting or GNOME's animations switch), caret blink and
+its time, and the double-click time, which zui's title bar already uses.
+
+A desktop accent is any colour the user picked, so it may not read well on the theme. When any pair it takes part in
+(the accent on the background, surfaces, controls and selections, and text on the accent) falls under its minimum,
+zui mixes it toward white on a dark theme or black on a light one, in steps of 1/64, until all of them pass. The hue
+stays the same: GNOME's orange #ed5b00 becomes #f07c33 on dark and #983b00 on light.
+
+Nothing happens without a session bus or a portal (logged at info under `portal`), and off Linux. Values from the
+bus are checked before use, and changes count only from the portal that answered.
+
 ## Limits
 
 - **Theme colours only.** The audit checks pairs of the theme's own colours. Per-widget styles and themes for part of
   a window ([#416](https://github.com/forinda/z-ui/issues/416)) will need checking against the background they're
   really drawn on when they arrive.
-- **One theme a window.** Following the desktop's colour scheme, accent and contrast setting comes in zui v0.4.0.
+- **High contrast.** The desktop's high-contrast setting is read (`ui.system.contrast`) but doesn't change the theme
+  yet: a high-contrast preset comes with styles ([#416](https://github.com/forinda/z-ui/issues/416)).
 - **Contrast is not everything.** The audit measures luminance contrast only; it can't tell whether colours are told
   apart by people with colour blindness, or whether a pair is pleasant to read.

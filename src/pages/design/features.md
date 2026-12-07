@@ -208,7 +208,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Tray / status icon | <span class="status planned">Planned</span> | StatusNotifierItem with a menu. | [#390](https://github.com/forinda/z-ui/issues/390) · zui v0.4.0 |
 | Single instance, open links, inhibit sleep | <span class="status planned">Planned</span> | A second launch hands its files to the first; links and files opened in their default app. | [#387](https://github.com/forinda/z-ui/issues/387) · [#388](https://github.com/forinda/z-ui/issues/388) · [#389](https://github.com/forinda/z-ui/issues/389) · zui v0.4.0 |
 | Settings and data paths | <span class="status planned">Planned</span> | XDG config, data, cache and state directories and a small typed settings store. | [#397](https://github.com/forinda/z-ui/issues/397) · zui v0.4.0 |
-| Theming and dark mode | <span class="status partial">Partial</span> | Theme tokens with dark and light presets; following the desktop's color scheme, accent and contrast through the Settings portal comes in zui v0.4.0. | [#51](https://github.com/forinda/z-ui/issues/51) · [#384](https://github.com/forinda/z-ui/issues/384) |
+| Theming and dark mode | <span class="status done">Done</span> | Theme tokens with dark and light presets. `ui.connectDesktop` follows the desktop through the Settings portal, live: dark or light and its accent colour (adjusted until it passes the contrast audit); contrast, reduced motion, caret blink and double-click time in `Ui.system`. High contrast doesn't change the theme yet (#416). | [#51](https://github.com/forinda/z-ui/issues/51) · [#384](https://github.com/forinda/z-ui/issues/384) · [#489](https://github.com/forinda/z-ui/pull/489) · [Themes](/guide/themes#following-the-desktop) |
 
 ## Tooling
 
