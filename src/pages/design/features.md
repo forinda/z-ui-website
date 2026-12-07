@@ -31,7 +31,7 @@ zui is released (v0.2.0, the latest) and usable for apps on Linux (Wayland). The
 | M1 to M5 (swala's slices while it lived here) | 115 | 0 |
 | [zui v0.1.0](https://github.com/forinda/z-ui/milestone/7): usable on Linux | 6 | 0 |
 | [zui v0.2.0](https://github.com/forinda/z-ui/milestone/9): what swala v0.1.0 needs | 3 | 0 |
-| [zui v0.4.0](https://github.com/forinda/z-ui/milestone/10): complete on Linux | 0 | 69 |
+| [zui v0.4.0](https://github.com/forinda/z-ui/milestone/10): complete on Linux | 2 | 67 |
 | [zui v1.0](https://github.com/forinda/z-ui/milestone/8): ships on Linux, Windows and macOS, stable | 9 | 30 |
 | [swala v0.1.0](https://github.com/forinda/swala/milestone/1) | 4 | 11 |
 
@@ -154,6 +154,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Floating layers | <span class="status done">Done</span> | Layers drawn and routed over the base by z, then push order; popups placed by their anchor, closed by Escape or a press outside. | [#49](https://github.com/forinda/z-ui/issues/49) · [#278](https://github.com/forinda/z-ui/pull/278) |
 | Theme tokens, dark and light | <span class="status done">Done</span> | Colours by role, spacing, radii and text sizes; dark and light presets held to WCAG AA contrast; every frame carries the app's theme. | [#51](https://github.com/forinda/z-ui/issues/51) · M4 |
 | Syntax styles in the theme | <span class="status done">Done</span> | A colour, bold and italic for each kind of code token (keyword, string, comment... and Markdown's headings, links); every colour at 4.5:1 on the background. Any code view can use them. | [#256](https://github.com/forinda/z-ui/issues/256) · M4 |
+| Contrast audit for theme packs | <span class="status done">Done</span> | Every colour pair zui draws (`Theme.pairs`) checked against WCAG 2.2, 4.5:1 for text and 3:1 for non-text, translucent colours mixed over their background: `expectReadable` in tests, `comptime assertReadable`, a warning when the app's theme fails; `exempt` for pairs kept below on purpose. The presets were fixed where it found gaps. | [#482](https://github.com/forinda/z-ui/issues/482) · [#485](https://github.com/forinda/z-ui/pull/485) · [Themes](/guide/themes#making-a-theme-pack) |
 | Animations | <span class="status planned">Planned</span> | Animated values (tweens, springs) per widget on the frame clock, transitions on popups, menus and toasts, reduced motion followed. | [E26](https://github.com/forinda/z-ui/issues/410) · zui v0.4.0 |
 | Styles and icons | <span class="status planned">Planned</span> | Per-widget styles and themes for part of a window, the system accent; Lucide icons (and any Iconify set) generated into Zig at build time. | [E27](https://github.com/forinda/z-ui/issues/415) · [#418](https://github.com/forinda/z-ui/issues/418) · zui v0.4.0 |
 | Actions and shortcuts | <span class="status planned">Planned</span> | One command for menu, context menu, toolbar, palette and shortcut, with enabled and checked state. | [#396](https://github.com/forinda/z-ui/issues/396) · zui v0.4.0 |
