@@ -54,7 +54,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 - **File dialogs, notifications, tray icons.** No story yet.
 - **Following the desktop's dark or light setting.** Theme tokens and both presets exist; the app picks one.
 - **Text layout.** No complex-script shaping (Arabic joining, Indic reordering, mark positioning).
-- **Drag and drop**, and clipboard formats beyond text (zui v1.0).
+- **Dragging out to other apps**, and clipboard formats beyond text (zui v1.0).
 - **Accessibility.** The semantic tree exists; screen readers see it in zui v1.0 (AT-SPI, UI Automation,
   NSAccessibility).
 - **Packaging.** No installers or app bundles (later epic, macOS bundle in zui v1.0).
@@ -124,7 +124,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Dead keys and Compose | <span class="status done">Done</span> | Dead keys accent ASCII letters only; Compose (Multi_key) sequences from the X11 Compose file. | [#151](https://github.com/forinda/z-ui/issues/151) · [#180](https://github.com/forinda/z-ui/issues/180) |
 | Input methods (IME) | <span class="status done">Done</span> | text-input-v3, preedit and commit; the longest commits fit the event queue whole. | [#16](https://github.com/forinda/z-ui/issues/16) · [#209](https://github.com/forinda/z-ui/issues/209) |
 | Clipboard | <span class="status partial">Partial</span> | Text copy and paste, never blocking the event thread (pastes read in the background). Other formats (images, files) are not offered. | [#15](https://github.com/forinda/z-ui/issues/15) · [#208](https://github.com/forinda/z-ui/issues/208) |
-| Drag and drop | <span class="status not-planned">Not planned yet</span> | Named in the design as a platform must-have; no story yet. Offers are dropped unread. | [Design](/design) |
+| Drag and drop | <span class="status done">Done</span> | Inside the app: any widget can be a drag source and any area a drop target, by kind of payload; the cursor shows whether a drop would land; Escape cancels. Lists reorder rows by dragging. From other apps (Wayland): files and text dropped on the window, file paths read from the URI list. Dragging out to other apps is not built yet. | [#328](https://github.com/forinda/z-ui/issues/328) |
 | Touch and tablet | <span class="status not-planned">Not planned yet</span> | One seat, one pointer, one keyboard. |  |
 
 ## UI core
