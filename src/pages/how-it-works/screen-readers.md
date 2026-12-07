@@ -1,0 +1,166 @@
+---
+title: "Screen readers (AT-SPI)"
+description: "How zui shows its semantic tree to Linux screen readers such as Orca over AT-SPI2: finding the accessibility bus, the objects and their paths, roles, coordinates, change events and the limits on what a client can ask."
+group: "Layers"
+order: 4
+---
+
+# Screen readers (AT-SPI)
+
+On Linux, screen readers (Orca) and other assistive tools read apps through AT-SPI2, a set of D-Bus interfaces on a
+bus of its own, the accessibility bus. zui's bridge answers them from the [semantic tree](/how-it-works/text-and-frames)
+every frame already builds: what each widget is, its label, value, states and bounds. It runs on zui's own
+[D-Bus client](/how-it-works/dbus), with no libatspi or ATK.
+
+## Turning it on
+
+An app opens the bridge after its window and hands it to the `Ui`, which polls it from the frame loop:
+
+```zig
+var a11y = try zui.atspi.Bridge.open(gpa, init.environ_map, "widgets");
+defer if (a11y) |*b| b.deinit();
+ui.accessibility = if (a11y) |*b| b else null;
+```
+
+`open` returns null when there is no accessibility bus or it doesn't answer. That is a normal state, logged at
+`info`; the app runs without. `examples/widgets.zig` turns it on.
+
+## Finding the bus
+
+1. The session bus gives the accessibility bus's address: `org.a11y.Bus.GetAddress`.
+2. The bridge connects to it and asks the registry to embed the app in the desktop (`Socket.Embed`). The registry
+   answers with the app's parent and gives it an id (`Application.Id`).
+3. From then on, clients call the app's objects to walk its tree, and the bridge sends events as frames change it.
+
+`open` blocks while the buses answer, so it runs at startup. Each of its four steps (the session bus, its answer,
+the accessibility bus, the registry's answer) gets about 2 s, 8 s at most in all. A bus address can list several
+entries; they share one deadline, each getting a fair part of what is left, so one entry that hangs can't use up the
+time a later one needs.
+
+## The objects
+
+```text
+/org/a11y/atspi/accessible/root                      application (the app's name)
+  └─ /org/a11y/atspi/accessible/window               frame (named by the window's title)
+      ├─ /org/a11y/atspi/accessible/00c0ffee00c0ffee   a widget with an id
+      │   └─ /org/a11y/atspi/accessible/00c0ffee00c0ffee_2_0
+      └─ /org/a11y/atspi/accessible/x_3                an id-less node with no id'd ancestor
+```
+
+- **The application** is the root, as GTK puts its toplevels under its application. Under it sits one frame for the
+  window (zui apps have one window today).
+- **A widget with an id** lives at its id in 16 hex digits, the same path every frame it is built, so a screen
+  reader's place survives redraws.
+- **A node without an id** is named by its nearest ancestor with one, then its index among its parent's children for
+  each step down (`_2_0`); `x` stands for the top when no ancestor has an id. The path holds while the nodes before
+  it keep their place. At most 16 steps: an id-less node deeper than that is left out, and the id'd nodes under it
+  hang off its nearest ancestor with an id.
+
+The bridge keeps nothing of the tree between calls: it answers from the last frame's nodes.
+
+## What it answers
+
+- **Accessible:** parent, children, index in parent, role and role name, states, attributes, interfaces, locale;
+  relations are empty for now.
+- **Application:** toolkit name, version, the id the registry sets.
+- **Component:** extents, position and size, the object at a point (the one on top), `Contains`, layer.
+  `GrabFocus` answers false: focus from outside comes with actions.
+- **Properties:** `Get` and `GetAll` for the above; `Set` only for `Application.Id`.
+- **Introspectable**, minimal, and an empty `Cache.GetItems`: clients walk the tree instead.
+
+## Roles
+
+zui's roles follow WAI-ARIA, so each maps to AT-SPI as GTK 4 maps the ARIA role it is named after
+([gtkatspiutils.c](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gtk/a11y/gtkatspiutils.c)). Some examples:
+
+| zui role | AT-SPI role |
+|---|---|
+| `window` | frame |
+| `button` | push button (role name "button") |
+| `checkbox` | check box |
+| `text_input` | text (single line as a state) |
+| `tab_list`, `tab` | page tab list, page tab |
+| `grid`, `row`, `gridcell` | table, table row, table cell |
+| `tooltip` | tool tip |
+| `scroll_view` (no ARIA role) | scroll pane |
+
+States come from the node's own (checked, expanded, invalid, read-only...) and from its role (focusable, editable).
+
+## Coordinates
+
+Every coordinate is in logical pixels, relative to the window, whichever coordinate type the client asks for.
+Wayland never tells an app where its window is on the screen, so "screen" coordinates are the window's too; GTK 4
+on Wayland answers the same way. "Parent" coordinates are relative to the parent.
+
+## Events
+
+After each frame shown, the bridge compares its tree with the last one and sends what changed, in the shape GTK 4
+sends it ([gtkatspicontext.c](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gtk/a11y/gtkatspicontext.c)):
+
+- **Focus:** `StateChanged focused` off on the node that had it and on for the one that has it, then `Focus`.
+- **States:** `StateChanged` for each that changed: checked, pressed, expanded, enabled, invalid, selected...
+- **Name, description, value:** `PropertyChange` with the new text.
+- **Children:** `ChildrenChanged` `add` or `remove` on the parent, once at the top of a subtree that comes or goes.
+  A node with an id that moves, to another parent or among its siblings, is removed where it was and added where it
+  is.
+- **The window:** `Window:Activate` and `Deactivate` as it gets and loses the keyboard focus. Orca listens to an app
+  only while one of its windows is active.
+
+The first frame sends no tree events: clients read the tree.
+
+A frame that changes everything would send thousands of signals, so at most 100 tree events go per turn. Nothing
+past them is lost: the bridge sends the rest over the next polls, from the same tree, until all is out. A state or
+property not sent yet goes with its latest value; one that changed back before it went sends nothing. When the
+children changes are too many, each parent whose children changed gets one `ChildrenChanged add` at index -1
+instead, which makes libatspi drop the children it cached and ask again.
+
+Events go only while someone listens, as in GTK. The bridge asks the registry for its listeners
+(`GetRegisteredEvents`) and asks again each time it says one came or went. If the registry can't say, events are
+sent.
+
+## Hostile clients
+
+Anything on the accessibility bus can call the app, so its calls are untrusted input:
+
+- a poll answers at most 64 calls; the rest wait for the next;
+- a reply is at most 1 MiB, else `LimitsExceeded`;
+- every argument is read against the method's exact signature; a mismatch is `InvalidArgs`;
+- labels are made valid UTF-8 before they go on the wire;
+- a path whose node is gone (a closed dialog) is answered as GDBus, and so GTK, answers it: `UnknownMethod`,
+  "Object does not exist at path";
+- a bus that hangs up or sends what can't be trusted ends the bridge, logged at `info`; the app goes on.
+
+## Checked by hand
+
+On GNOME (Wayland), with the `widgets` example running:
+
+- a Python script with `gi.repository.Atspi` dumped the tree: roles, names, states and extents, the registry's id
+  set; an `Atspi.EventListener` heard focus, name and checked events;
+- Orca 50.3 says "widgets" when the window is activated, and "Press me, button, Counts the presses." on Tab.
+
+The tests play the registry and a client on a fake bus.
+
+## Specs
+
+- [AT-SPI2 interfaces](https://gitlab.gnome.org/GNOME/at-spi2-core/-/tree/main/xml): Accessible, Application,
+  Component, Socket, Registry, Cache, and [Event.xml](https://gitlab.gnome.org/GNOME/at-spi2-core/-/blob/main/xml/Event.xml)
+  for the signals
+- [atspi-constants.h](https://gitlab.gnome.org/GNOME/at-spi2-core/-/blob/main/atspi/atspi-constants.h): role and
+  state numbers
+- GTK 4's implementation, for what a toolkit answers:
+  [gtk/a11y](https://gitlab.gnome.org/GNOME/gtk/-/tree/main/gtk/a11y) (`gtkatspiroot.c`, `gtkatspicontext.c`,
+  `gtkatspiutils.c`)
+
+## Limits
+
+- **No Action, Text or Value yet** (in progress, [#330](https://github.com/forinda/z-ui/issues/330)): a screen reader
+  can read and follow the app but not press a button or read a field's caret and text by character. A field's text
+  goes as its `accessible-value`.
+- **Linux only.** UI Automation on Windows ([#331](https://github.com/forinda/z-ui/issues/331)) and NSAccessibility
+  on macOS ([#332](https://github.com/forinda/z-ui/issues/332)) come in zui v1.0.
+- **Flat groups.** The semantic tree doesn't yet group what belongs together (a toolbar's buttons, a form's fields)
+  or name relations ([#465](https://github.com/forinda/z-ui/issues/465)).
+- **Reorders are moves.** Nodes that change places among their siblings are announced as removed and added again.
+- **One window.** The application has one frame, as zui has one window per app.
+
+API: [zui reference](https://forinda.github.io/z-ui/).

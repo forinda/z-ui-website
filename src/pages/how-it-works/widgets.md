@@ -2,7 +2,7 @@
 title: "Widgets"
 description: "zui's widgets: plain functions that draw into a rectangle, what there is so far, and how they fit together."
 group: "Layers"
-order: 7
+order: 8
 ---
 
 # Widgets
@@ -61,7 +61,7 @@ if ((try t.end()).sorted) app.sortBy(app.sort.?);
 
 Rows select as a list's, a range with Shift. Columns wider than the table scroll sideways, the header with them.
 The semantic tree describes it as a grid of rows, column headers (with the sort direction) and cells; screen readers
-see it in zui v1.0.
+on Linux see it as a table ([AT-SPI](/how-it-works/screen-readers)), on Windows and macOS in zui v1.0.
 
 - **Command palette:** a field over a list in a popup. Typing filters the items by fuzzy match, best first, the
   matched letters highlighted.

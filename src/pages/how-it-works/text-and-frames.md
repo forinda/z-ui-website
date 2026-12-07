@@ -2,7 +2,7 @@
 title: "Text and frames"
 description: "zui's text (Unicode segmentation, line breaking, bidirectional text, shaped runs) and its frames: the immediate-mode loop, layout, theme and the semantic tree."
 group: "Layers"
-order: 6
+order: 7
 ---
 
 # Text and frames
@@ -37,8 +37,8 @@ widget objects to keep in sync with the app's data.
   Wrapped text sizes width first, then height.
 - **Theme:** dark and light presets whose colour tokens are tested for WCAG contrast, including a style for each
   kind of code token (keyword, string, comment...) for any code view to colour with.
-- **The semantic tree:** every widget says what it is (role, label, value, state, bounds). Tests and agents read it,
-  and later screen readers will.
+- **The semantic tree:** every widget says what it is (role, label, value, state, bounds). Tests, agents and, on Linux,
+  [screen readers](/how-it-works/screen-readers) read it.
 - **Headless:** the same app runs in a window with no screen. Frames go to memory, input is injected and time is
   stepped, which is how the tests run.
 
