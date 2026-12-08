@@ -190,6 +190,45 @@ compositor's `xdg_toplevel.close` and zui's close button both queue a `close` ev
 frame callback comes), the app still hears the close at once in a frame that isn't shown; its dialog shows when the
 window can draw again. A headless window's close at the end of the time it was given is not asked: the run ends.
 
+## Actions and shortcuts
+
+An app's commands usually show in several places: a menu, a context menu, the command palette, a shortcut. An
+`Action` is one command as plain data the app builds each frame: a name, a label, a shortcut, whether it is enabled
+or checked right now, and an icon name. Each surface takes it as it is, and the app hears it in one place, once,
+whichever way it came:
+
+```zig
+const acts = [_]zui.Action{
+    .{ .name = "save", .label = "Save", .shortcut = .ctrl(.s), .enabled = app.dirty },
+    .{ .name = "wrap", .label = "Wrap Lines", .checked = app.wrap },
+};
+// Surfaces: an item stands for its action's label, shortcut and state.
+_ = try w.contextMenu(f, @src(), area, &.{ .{ .action = &acts[0] }, .{ .action = &acts[1] } }, .{});
+_ = try w.palette(f, @src(), &app.palette_open, gpa, &app.query, &.{ .{ .action = &acts[0] } }, .{});
+if (try w.button(f, @src(), rect, "Save", .{})) try f.fire("save"); // any widget
+
+// Once a frame, after the widgets: each trigger once, as an index into acts.
+for (try zui.action.dispatch(f, &acts)) |i| try app.run(acts[i].name);
+```
+
+- **One dispatch.** Menus and the palette fire the chosen action's name into the frame (`f.fire`); `dispatch` adds
+  the shortcuts pressed and the desktop's activations naming an action (a desktop file's `Actions=`, through
+  [single instance](/how-it-works/dbus#single-instance)), leaves out disabled actions and unknown names, and gives each trigger once.
+  Calling it again in the same frame gives only what fired since.
+- **Shortcuts** fire when their key goes down with exactly their modifiers (Shift, Ctrl, Alt, Super; Caps Lock and
+  Num Lock don't count), not while the key repeats. The key is the one the layout puts the letter on, so shortcuts
+  follow the keyboard layout.
+- **Text fields keep their keys.** A key sent to a focused text field, text area or number field that the field uses
+  doesn't fire a shortcut: anything typed (a key without Ctrl, Alt or Super, other than Escape and F1–F24) and the
+  fields' own Ctrl keys (select all, cut, copy, paste, undo, redo, word moves and deletes, Ctrl+Enter). Ctrl+S in a
+  field still saves; Ctrl+C there copies.
+- **Shown as menus show them.** "Ctrl+S", "Ctrl+Shift+Z", "F3", "Alt+Enter": at the right of a menu item, as the
+  palette row's detail. A disabled action's menu item is greyed out and can't be chosen; the palette leaves it out. A
+  checked action shows a check mark.
+- **Read out.** A menu item's node carries its shortcut (`shortcut` in the semantic tree, aria-keyshortcuts), and
+  screen readers get it as the item's key binding over AT-SPI (see [Screen readers](/how-it-works/screen-readers)).
+  A palette row's shortcut is read as part of the row.
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs. A focus
@@ -213,6 +252,10 @@ window can draw again. A headless window's close at the end of the time it was g
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
+- Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still
+  fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
+  icon set and the toolbar come ([#418](https://github.com/forinda/z-ui/issues/418),
+  [#424](https://github.com/forinda/z-ui/issues/424)). Two actions with one shortcut both fire.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
   desktop's "not responding" is the way out).
 
