@@ -95,7 +95,8 @@ Ctrl+W) and move (drag them, or Ctrl+Shift+Page Up/Down), an **Insert…** butto
 spinner and a bar of unknown length beside a ring that follows the volume, a right-click menu in the panel, and a
 status bar. The
 **Files** tab holds a small file tree to open and close with clicks or the arrow keys, the **Notes** tab a text
-area (Ctrl+Z undoes), and the **Settings** tab preference rows: a switch row, a combo row, an expander row opening on a row of its own, and a row opening the about dialog. Drag
+area (Ctrl+Z undoes), and the **Settings** tab preference rows: a switch row, a combo row, an expander row opening on a row of its own, and a row opening the about dialog, and the **Code** tab a read-only text area with
+[styled spans](/how-it-works/widgets#styled-spans-in-text-areas): syntax colours, a search hit and a wavy underline, beside a gutter whose chevrons [fold](/how-it-works/widgets#folding) its functions (the second starts folded). Drag
 the divider to resize the sidebar, press Tab to walk the focus, and turn on **Light theme** to switch theme.
 
 It shows:
