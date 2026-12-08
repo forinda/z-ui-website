@@ -253,6 +253,45 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   among them, whether or not it has a history; a password field keeps the same keys, and a text area keeps Ctrl+Page Up and
   Ctrl+Page Down, which move its caret (a one-line field leaves them to the app, for switching tabs).
 
+## Styled spans in text areas
+
+A text area draws byte ranges of its text its own way ([#453](https://github.com/forinda/z-ui/issues/453)): an
+editor's syntax colours, a find bar's hits, a checker's diagnostics. zui knows no language: the app works out the
+ranges and passes them every frame.
+
+```zig
+const syn = f.theme.syntax;
+const spans = [_]w.TextAreaSpan{
+    .{ .start = 0, .end = 2, .color = syn.get(.keyword).color, .bold = syn.get(.keyword).bold },
+    // A search hit: a background, given after the colours.
+    .{ .start = hit, .end = hit + 6, .background = f.theme.colors.accent.fade(0.35) },
+    // A diagnostic: a wavy underline in the theme's error colour.
+    .{ .start = bad, .end = bad + 14, .underline = .{ .kind = .wavy, .color = f.theme.colors.invalid } },
+};
+_ = try w.textArea(f, @src(), rect, gpa, &app.code, .{ .read_only = true, .spans = &spans });
+```
+
+- **A span** has `start` and `end` bytes in the whole text, a `color`, `bold`, `italic`, an `underline` (`none`,
+  `straight`, `wavy`, with a colour; null takes the text's) and a `background`.
+- **Overlaps.** Spans come in any order and may overlap. The text area resolves them into stretches that don't:
+  for colour, background and underline, the last span in the list that sets one wins; bold and italic hold where any
+  span sets them. So syntax colours go first and search hits after.
+- **Bad ranges.** A span is cut to the text and its ends moved back to a character's start; one left empty or reversed is
+  dropped. Spans the app worked out before the user typed may point past the end: they are cut, never a fault. The
+  frame that took the typing is built again before it is shown, so the app's next spans match the text.
+- **Shaping.** Bold and italic change the glyphs, so a paragraph with them is shaped with its styles
+  (`f.textRunStyled`; the font's own bold or italic face, else made up). The run cache is keyed by the styles only:
+  colours, underlines and backgrounds are painted over the cached run, so recolouring every frame while the user
+  types costs no shaping.
+- **Painting**, per line: span backgrounds, then the selection over them (as editors draw search hits), then the
+  text, selected text in the theme's text colour (syntax colours are held to 4.5:1 on the background, not on a
+  selection), then underlines. A span over a wrapped line or a change of direction is drawn piece by piece, as a
+  selection is (`hit.selection`). Underlines sit where the font's `post` table says (underline position and
+  thickness), else a tenth of the size below the baseline; a wavy one is a path of curves a thickness up and down,
+  kept inside its line.
+- **Damage.** A span changed on one line changes only that line's draw commands, so only that line is drawn again.
+- **Input methods.** While a preedit is shown at the caret, spans after it move past it.
+
 ## Actions and shortcuts
 
 An app's commands usually show in several places: a menu, a context menu, the command palette, a shortcut. An
@@ -846,6 +885,9 @@ How it works:
   paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
   large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
+- Text area spans are visual only: screen readers don't get them as text attributes. Underlines take the primary
+  font's metrics, and a wave starts at its piece's left edge, so it shifts as a span grows. A disabled area draws
+  span colours as given.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
