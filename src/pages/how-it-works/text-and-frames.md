@@ -226,6 +226,37 @@ const buttons = try l.node(form, .{ .main_align = .end, .gap = 8, .cell = .{ .ro
 
 The [form example](/guide/examples#form) is a grid.
 
+### Laying out an app
+
+The [examples](/guide/examples) are all laid out this way. A frame builds its nodes, solves them in `f.content` (the
+window less zui's title bar), then draws each widget at its node's `rect`:
+
+```zig
+var l: zui.layout.Layout = .init(f.arena);
+const column = try l.node(.none, .{ .dir = .column, .padding = .all(pad), .gap = pad });
+const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{}) });
+const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
+l.solve(f.content);
+try w.label(f, l.rect(label), text, .{});
+if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
+```
+
+- **Sizing widgets:** text and buttons have content sizes (`labelContent`, `buttonContent`; `fixedContent` for any
+  size). One-line controls (fields, checkboxes, sliders) take `.height = .fixed(w.controlHeight(f))` and a width of
+  their own, often `.grow`.
+- **A layout a region:** a container widget (`split`, `beginPanel`, `beginDialog`, `beginPopup`) gives the rect inside
+  it once it's drawn, so what goes in it gets a `Layout` of its own, solved in that rect. The
+  [widgets example](/guide/examples#widgets) has one for the window (menu bar, panes, status bar), one per pane, one
+  in the dialog and one in the popup.
+- **Regions that may shrink:** a `grow` node is at least as big as what it holds, as CSS's `min-height: auto`. Give it
+  `min = 0` (`.{ .kind = .grow, .min = 0 }`) when it should shrink instead, so a status bar under a long list stays in
+  the window; then leave out what falls past the region's edge (the todo example cuts its list).
+- **Built after:** widgets report what happened when they're drawn, after the layout was solved. A list a widget
+  grows in this frame (an item added) has more items than nodes: draw the ones with nodes; zui builds a frame that took
+  input again before showing it, and the new one shows there.
+- **Placed by hand:** what's sized only once it's built, such as an expander opening (its height animates), and
+  what sits over another widget, such as a badge on a button.
+
 ## Specs
 
 - [CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/) (wrap, `flex-grow`, `align-items: stretch`)
@@ -248,6 +279,10 @@ The [form example](/guide/examples#form) is a grid.
   a `fit` grid an `fr` track is its cells' size, not a share of the largest. With no `fr` tracks, `fit` tracks don't
   stretch to fill the grid, and tracks always start at its content edge (no `justify-content`/`align-content`). No
   named lines or areas, `repeat()`, `minmax()` beyond a track's `min`/`max`, or subgrid.
+- Layout in apps: one tree can't span a container widget (a panel, a dialog, a popup), since the widget gives its
+  inside only once drawn; a widget whose size is known only after it's built (an expander) is placed by hand; a
+  popup's size is given before its contents are laid out. A widget's text is given twice, to its content size and to
+  the widget.
 - The app's timers, fds and posts are heard only in a frame built: a minimized window gets none from the compositor,
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.

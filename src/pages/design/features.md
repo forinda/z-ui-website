@@ -232,8 +232,8 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Logging and tracing | <span class="status done">Done</span> | Scoped logs, levels chosen by the app; Wayland wire trace, font choices, frame timing. | [#122](https://github.com/forinda/z-ui/issues/122) · [#123](https://github.com/forinda/z-ui/issues/123) |
 | CI on Linux, Windows, macOS | <span class="status done">Done</span> | `zig build test` on all three. | [#2](https://github.com/forinda/z-ui/issues/2) |
 | API reference (autodoc) | <span class="status done">Done</span> | `zig build docs`, published at [forinda.github.io/z-ui](https://forinda.github.io/z-ui/). | [#3](https://github.com/forinda/z-ui/issues/3) · M3 |
-| Getting started guide | <span class="status done">Done</span> | A first app on zui, from `zig fetch` to a window; the code is `examples/hello.zig`, tested. | [#81](https://github.com/forinda/z-ui/issues/81) · [Getting started](/guide/getting-started) · M3 |
-| Example gallery | <span class="status done">Done</span> | `todo` (a to-do list) and `widgets` (every widget in one window) beside `hello`, each tested headless. | [#83](https://github.com/forinda/z-ui/issues/83) · [Examples](/guide/examples) · M3 |
+| Getting started guide | <span class="status done">Done</span> | A first app on zui, from `zig fetch` to a window, laid out by the layout engine; the code is `examples/hello.zig`, tested. | [#81](https://github.com/forinda/z-ui/issues/81) · [#446](https://github.com/forinda/z-ui/issues/446) · [Getting started](/guide/getting-started) · M3 |
+| Example gallery | <span class="status done">Done</span> | `todo` (a to-do list), `form` (a layout grid) and `widgets` (every widget in one window) beside `hello`, each tested headless and laid out by the layout engine, not hand-placed rects. | [#83](https://github.com/forinda/z-ui/issues/83) · [#446](https://github.com/forinda/z-ui/issues/446) · [Examples](/guide/examples) · M3 |
 
 ## Packaging
 

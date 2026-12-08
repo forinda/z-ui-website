@@ -17,8 +17,8 @@ working as zui changes.
 zig build hello
 ```
 
-A label and a button counting clicks: the app from [Getting started](/guide/getting-started), explained there line by
-line.
+A label and a button counting clicks, one under the other: the app from [Getting started](/guide/getting-started),
+explained there line by line.
 
 ## todo
 
@@ -32,6 +32,8 @@ A to-do list: type into the field and press Enter or **Add**, check items off, a
 It shows:
 
 - the app owning its data (the list, the text being typed), which widgets read and change each frame;
+- a [layout](/how-it-works/text-and-frames#laying-out-an-app): a padded column over the status bar, the field growing
+  beside a fixed button, the list cut where it runs out of room;
 - a text field with a placeholder, Enter to submit;
 - one checkbox per item, told apart by a key;
 - painting the window's background (zui draws only what you build).
@@ -72,7 +74,8 @@ the divider to resize the sidebar, press Tab to walk the focus, and turn on **Li
 
 It shows:
 
-- splitting a window into panes;
+- splitting a window into panes, with a [layout](/how-it-works/text-and-frames#laying-out-an-app) for each region:
+  the window, each pane, the dialog, the popup;
 - choosing the theme per frame;
 - wrapped text and its size;
 - a popup that closes on Escape or a click outside;
@@ -81,5 +84,6 @@ It shows:
 ## Limits
 
 - The examples run on Linux with Wayland, as zui does today; Windows and macOS come in zui v1.0.
-- Most examples place widgets by hand with rectangles; the form uses the layout grid. Rebuilding the others on the
-  layout engine is next ([#446](https://github.com/forinda/z-ui/issues/446)).
+- Every example is laid out by the layout engine but for two places in `widgets`: the Settings tab, whose expander's
+  height is known only once it's built, and the badge over the Inbox button.
+- The todo list doesn't scroll: what doesn't fit is cut.
