@@ -11,7 +11,7 @@ z-ui is a lean, composable, cross-platform desktop UI framework in Zig, built fr
 **swala**, a code editor built on top of it.
 
 ::: warning Status
-Pre-1.0: zui is released (v0.2.0, the latest), usable on Linux (Wayland); Windows and macOS come with v1.0. The API will
+Pre-1.0: zui is released (v0.3.0, the latest), usable on Linux (Wayland); Windows and macOS come with v1.0. The API will
 still change between 0.x releases, and the changelog says how. Progress is tracked in [milestones](https://github.com/forinda/z-ui/milestones) and
 [issues](https://github.com/forinda/z-ui/issues).
 :::
@@ -51,10 +51,11 @@ Start a project and add zui to it, at its latest release (the
 ```sh
 mkdir hello && cd hello
 zig init --minimal
-zig fetch --save git+https://github.com/forinda/z-ui#v0.2.0
+zig fetch --save git+https://github.com/forinda/z-ui#v0.3.0
 ```
 
-Leave out `#v0.2.0` to follow the main branch instead; `zig fetch` records the commit it got either way, so your build
+Leave out `#v0.3.0` to follow the main branch instead; these docs follow main, so what came after v0.3.0 needs it
+(on v0.3.0, `openFromEnv` below takes no fourth argument: leave out `null`); `zig fetch` records the commit it got either way, so your build
 stays put until you fetch again. Zig keeps fetched packages in `zig-pkg/` in your project: add it to `.gitignore`.
 
 In `build.zig`, build an executable that imports the `zui` module:
@@ -125,7 +126,7 @@ pub fn main(init: std.process.Init) !void {
     var faces = [_]zui.text.Face{.{ .font = &sans, .id = try ui.glyphs.addFont(sans) }};
     ui.faces = &faces;
 
-    var window = try zui.Window.openFromEnv(gpa, init.environ_map, "hello");
+    var window = try zui.Window.openFromEnv(gpa, init.environ_map, "hello", null);
     defer window.close();
 
     var app: App = .{};

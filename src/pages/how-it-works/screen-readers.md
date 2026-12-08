@@ -61,7 +61,7 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
 ## What it answers
 
 - **Accessible:** parent, children, index in parent, role and role name, states, attributes, interfaces, locale;
-  relations are empty for now.
+  relations (below).
 - **Application:** toolkit name, version, the id the registry sets.
 - **Component:** extents, position and size, the object at a point (the one on top), `Contains`, layer.
   `GrabFocus` focuses the node, as `Frame.focus` does (a spin button's inner field takes focus, not the button).
@@ -95,12 +95,27 @@ zui's roles follow WAI-ARIA, so each maps to AT-SPI as GTK 4 maps the ARIA role 
 | `button` | push button (role name "button") |
 | `checkbox` | check box |
 | `text_input` | text (single line as a state) |
-| `tab_list`, `tab` | page tab list, page tab |
+| `tab_list`, `tab`, `tab_panel` | page tab list, page tab, panel |
+| `tree`, `treeitem` | tree, tree item |
 | `grid`, `row`, `gridcell` | table, table row, table cell |
 | `tooltip` | tool tip |
 | `scroll_view` (no ARIA role) | scroll pane |
 
-States come from the node's own (checked, expanded, invalid, read-only...) and from its role (focusable, editable).
+States come from the node's own (checked, selected, checkable, expanded, expandable, has popup, busy, invalid,
+read-only...) and from its role (focusable, editable, selectable). A tab shown and a row selected say selected; a
+menu item that can show a check says checkable whether it's checked or not; a submenu owner, a menu bar title and a
+dropdown say they have a popup.
+
+## Relations
+
+A node can name another as what labels it (`labelled_by`), describes it (`described_by`) or what it controls
+(`controls`), set with `Frame.relate` (not in a release yet: follow main). The chosen tab controls its panel (`TabsOptions.panel`), and a shown tooltip
+describes its widget. `GetRelationSet` sends them with GTK's types (LABELLED_BY, DESCRIBED_BY, CONTROLLER_FOR) and
+also the reverse ones on the other node (LABEL_FOR, DESCRIPTION_FOR, CONTROLLED_BY); a target with no node in the
+tree is left out.
+
+Groups hold what they group: a panel opened with `beginPanel` and closed with `endPanel` is the parent of the
+widgets built in between, so a screen reader reads "Controls" and then its buttons.
 
 ## Coordinates
 
@@ -180,8 +195,8 @@ The tests play the registry and a client on a fake bus.
 - **Scrollbars' values can't be set.**
 - **Linux only.** UI Automation on Windows ([#331](https://github.com/forinda/z-ui/issues/331)) and NSAccessibility
   on macOS ([#332](https://github.com/forinda/z-ui/issues/332)) come in zui v1.0.
-- **Flat groups.** The semantic tree doesn't yet group what belongs together (a toolbar's buttons, a form's fields)
-  or name relations ([#465](https://github.com/forinda/z-ui/issues/465)).
+- **Groups are the app's.** A panel holds its widgets when the app opens it with `beginPanel`; a split's panes are
+  only rectangles. No widget declares `labelled_by` yet, and no toolbar or link widget exists (the roles do).
 - **Reorders are moves.** Nodes that change places among their siblings are announced as removed and added again.
 - **One window.** The application has one frame, as zui has one window per app.
 

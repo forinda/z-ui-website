@@ -11,7 +11,7 @@ A lean, composable, cross-platform desktop UI framework in Zig, built from the g
 code editor built on top of it.
 
 ::: warning Pre-1.0
-zui v0.2.0 is out: usable for apps on Linux (Wayland), with Windows and macOS coming in v1.0. The API can still change
+zui v0.3.0 is out: usable for apps on Linux (Wayland), with Windows and macOS coming in v1.0. The API can still change
 between 0.x releases. See [where it stands](/design/features). Progress is tracked
 in the [milestones](https://github.com/forinda/z-ui/milestones) and [issues](https://github.com/forinda/z-ui/issues).
 :::
