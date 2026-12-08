@@ -30,7 +30,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   [Preferences and the about dialog](#preferences-and-the-about-dialog)).
 - **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
   blinking caret.
-- **Text area:** several lines, wrapped at its width, for messages and notes; styled spans, and a gutter of line numbers and markers beside it.
+- **Text area:** several lines, wrapped at its width, for messages and notes; styled spans, a gutter of line numbers and markers beside it, a find bar above it, and folded line ranges.
 - **Popups:** placed next to an anchor and flipped to fit; fitting on neither side, shrunk to the roomier side, never
   over the anchor. Escape or a click outside closes them.
 - **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
@@ -317,7 +317,7 @@ for (g.clicks) |c| switch (c.on) {
   y of its first row and its `rows`. With them come `count` (the text's lines), `current` (the caret's line), the row
   height, the baseline, the scroll and the clip. It is worked out after the frame's typing and scrolling, from the same
   layout the area draws, so a gutter built after it in the same frame matches what is on screen. Lines carry their
-  index rather than being counted, so folded lines can later be left out.
+  index rather than being counted: [folded](#folding) lines are left out, so the numbers skip (3, then 9).
 - **Numbers** sit on a line's first row, as editors number wrapped lines, right-aligned in a column as wide as the
   last line's number (`w.gutterWidth`, `w.gutterContent` for a layout). They are drawn at the text's size on the
   text's baseline, so they line up whatever face draws them: `GutterOptions.faces` for a mono face's tabular digits,
@@ -335,6 +335,96 @@ for (g.clicks) |c| switch (c.on) {
 - **Screen readers.** Numbers are presentational, as in GTK's source view: the text area says which line the caret is
   on. A marker with a `label` ("Breakpoint on line 12") is a button; all of them are one Tab stop (a focus group named
   by `GutterOptions.label`), Up and Down between them. A marker without a label is decoration and takes no clicks.
+
+## Folding
+
+A text area can hide line ranges the app folds ([#456](https://github.com/forinda/z-ui/issues/456)). zui knows
+nothing of code blocks: the app decides which ranges can fold and which are folded (swala takes them from its syntax
+tree), passes the folded ones each frame, and hears back what the user asked to open or close.
+
+```zig
+var folds: std.ArrayList(w.TextAreaFold) = .empty;
+for (app.blocks) |b| if (app.isFolded(b.line)) try folds.append(f.arena, b); // .{ .line = 4, .end = 9 }
+const area = try w.textArea(f, @src(), text_rect, gpa, &app.code, .{ .folds = folds.items, .select = app.match });
+for (area.unfold) |k| app.unfold(folds.items[k].line); // a placeholder clicked, a match inside
+for (area.fold_toggles) |t| if (t.fold) app.foldAround(t.line) else app.unfoldAround(t.line); // Ctrl+Shift+[ and ]
+```
+
+- **A fold is lines**, by index, as the gutter speaks lines: the header `line` stays, with a placeholder (a small pill
+  holding an ellipsis, as VS Code and GNOME Builder draw it) after its text; the lines after it up to `end` are hidden.
+  Hidden lines take no height, aren't shaped (they cost nothing) and aren't in `TextAreaResult.visible`. An `end` past
+  the text is cut to its last line; a fold that is empty, reversed or past the text is dropped. An outer fold hides
+  the folds inside it, and one overlapping it whose header it hides is dropped.
+- **The caret never stops inside**, as in VS Code: Up and Down step over a fold, Left and Right at its edges jump it,
+  a word move that lands in it goes on past it, and a fold that runs to the text's end keeps the caret at its header's
+  end. So nothing is ever typed into hidden lines. A selection across a fold holds the hidden text: copying copies it,
+  and Ctrl+A selects everything without opening anything.
+- **What opens a fold is asked, not done.** The app owns the list, so the area returns the folds to open,
+  `TextAreaResult.unfold` (indices into `folds`, each once): a click on a placeholder; the caret or a selection's end
+  put inside by code (`TextAreaOptions.select`: a find match, so the example's find bar opens the fold around the
+  match) or by an undo or an edit; a Backspace or Delete that would reach into it, which then deletes nothing.
+  Ctrl+Shift+[ and Ctrl+Shift+] (VS Code's) come back as `fold_toggles`, each the caret's line and whether to fold or
+  unfold: which range that means is the app's.
+- **Folds follow the app's model.** They are applied to the text as laid out, after the frame's edits. Typing on a
+  folded header changes nothing; Enter at its end makes a new line the old fold numbers now cover, so the caret lands
+  inside and the area asks for the fold open. An app recomputes its folds from its own model each frame, so they move
+  with the text.
+- **In the gutter**, `GutterOptions.folds` adds a column right of the numbers for `.fold` markers, one per line that
+  can fold: Lucide's chevron pointing right while folded, down while open. A labelled one is a button that is
+  expandable, expanded while open; its click, Space or Enter comes back as a marker click for the app to toggle.
+- **Screen readers** read the whole text, hidden lines and all: the Text interface's offsets are the text's, and the
+  caret's offset is where it is. The gutter's fold buttons are the accessible way to open and close folds.
+
+## Find bars
+
+A find bar is the strip above a text that asks what to look for, says how many there are and steps through them,
+with a row to replace them ([#455](https://github.com/forinda/z-ui/issues/455)). It is modelled on GTK 4's
+`GtkSearchBar` and the find bars of GNOME Text Editor and VS Code. The search is the app's: zui has no regular
+expression engine. The bar gathers the query and the options and reports what the user asked for; the app finds the
+matches and passes back how many there are.
+
+```zig
+// Ctrl+F: app.find.show(false); Ctrl+H: app.find.show(true) (the replace row too)
+const r = try w.findBar(f, @src(), rect, gpa, &app.find, .{
+    .count = .{ .current = app.hit, .total = app.hits.len }, // "3 of 12"
+    .problem = if (bad_regex) "Unclosed group" else "",
+});
+for (r.changes) |c| switch (c) {
+    .query, .options => app.search(), // app.find.query.items, .match_case, .whole_word, .regex
+    .next => app.step(1),
+    .previous => app.step(-1),
+    .replace => app.replaceOne(app.find.replacement.items),
+    .replace_all => app.replaceAll(app.find.replacement.items),
+    .closed => {},
+};
+// The text below the part shown: r.height (w.findBarContent for a layout).
+```
+
+- **What it holds.** A find row: a chevron that shows the replace row (as VS Code's), the field with three toggle
+  buttons at its end (match case, whole word, regular expression; Lucide's icons, pressed while on), the count, previous
+  and next, and close. Under it, while `replacing`, a replace field with Replace and Replace All. The app keeps the
+  texts and options in a `Find`; `show` opens it with the field focused and the old query selected, so typing replaces
+  it.
+- **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
+  Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
+  screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
+  while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them.
+- **What happened** comes back as a list, in the order of the events: typing then Enter in one frame is `query` then
+  `next`, so the app searches before it steps. Next, previous and the replaces come only when there is something to go
+  to: a query, no error, and matches, or a query changed earlier in the same frame (the count passed in was for the
+  query before it). Anything after a close in the same frame is dropped. Closing, by Escape, the close button or the
+  app hiding it, gives the focus back to the widget that had it before (the text).
+- **The count** says "3 of 12", "12 results" when the app is at none, or "No results". It is a `status` node whose name
+  changes, which screen readers hear. With no match for a query, or an error from the app (`problem`: a regular
+  expression that doesn't compile), the field is marked invalid and edged in the error colour, as GNOME Text Editor
+  does, and the error shows in the count's place.
+- **Showing and hiding.** It slides in and out as the [info bar](#info-bars) does (the same GtkRevealer slide), its
+  height the part shown. While it slides nothing in it takes a click or Tab; a field focused by `show` still takes
+  typing, so what's typed right after Ctrl+F lands in it. Under reduced motion it's there, and gone, at once.
+- **Showing the matches** is the app's too: the widgets example draws them as [spans](#styled-spans-in-text-areas)
+  with a background, the current one stronger, and selects the current match with `TextAreaOptions.select`, which
+  scrolls it into view. Its Code tab has a plain substring search, case and whole word honoured, and refuses regular
+  expressions with a message.
 
 ## Actions and shortcuts
 
@@ -934,6 +1024,13 @@ How it works:
   span colours as given.
 - The wheel over a gutter doesn't scroll its text area. A click on a gutter line that the same frame scrolls out of
   view is dropped. One icon and one bar per line take clicks; more of a kind on a line are drawn only.
+- Folding: hidden lines aren't marked for screen readers (no collapsed attribute) and the placeholder isn't a node of
+  its own; it sits after the header's last row on the right, even for a right-to-left header. Fold line numbers apply
+  to the text after the frame's edits, so an edit above or in a fold shifts it until the app recomputes its folds; a
+  caret put at the text's end inside a fold that runs to the end (Ctrl+A, or code) doesn't ask it open.
+- Find bars: the bar is a group, not ARIA's search landmark (zui has no such role yet); Escape on a toggle whose
+  tooltip shows closes the bar rather than only the tooltip; no history of past queries (VS Code's Up and Down in the
+  field).
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
