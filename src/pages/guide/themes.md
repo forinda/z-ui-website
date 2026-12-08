@@ -45,6 +45,7 @@ on, its minimum and its criterion:
 | `accent` | `background`, `surface`, `control`, `selection_unfocused` | 4.5:1 | 1.4.3 | links, a palette's matched letters, focus rings, tab underlines, a slider's fill on its track |
 | `on_accent` | `accent` | 4.5:1 | 1.4.3 | a primary button's label, a lit menu row, a checked box's tick |
 | `invalid` | `background`, `surface` | 4.5:1 | 1.4.3 | an error's message, an invalid field's outline |
+| `warning` | `background`, `surface` | 3:1 | 1.4.11 | a warning info bar's icon and edge |
 | `caret` | `background`, `surface`, `selection`, `selection_unfocused` | 3:1 | 1.4.11 | the caret at the end of text |
 | `border` | `background`, `surface` | 3:1 | 1.4.11 | fields, unchecked boxes, panels, separators |
 | `scrollbar`, `scrollbar_hot` | `background`, `surface` | 3:1 | 1.4.11 | scrollbar thumbs, at rest and under the pointer |

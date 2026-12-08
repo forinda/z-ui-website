@@ -88,6 +88,8 @@ field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alo
 if (try w.numberField(f, @src(), rect, &app.font_size, .{ .label = "Font size", .min = 6, .max = 72, .step = 1 })) app.relayout();
 ```
 
+- **Info bars:** a message above content with a severity, action buttons and a close, sliding in and out (see
+  [Info bars](#info-bars)).
 - **Toasts:** short messages over the window's bottom right corner, newest lowest. Each goes after its time, on Escape
   (the newest first), or when its action button is pressed. Four are up at most: a fifth pushes out the oldest, its
   time left or not. The app keeps them in a `Toasts` and draws them last in the frame. The semantic tree describes
@@ -468,6 +470,57 @@ How it works:
   (AT-SPI Text gives the text and the selection), and each link a `link` node under it, named by its text, with the
   "click" action. A link's node has its first part's bounds, so a screen reader's click lands on it.
 
+## Info bars
+
+An info bar is a message across the top of what it is about, with buttons for what to do about it
+([#425](https://github.com/forinda/z-ui/issues/425)): "The file changed on disk. Reload?" It sits inline, above the
+content, and stays until it's answered or closed, where a [toast](#what-there-is) goes by itself. It is modelled on
+GTK 4's `GtkInfoBar` and libadwaita's `AdwBanner`.
+
+```zig
+const acts = [_]zui.Action{ .{ .name = "reload", .label = "Reload" }, .{ .name = "keep", .label = "Keep" } };
+const msg = "The file changed on disk.";
+const opts: w.InfoBarOptions = .{ .severity = .warning, .actions = &acts };
+// In a column, above the content: the same `src` for both, so the
+// layout's height follows the bar as it slides.
+const here = @src();
+const top = try l.node(column, .{ .width = .grow, .content = try w.infoBarContent(f, here, msg, app.changed, opts) });
+const body = try l.node(column, .{ .width = .grow, .height = .grow });
+l.solve(area);
+const r = try w.infoBar(f, here, l.rect(top), msg, &app.changed, opts);
+for (r.pressed) |k| app.run(acts[k].name); // or zui.action.dispatch: each press fires its action
+```
+
+Placed by hand instead, `r.height` is how far down what follows goes.
+
+How it works:
+
+- **Severity** is GTK's message types: `info`, `warning`, `error`, `question`. It picks the icon (Lucide's info,
+  triangle alert, circle x and circle question mark) and the colour of the icon and the bar's edge on the surface:
+  the accent for info and questions, the theme's `warning` for warnings, `invalid` for errors. `warning` is a new theme
+  colour, held to 3:1 on the background and the surface by the [contrast audit](/guide/themes) (1.4.11: an icon and an
+  edge, not text) and raised with the rest in high contrast. The colour isn't the only sign: the icons differ in
+  shape, and the icon's node is named by the severity ("Warning").
+- **Buttons are actions**, as the [toolbar's](#toolbars): each fires its action's name for `action.dispatch`, and
+  `pressed` lists the ones pressed this frame as indexes, in the bar's order, so two pressed in one frame (Enter on one,
+  a click on another) both come. A disabled action is a muted button that takes nothing. Pressing a button doesn't
+  close the bar: the app decides, as with GTK's `response` and AdwBanner's `button-clicked`.
+- **Closing.** The close button, or Escape while a button or link in the bar has focus (GtkInfoBar's binding), sets
+  `revealed` false and `closed`. `closable = false` leaves both out, for a bar that must be answered.
+- **The message** is a [rich label](#rich-labels): bold, colour and links through `spans`; links followed come back in
+  `links`.
+- **Showing and hiding.** `revealed` slides the bar in and out as GtkRevealer's slide-down does, over 250 ms of
+  ease-out-cubic: its bottom shows first, and its height (`r.height`, `infoBarContent`'s) is the part shown, so the
+  content below moves with it. A bar built revealed for the first time slides in. While it slides it takes no clicks
+  and no Tab: only a bar wholly shown does, so nothing half hidden, or on its way out, can be pressed or focused.
+  Under reduced motion it's there, and gone, at once. A bar showing nothing has no nodes.
+- **For screen readers** the bar is an `alert` for errors and warnings and a `status` for info and questions, as
+  [WAI-ARIA](https://www.w3.org/TR/wai-aria-1.2/#alert) puts them (an alert is important and usually
+  time-sensitive; a status advisory), named by its message, with its icon, message, buttons and close under it. One
+  that appears is announced as toasts are: its node comes, and the [AT-SPI bridge](/how-it-works/screen-readers) sends
+  `ChildrenChanged` `add` for it, which Orca presents for alerts. GtkInfoBar does the same (GTK sends no announcement
+  for it either).
+
 ## Progress and spinners
 
 Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
@@ -521,6 +574,7 @@ Widgets move as GNOME's do, briefly ([#413](https://github.com/forinda/z-ui/issu
 | Expander, accordion | the content reveals, clipped to a growing height; the chevron turns | 200 ms ease-out-quad |
 | Popups, menus, dropdown lists, the palette, tooltips | fade in, shadow and all | 200 ms ease-out-quad |
 | Toasts | each fades in as it comes | 300 ms ease-out-cubic |
+| Info bar | slides down in and up out, what's below moving with it | 250 ms ease-out-cubic |
 
 The timing is libadwaita's: its stylesheet gives buttons, checks and switches `$button_transition: background 200ms
 $ease-out-quad` ([`_common.scss`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/stylesheet/_common.scss)),
@@ -600,6 +654,9 @@ How it works:
   screen readers (no AT-SPI Hyperlink interface; its node and action are there). Up/Down don't move a selection and
   Shift+Home/End go to the text's ends, not the line's; selection changes send no AT-SPI event (a reader asking finds
   them). A drag after a double or triple click keeps the selection, as in the text field.
+- Info bars: the buttons stay on the message's line, the message wrapping into what they leave (GTK moves them below
+  on a narrow bar). No announcement API (GTK 4.14's `gtk_accessible_announce`): a bar is heard by its node appearing,
+  so a message changed in place isn't announced again.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
   desktop's "not responding" is the way out).
 
