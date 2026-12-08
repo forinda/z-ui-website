@@ -71,7 +71,8 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
   disabled, clipped, off the window or covered by another node, and past 8 actions waiting in one turn. Requests
   are carried out one at a time, in the order they came: each click gets its own frame, so none is lost.
   `GetKeyBinding` gives a menu item's shortcut as ATK and GTK 3 did, mnemonic, path and accelerator joined by `;`,
-  the accelerator in GTK's syntax (`;;<Control><Shift>s` for "Ctrl+Shift+S"), which Orca reads out.
+  the accelerator in GTK's syntax with keys by their keysym names (`;;<Control><Shift>s` for "Ctrl+Shift+S",
+  `;;<Control>Page_Down`, `;;<Control>plus`), which Orca reads out.
 - **Value** on sliders, progress bars, spin buttons and scrollbars: minimum, maximum, step, current value and its
   text, from the node's `range`. Setting `CurrentValue` moves a slider or number field: the widget reads the request
   in its next frame (`Frame.requestedValue`), clamps it and snaps it to its step. Progress bars and scrollbars are

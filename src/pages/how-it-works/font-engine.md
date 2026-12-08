@@ -59,7 +59,9 @@ holds the catalog and the modification time of every directory scanned and of ev
 Before using it, zui checks each with a `stat`, as fontconfig checks its caches by directory times: a font added or
 removed changes its directory's time, a font rewritten in place changes its own. Nothing is opened. Any difference,
 or a cache written for another list of directories, is a full scan, and the new catalog is written back for next
-time. `catalog.cached` says which it was.
+time. `catalog.cached` says which it was. A scan that couldn't read a directory or a font
+(permissions, an I/O error) isn't cached, so the next launch tries again; a font-named link whose target is missing is
+recorded as missing, and its target appearing is a scan.
 
 **A damaged cache is a scan, never a crash.** The cache is untrusted input like any file: it is read only if it is a
 regular file under 16 MB (a FIFO there would make a read wait), its CRC-32 must match, and every length, count and

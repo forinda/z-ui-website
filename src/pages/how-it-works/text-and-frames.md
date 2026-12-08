@@ -65,7 +65,7 @@ for (f.posts) |p| if (p.kind == search_done) app.matches = p.value;
 ```
 
 - **Timers** run on the frame clock (`f.time_ms`), so in a headless window the test steps time and they fire at
-  exactly their beats. A repeating timer keeps its beat; firings missed while the app was busy are one.
+  exactly their beats. A timer added before `ui.run` counts from when `run` starts. A repeating timer keeps its beat; firings missed while the app was busy are one.
 - **Fds** are polled without blocking each turn, and the window's `wait` sleeps on them beside the compositor's
   socket ([poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)). One that is ready is not polled again until a
   frame has heard it, so read it (or write it) in that frame. A hangup, an error or the fd closed while watched is

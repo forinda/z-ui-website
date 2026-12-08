@@ -233,7 +233,8 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   a read-only area or a disabled field. The caret moves to the click point first, so a middle click inside the field's
   own selection pastes beside it, not over it (GTK pastes over it).
 - **Shortcuts.** A focused field keeps the keys it uses from [actions](/how-it-works/widgets#actions-and-shortcuts), Ctrl+Z and Ctrl+Y
-  among them, whether or not it has a history; a password field keeps the same keys.
+  among them, whether or not it has a history; a password field keeps the same keys, and a text area keeps Ctrl+Page Up and
+  Ctrl+Page Down, which move its caret (a one-line field leaves them to the app, for switching tabs).
 
 ## Actions and shortcuts
 
@@ -312,15 +313,16 @@ if (try w.segmented(f, @src(), rect, &spans, &app.span, .{ .label = "Span" })) a
 ```
 
 It is a radio group drawn differently: a [focus group](#focus-groups) with one Tab stop on the chosen segment, the
-arrow keys moving and choosing at once, Home and End to the ends; a click or Space chooses. Screen readers meet a
+arrow keys moving and choosing at once, Home and End to the ends; a click or Space chooses. When an arrow and a
+click or Space come in one frame, the arrow's choice wins, so focus and the choice never part. Screen readers meet a
 `radio_group` of `radio`s, as with libadwaita's `AdwToggleGroup` (its toggles are radios, checked, in a radio group).
 Tabs are for switching pages, as `AdwInlineViewSwitcher` makes its toggles tabs; `w.tabs` does that.
 
 A toggle group is a toolbar of toggle buttons on the same track, each on or off by itself:
 
 ```zig
-if (try w.toggleGroup(f, @src(), rect, &.{ "Bold", "Italic", "Underline" }, &app.style, .{ .label = "Text style" })) |k|
-    app.restyle(k);
+if (try w.toggleGroup(f, @src(), rect, &.{ "Bold", "Italic", "Underline" }, &app.style, .{ .label = "Text style" }))
+    app.restyle(app.style); // true when any turned this frame: read them all
 ```
 
 Tab lands on the button focused last; the arrows move the focus without changing anything, and Space, Enter or a
@@ -405,12 +407,13 @@ if (try a.section("Fonts", 60)) |r| try fonts(f, r);
 const height = try a.end();
 ```
 
-`app.sections` is a `[]bool`, one per section. With `single`, opening a section closes the others.
+`app.sections` is a `[]bool`, one per section. With `single`, opening a section closes the others, and at most one stays open even when
+the app's flags say more: the first.
 
 How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/)):
 
 - **Closed content isn't built.** It takes no input and has no nodes in the semantic tree: nothing to tab into, nothing
-  for a screen reader to find. An accordion takes every header's click and keys before it builds any section, so with
+  for a screen reader to find. Content still sliding open is passed over by Tab until it shows. An accordion takes every header's click and keys before it builds any section, so with
   `single` the section being closed is never built open for a frame.
 - **For screen readers** the header is a `button`, `expandable`, `expanded` while open, that `controls` its content: a
   `group` labelled by the header, holding the widgets built in it.
