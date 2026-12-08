@@ -165,7 +165,8 @@ Every error is kept (`form.errors(f)`), and a field shows its path's first, by s
 2. the rules, then the checks;
 3. the control's own: a number field holding text that isn't a number says "This value isn't valid.". It counts only
    while the value at the field's path is the one the field was built with, so a row removed after its fields were
-   built takes its control's error with it.
+   built takes its control's error with it. With `FieldOptions.key` the error stays with its row, even when another
+   row with the same value shifts into its place; without a key it stays at the index, as the control's state does.
 
 An error about the whole form, and one at a path no field shows (a hidden field), count against `valid()` and
 `submit` just the same, and appear in the summary.

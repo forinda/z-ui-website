@@ -169,7 +169,7 @@ l.solve(.{ .x = 0, .y = 0, .w = f.width, .h = f.height });
   bounds; never smaller than its children need, unless its `min` is set lower). Each has a `min` and a `max`.
 - **Grow weights:** children grow from their fit size, the lowest size per weight first, until they even out; one that
   reaches its `max` stops there and the rest is shared by the others, as CSS's loop for flexible lengths does. Weight 0
-  doesn't grow.
+  doesn't grow; a positive weight counts between 1e-6 and 1e6, so the shares never overflow.
 - **Stretch:** `cross_align = .stretch` makes `fit` children as tall as the row (as wide as the column), within their
   `min` and `max`. Fixed and percent sizes stay.
 - **Wrap:** a row with `wrap = true` breaks its children into lines by their fit sizes. Each line then grows and
@@ -217,12 +217,14 @@ const buttons = try l.node(form, .{ .main_align = .end, .gap = 8, .cell = .{ .ro
   `fr` track is at least its cells' minimum (CSS's `minmax(auto, 1fr)`). A cell spanning several tracks adds what they
   lack, spread evenly over the `fit` tracks it covers, or by weight over the `fr` ones if it covers any; cells over
   fewer tracks go first. Once the grid's size is known, `fit` tracks grow toward what their cells want, then the `fr`
-  tracks share the rest by weight, a track already over its share keeping its size.
+  tracks share the rest by weight, a track already over its share keeping its size. In a grid sized `fit` on an axis
+  (CSS's indefinite size) an `fr` track first grows to its cells' fit size, as a `fit` track does, and only the room
+  past that (the grid's `min`, a stretch) is shared by weight; a sized grid shares it all by weight, as CSS does.
 - **Text in a cell** is measured at its column's width, or its span's: columns are sized in the width pass and rows in
   the height pass, as everything else is.
 - **Whole pixels:** track edges are worked out once and every cell uses them, so cells tile the grid.
 - **Bad input is clamped:** a cell past the last column or row goes on it, a span of 0 is 1 and a span past the end
-  stops there; NaN, negative or infinite fractions count as 0, a NaN gap as 0; at most `max_tracks` (1000) a side.
+  stops there; NaN, negative or infinite fractions count as 0, a positive one between 1e-6 and 1e6, a NaN gap as 0; at most `max_tracks` (1000) a side.
 
 The [form example](/guide/examples#form) is a grid.
 
@@ -276,7 +278,8 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
   weight. A percent of a `fit` parent is of the size its content gave it.
 - Grid: cells go only where they say: no auto-placement and no implicit tracks (a cell past the end goes on the last
   track). A spanning cell's minimum and wanted size are spread in one step each, where CSS has one per kind of size. In
-  a `fit` grid an `fr` track is its cells' size, not a share of the largest. With no `fr` tracks, `fit` tracks don't
+  a `fit` grid an `fr` track is its cells' fit size, not a share of the largest (CSS sizes every `fr` track to the
+  largest's share); only room past that is shared by weight. With no `fr` tracks, `fit` tracks don't
   stretch to fill the grid, and tracks always start at its content edge (no `justify-content`/`align-content`). No
   named lines or areas, `repeat()`, `minmax()` beyond a track's `min`/`max`, or subgrid.
 - Layout in apps: one tree can't span a container widget (a panel, a dialog, a popup), since the widget gives its

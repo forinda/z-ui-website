@@ -249,6 +249,11 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   event comes. A password field never sets the primary selection, so a password can't leave by being selected. Not in
   a read-only area or a disabled field. The caret moves to the click point first, so a middle click inside the field's
   own selection pastes beside it, not over it (GTK pastes over it).
+- **The text at each event.** The field takes all of a frame's events before its caller sees them, so a caller that
+  acts on the field's keys in order (a combobox's Backspace, a find bar's replace) asks for `Options.texts`:
+  `Result.texts[0]` is the text before the frame and `texts[n + 1]` the text after event `n`, so `texts[n]` is what
+  event `n` met. They are copies in the frame's arena, one shared by the events that left the text as it was. Off by
+  default (empty).
 - **Shortcuts.** A focused field keeps the keys it uses from [actions](/how-it-works/widgets#actions-and-shortcuts), Ctrl+Z and Ctrl+Y
   among them, whether or not it has a history; a password field keeps the same keys, and a text area keeps Ctrl+Page Up and
   Ctrl+Page Down, which move its caret (a one-line field leaves them to the app, for switching tabs).
@@ -331,7 +336,8 @@ for (g.clicks) |c| switch (c.on) {
   Enter on a focused marker. A click lands on the line that was under the pointer when it was made, even if the
   same frame scrolls the area. What it does is the app's: the example selects the line in the area (through
   `TextAreaOptions.select`, which selects a range before the frame's input and scrolls it into view) and toggles a
-  breakpoint. The pointer is a hand over what takes clicks.
+  breakpoint. The pointer is a hand over what takes clicks. Click regions are cut to the gutter's rect: a gutter
+  narrower than its columns, or a wrapped line's rows past its top or bottom, leave the text's clicks to the text.
 - **Screen readers.** Numbers are presentational, as in GTK's source view: the text area says which line the caret is
   on. A marker with a `label` ("Breakpoint on line 12") is a button; all of them are one Tab stop (a focus group named
   by `GutterOptions.label`), Up and Down between them. A marker without a label is decoration and takes no clicks.
@@ -362,7 +368,8 @@ for (area.fold_toggles) |t| if (t.fold) app.foldAround(t.line) else app.unfoldAr
 - **What opens a fold is asked, not done.** The app owns the list, so the area returns the folds to open,
   `TextAreaResult.unfold` (indices into `folds`, each once): a click on a placeholder; the caret or a selection's end
   put inside by code (`TextAreaOptions.select`: a find match, so the example's find bar opens the fold around the
-  match, and the area scrolls to it in the frame the fold opens) or by an undo or an edit; a Backspace or Delete that
+  match, and the area scrolls to it in the frame the fold opens; a selection whose anchor is in a fold and caret below
+  it keeps following the caret once that fold opens and moves it down) or by an undo or an edit; a Backspace or Delete that
   would reach into it, which then deletes nothing. Ctrl+Shift+[ and Ctrl+Shift+] (VS Code's) come back as
   `fold_toggles`, each the caret's line and whether to fold or unfold: which range that means is the app's.
 - **Folds follow the app's model.** They are applied to the text as laid out, after the frame's edits. Typing on a
@@ -410,8 +417,8 @@ for (r.changes) |c| switch (c) {
   screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
   while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them.
 - **What happened** comes back as a list, in the order of the events: typing then Enter in one frame is `query` then
-  `next`, so the app searches before it steps. A replace carries the query and the replacement as they were at its
-  key or click (`Texts`): text typed into either field later in the same frame doesn't change what it replaces. Next,
+  `next`, so the app searches before it steps. A replace carries the query and the replacement exactly as they were
+  at its key or click (`Texts`), even with typing in both fields before and after it in the same frame. Next,
   previous and the replaces come only when there is something to go to: a query, no error, and matches, or a query
   changed earlier in the same frame (the count passed in was for the query before it). Anything after a close in the
   same frame is dropped. Closing, by Escape, the close button or the app hiding it, gives the focus back to the widget
@@ -854,7 +861,8 @@ How it works:
   pick through the list and Backspace.
 - **What comes back.** `changes` lists every pick and removal of the frame, in the order they happened: a chip
   removed by Backspace then an option picked by Enter come as both, in that order. Removals by Backspace and by a
-  chip's x are taken in event order too, each Backspace seeing the query as it was at that key.
+  chip's x are taken in event order too: a Backspace removes a chip only if the query was empty at that very key,
+  so of two Backspaces in one frame, the first emptying the query, the second takes a chip.
 - **For screen readers** the field is a combo box with a caret, so [AT-SPI](/how-it-works/screen-readers) gives it
   editable text, and it has a popup, is expanded while the list shows and controls the list. It is the widget's first
   node (a multi-select's chip buttons come after it), so a [form field](#form-fields) labels and marks the field, not a
