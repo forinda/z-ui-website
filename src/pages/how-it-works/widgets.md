@@ -167,6 +167,29 @@ try w.dragArea(f, @src(), .{ .x = bar.x, .y = bar.y, .w = bar.w - controls, .h =
 try myTabs(f, bar); // built after the drag area, so it takes the clicks
 ```
 
+An app with unsaved work can ask before the window closes. By default a close (Alt+F4, the desktop's title bar, zui's
+close button) ends `ui.run` after one last frame, so an app that doesn't ask can't keep its window open by mistake.
+With `ui.confirm_close = true` the frame hears `f.close_requested` instead, and the window stays open until the app
+calls `f.closeWindow()`, in that frame or a later one:
+
+```zig
+ui.confirm_close = true;
+// in build:
+if (f.close_requested) {
+    if (app.unsaved) app.asking = true else f.closeWindow();
+}
+if (try w.beginDialog(f, @src(), &app.asking, 320, 160, .{ .title = "Save changes?" })) |in| {
+    // Save, Discard (both end with f.closeWindow()), Cancel (app.asking = false)
+    try w.endDialog(f);
+}
+```
+
+A close asked again while the dialog shows arrives the same way. `f.closeWindow()` also works without
+`confirm_close`, for a Quit command of the app's own. Every close goes through one path in the frame loop: the
+compositor's `xdg_toplevel.close` and zui's close button both queue a `close` event. When the window is hidden (no
+frame callback comes), the app still hears the close at once in a frame that isn't shown; its dialog shows when the
+window can draw again. A headless window's close at the end of the time it was given is not asked: the run ends.
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs. A focus
@@ -190,5 +213,7 @@ try myTabs(f, bar); // built after the drag area, so it takes the clicks
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
+- An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
+  desktop's "not responding" is the way out).
 
 API: [zui reference](https://forinda.github.io/z-ui/).
