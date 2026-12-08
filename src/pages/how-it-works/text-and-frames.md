@@ -77,6 +77,35 @@ How it works:
 - **Easing as browsers do.** x is solved for the curve's parameter by Newton's method, with bisection where the
   slope is too flat, as WebKit's `UnitBezier`; checked against CSS's named curves.
 
+### Reduced motion
+
+Motion can make people dizzy or sick, so desktops have a setting to cut it down. zui follows it: when motion is
+reduced, `f.animate` gives the target at once and asks for no more frames. A move already under way when the
+setting changes ends on the next frame. Widgets built on `animate` (the switch's knob) follow with nothing more to do.
+
+Where the setting comes from:
+
+- **The desktop.** After `ui.connectDesktop`, `ui.system` holds the Settings portal's `reduced-motion` and GNOME's
+  animations switch, kept current while the app runs; either one reduces motion.
+- **The app.** `ui.reduced_motion` is the app's own choice, for a setting in its preferences: `true` or `false` wins
+  over the desktop; `null`, the default, follows it.
+
+`f.reduceMotion()` gives the answer for the frame, for motion an app draws itself:
+
+```zig
+ui.reduced_motion = prefs.reduce_motion; // ?bool: null follows the desktop
+
+// In a frame: a still in place of a GIF, if the app wants one.
+if (f.reduceMotion()) try widgets.image(f, rect, still, .{}) else try widgets.animation(f, @src(), rect, &gif, .{});
+```
+
+What zui leaves moving, and why:
+
+- **GIFs** (`widgets.animation`) keep playing, as they do in GNOME's own apps: they are the app's content, not zui's
+  motion. An app that wants them still checks `f.reduceMotion()`, as above.
+- **Scrolling** jumps already: zui has no smooth scrolling.
+- **The text caret** doesn't blink yet.
+
 ## Specs
 
 - [CSS Easing Functions: cubic Bézier](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions),
@@ -91,6 +120,6 @@ How it works:
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
 - Layout has no wrapping of children onto a next line, and no percentages.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
-  starts it at rest. Reduced motion isn't followed yet ([#412](https://github.com/forinda/z-ui/issues/412)).
+  starts it at rest.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
