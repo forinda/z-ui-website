@@ -30,7 +30,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   [Preferences and the about dialog](#preferences-and-the-about-dialog)).
 - **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
   blinking caret.
-- **Text area:** several lines, wrapped at its width, for messages and notes; styled spans, and a gutter of line numbers and markers beside it.
+- **Text area:** several lines, wrapped at its width, for messages and notes; styled spans, a gutter of line numbers and markers beside it, and a find bar above it.
 - **Popups:** placed next to an anchor and flipped to fit; fitting on neither side, shrunk to the roomier side, never
   over the anchor. Escape or a click outside closes them.
 - **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
@@ -335,6 +335,57 @@ for (g.clicks) |c| switch (c.on) {
 - **Screen readers.** Numbers are presentational, as in GTK's source view: the text area says which line the caret is
   on. A marker with a `label` ("Breakpoint on line 12") is a button; all of them are one Tab stop (a focus group named
   by `GutterOptions.label`), Up and Down between them. A marker without a label is decoration and takes no clicks.
+
+## Find bars
+
+A find bar is the strip above a text that asks what to look for, says how many there are and steps through them,
+with a row to replace them ([#455](https://github.com/forinda/z-ui/issues/455)). It is modelled on GTK 4's
+`GtkSearchBar` and the find bars of GNOME Text Editor and VS Code. The search is the app's: zui has no regular
+expression engine. The bar gathers the query and the options and reports what the user asked for; the app finds the
+matches and passes back how many there are.
+
+```zig
+// Ctrl+F: app.find.show(false); Ctrl+H: app.find.show(true) (the replace row too)
+const r = try w.findBar(f, @src(), rect, gpa, &app.find, .{
+    .count = .{ .current = app.hit, .total = app.hits.len }, // "3 of 12"
+    .problem = if (bad_regex) "Unclosed group" else "",
+});
+for (r.changes) |c| switch (c) {
+    .query, .options => app.search(), // app.find.query.items, .match_case, .whole_word, .regex
+    .next => app.step(1),
+    .previous => app.step(-1),
+    .replace => app.replaceOne(app.find.replacement.items),
+    .replace_all => app.replaceAll(app.find.replacement.items),
+    .closed => {},
+};
+// The text below the part shown: r.height (w.findBarContent for a layout).
+```
+
+- **What it holds.** A find row: a chevron that shows the replace row (as VS Code's), the field with three toggle
+  buttons at its end (match case, whole word, regular expression; Lucide's icons, pressed while on), the count, previous
+  and next, and close. Under it, while `replacing`, a replace field with Replace and Replace All. The app keeps the
+  texts and options in a `Find`; `show` opens it with the field focused and the old query selected, so typing replaces
+  it.
+- **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
+  Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
+  screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
+  while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them.
+- **What happened** comes back as a list, in the order of the events: typing then Enter in one frame is `query` then
+  `next`, so the app searches before it steps. Next, previous and the replaces come only when there is something to go
+  to: a query, no error, and matches, or a query changed earlier in the same frame (the count passed in was for the
+  query before it). Anything after a close in the same frame is dropped. Closing, by Escape, the close button or the
+  app hiding it, gives the focus back to the widget that had it before (the text).
+- **The count** says "3 of 12", "12 results" when the app is at none, or "No results". It is a `status` node whose name
+  changes, which screen readers hear. With no match for a query, or an error from the app (`problem`: a regular
+  expression that doesn't compile), the field is marked invalid and edged in the error colour, as GNOME Text Editor
+  does, and the error shows in the count's place.
+- **Showing and hiding.** It slides in and out as the [info bar](#info-bars) does (the same GtkRevealer slide), its
+  height the part shown. While it slides nothing in it takes a click or Tab; a field focused by `show` still takes
+  typing, so what's typed right after Ctrl+F lands in it. Under reduced motion it's there, and gone, at once.
+- **Showing the matches** is the app's too: the widgets example draws them as [spans](#styled-spans-in-text-areas)
+  with a background, the current one stronger, and selects the current match with `TextAreaOptions.select`, which
+  scrolls it into view. Its Code tab has a plain substring search, case and whole word honoured, and refuses regular
+  expressions with a message.
 
 ## Actions and shortcuts
 
@@ -934,6 +985,9 @@ How it works:
   span colours as given.
 - The wheel over a gutter doesn't scroll its text area. A click on a gutter line that the same frame scrolls out of
   view is dropped. One icon and one bar per line take clicks; more of a kind on a line are drawn only.
+- Find bars: the bar is a group, not ARIA's search landmark (zui has no such role yet); Escape on a toggle whose
+  tooltip shows closes the bar rather than only the tooltip; no history of past queries (VS Code's Up and Down in the
+  field).
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
