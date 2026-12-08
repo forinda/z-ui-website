@@ -229,9 +229,38 @@ for (try zui.action.dispatch(f, &acts)) |i| try app.run(acts[i].name);
   screen readers get it as the item's key binding over AT-SPI (see [Screen readers](/how-it-works/screen-readers)).
   A palette row's shortcut is read as part of the row.
 
+## Focus groups
+
+Radios, a toolbar's buttons or a segmented control's segments are one stop for Tab, with the arrow keys moving inside:
+the [roving tabindex](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_roving_tabindex) of the
+WAI-ARIA Authoring Practices. Every focusable widget built between `beginFocusGroup` and `endFocusGroup` is a member:
+
+```zig
+try f.beginFocusGroup(f.id(@src(), 0), .{ .role = .radio_group, .label = "Size" });
+_ = try zui.widgets.radio(f, @src(), small_rect, "Small", &app.size, .small, .{});
+_ = try zui.widgets.radio(f, @src(), large_rect, "Large", &app.size, .large, .{});
+f.endFocusGroup();
+```
+
+- **Where Tab lands.** On the checked radio (a member says it is current with `f.focusGroupCurrent`), else the member
+  focused last, else the first. Tab again leaves the group.
+- **Arrows.** Right and Down go to the next member, Left and Up to the previous; `.orientation = .horizontal` (a
+  toolbar) leaves Up and Down to the app, `.vertical` Left and Right. Home and End go to the first and last.
+- **Wrapping.** From the last member the next arrow goes to the first, as the
+  [radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/) asks; the
+  [toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) allows either, so a toolbar can stop at its
+  ends with `.wrap = false`.
+- **Choosing.** Radios choose as the arrows reach them (`f.focusMovedTo`); toolbar buttons only take the focus, and
+  Space or Enter presses them.
+- **Read out.** The group is a node of its role, `radio_group` (a grouping over AT-SPI, as GTK maps it), `toolbar` or
+  `group`, with its label, holding its members' nodes.
+
+A disabled member takes no focus and is passed over. Tabs already work this way inside their strip.
+
 ## Highlights
 
-- **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs. A focus
+- **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs and move
+  within focus groups (radios, toolbars). A focus
   ring shows where you are.
 - **Themed and readable.** Colours come from the theme, and text and edges meet WCAG contrast in dark and light.
 - **Described.** Every widget adds itself to the semantic tree with a role, label, value and state, so tests and
@@ -256,6 +285,8 @@ for (try zui.action.dispatch(f, &acts)) |i| try app.run(acts[i].name);
   fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
   icon set and the toolbar come ([#418](https://github.com/forinda/z-ui/issues/418),
   [#424](https://github.com/forinda/z-ui/issues/424)). Two actions with one shortcut both fire.
+- Focus groups: Left and Right don't swap in right-to-left layouts (zui has no layout direction yet); groups don't
+  nest (a radio group inside a toolbar); an arrow and a Tab in the same frame move focus as if the Tab came first.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
   desktop's "not responding" is the way out).
 
