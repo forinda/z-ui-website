@@ -90,6 +90,8 @@ if (try w.numberField(f, @src(), rect, &app.font_size, .{ .label = "Font size", 
 
 - **Info bars:** a message above content with a severity, action buttons and a close, sliding in and out (see
   [Info bars](#info-bars)).
+- **Form fields:** a label, hint and error around any control, for screen readers too (see
+  [Form fields](#form-fields)).
 - **Toasts:** short messages over the window's bottom right corner, newest lowest. Each goes after its time, on Escape
   (the newest first), or when its action button is pressed. Four are up at most: a fifth pushes out the oldest, its
   time left or not. The app keeps them in a `Toasts` and draws them last in the frame. The semantic tree describes
@@ -521,6 +523,62 @@ How it works:
   `ChildrenChanged` `add` for it, which Orca presents for alerts. GtkInfoBar does the same (GTK sends no announcement
   for it either).
 
+## Form fields
+
+A form field puts a label, a hint and an error message around a control
+([#428](https://github.com/forinda/z-ui/issues/428)), and ties them together for screen readers, as HTML's
+`<label for>` and `aria-describedby` do. The control is any widget: the app builds it between `beginField` and
+`endField`, in the rect the field gives.
+
+```zig
+const fld = try w.beginField(f, @src(), rect, "Email", .{
+    .required = true,
+    .hint = "We never share it.",
+    .@"error" = app.emailError(), // the app's check: a message or null
+    .show = .when_touched,
+    .submitted = app.submitted,
+});
+_ = try w.textInput(f, @src(), fld.control, gpa, &app.email, .{ .placeholder = "you@example.org" });
+try w.endField(f, fld);
+```
+
+In a layout, `w.fieldContent(f, "Email", w.fixedContent(f, 0, w.controlHeight(f)), opts)` is the field's size: the
+control's, with the label's line above and the message's line below. To put the label beside the control, in a grid's
+label column, size that column with `w.fieldLabelContent` and give the field the cell as `label_rect`; the `form`
+example does.
+
+How it works:
+
+- **Begin and end, not a callback.** The control is an ordinary widget call, with its own arguments and results
+  (`textInput`'s `changed`), as in an expander's content. `endField` finds it in what was built in between: the first
+  node after the label at its level is the control, the first focusable region is where the label sends focus. No
+  widget needs to know it is in a field, and everything is drawn by `endField`, once the control's state (disabled,
+  invalid) is known.
+- **The label** names the control and labels it (`labelled_by`), over a placeholder. A required field draws an
+  asterisk after it and gives the control's node `required`, which the [AT-SPI bridge](/how-it-works/screen-readers)
+  sends as REQUIRED. A press on the label focuses the control: the label is a second region with the control's id
+  that only takes focus, so the press is routed in order with the frame's other events, and typing after it lands in
+  the control (two labels pressed in one frame each get their own typing). It is no Tab stop, and it isn't a click on
+  the control: a text field's caret isn't moved by it. A disabled control has no focusable region, so its label
+  focuses nothing and is drawn muted.
+- **The message line** under the control shows the hint in muted text or, in its place, the error, as Material's
+  helper text does: so a field with a hint doesn't move when an error comes. The error is drawn in the theme's
+  `invalid` (held to 4.5:1 by the [contrast audit](/guide/themes)) after Lucide's circle alert. The message is the
+  control's `described_by` and description.
+- **Invalid has one source:** the control's node. An error shown sets its `invalid` (aria-invalid, AT-SPI
+  INVALID_ENTRY) and outlines it in `invalid`; the field never clears it, so a number field's own invalid text stays
+  marked, with its own outline and not a second one.
+- **Errors are announced.** The error's node is an `alert`: one that appears is sent as `ChildrenChanged` `add`, as an
+  [info bar's](#info-bars) is, and the control's `invalid-entry` state changes with it.
+- **Validation is the app's.** zui checks nothing: the app passes what's wrong as a string, so any check (or a later
+  `zui.validate`) feeds the same option. zui decides when it shows: `.always`, or `.when_touched`, as the GNOME HIG
+  and Material advise, not while someone types a first time but once the field was left or the form sent
+  (`submitted`, the app's flag). After that the error follows what the app passes, so it goes as the value is fixed;
+  `Ui.run` builds a frame that took input again before showing it, so the frame that shows the typing already shows
+  the error gone. `Field.state` has the field's `touched` (left at least once) and `dirty` (its value changed),
+  kept across frames.
+- **A field with nothing built in it** (a control the app hides) draws nothing and has no nodes.
+
 ## Progress and spinners
 
 Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
@@ -657,6 +715,9 @@ How it works:
 - Info bars: the buttons stay on the message's line, the message wrapping into what they leave (GTK moves them below
   on a narrow bar). No announcement API (GTK 4.14's `gtk_accessible_announce`): a bar is heard by its node appearing,
   so a message changed in place isn't announced again.
+- Form fields: the hint and the error are one line each, cut with an ellipsis, and a hint isn't read while an error
+  replaces it (a node has one `described_by`). Hovering a label hovers its control (a text field shows its I-beam
+  there). A field without a hint grows by a line when an error comes.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
   desktop's "not responding" is the way out).
 
