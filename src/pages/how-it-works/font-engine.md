@@ -18,13 +18,66 @@ error, never a crash.
 - **Ligatures and contextual alternates:** GSUB, including code ligatures in JetBrains Mono, Fira Code and Iosevka.
   It matches HarfBuzz glyph for glyph on 36 fonts, and can be turned off per font.
 - **System fonts:** zui scans the XDG font directories, reads family and style names, and resolves a font setting
-  (families in order of preference) to a list of faces.
+  (families in order of preference) to a list of faces. The list of fonts is cached between runs
+  ([below](#finding-system-fonts)).
 - **Fallback:** each character uses the first font in the list that has it, so CJK, emoji and symbols show even when
   the main font lacks them.
 - **Bundled fonts:** JetBrains Mono (Regular, Bold and Italic) and Inter (OFL 1.1) are built in, so an app has text
   without any system fonts. Only the faces an app uses end up in its binary.
 - **Bold and italic:** a family's own bold and italic faces, or ones made up from its regular face
   ([below](#bold-and-italic)).
+
+## Finding system fonts
+
+A font setting names families (`"JetBrains Mono, Noto Sans CJK JP, monospace"`), so zui needs a catalog of the fonts
+on the system: every face's family, style and file. Making one means opening every font file and reading its `name`
+table, about 1,100 files and 4.6 MB read on a desktop with the usual Noto fonts, 12 to 18 ms with the files in the
+page cache and a few hundred ms without. An app keeps the catalog between runs with `scanCached`:
+
+```zig
+const d = zui.fonts.discovery;
+var arena: std.heap.ArenaAllocator = .init(gpa);
+defer arena.deinit();
+const font_dirs = try d.linuxDirs(arena.allocator(), .{
+    .home = env.get("HOME"),
+    .xdg_data_home = env.get("XDG_DATA_HOME"),
+    .xdg_data_dirs = env.get("XDG_DATA_DIRS"),
+});
+var app_dirs = try zui.paths.dirs(gpa, env, "org.example.App");
+defer app_dirs.deinit(gpa);
+var catalog = try d.scanCached(gpa, io, font_dirs, app_dirs.cache);
+defer catalog.deinit();
+var sources: std.ArrayList(d.Source) = .empty;
+defer sources.deinit(gpa);
+try d.resolve(gpa, &catalog, setting, .bundled_mono, &sources);
+var loaded = try d.load(gpa, io, sources.items, env.get("HOME"));
+defer loaded.deinit();
+```
+
+**How the cache stays right.** The cache, `fonts.cache` in the [app's cache directory](/guide/settings#where-files-go),
+holds the catalog and the modification time of every directory scanned and of every font file found, with its size.
+Before using it, zui checks each with a `stat`, as fontconfig checks its caches by directory times: a font added or
+removed changes its directory's time, a font rewritten in place changes its own. Nothing is opened. Any difference,
+or a cache written for another list of directories, is a full scan, and the new catalog is written back for next
+time. `catalog.cached` says which it was.
+
+**A damaged cache is a scan, never a crash.** The cache is untrusted input like any file: it is read only if it is a
+regular file under 16 MB (a FIFO there would make a read wait), its CRC-32 must match, and every length, count and
+index is checked before anything is used. A cache that can't be read or written (no cache directory, a read-only
+disk) is logged at `debug` and the scan goes on. A new cache is written to an unnamed file and renamed over the old
+one, so another instance of the app never reads half of one.
+
+**Faces load when used.** `load` maps the chosen font files into memory instead of reading them: parsing a face reads
+its table directory and a few small tables, and the rest of the file (outlines, a CJK font's 20 MB of glyphs) is read
+by the system a page at a time as glyphs need it.
+
+On that desktop, with the setting above and the files in the page cache:
+
+| | Before | Cached |
+|---|---|---|
+| Finding fonts | 12 to 18 ms, 4.6 MB read | 3.6 ms, 134 KB read (the cache) |
+| Loading the three faces | 12 to 18 ms, 21 MB read | 0.15 ms, nothing read |
+| From start to the first frame (headless) | 24 to 40 ms | 4.2 to 5.3 ms |
 
 ## Light autohinting
 
@@ -105,6 +158,10 @@ italic are made up: each would add about 280 KB (Inter's 410 KB) to every app th
   proportional text.
 - Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
 - Variable CFF2 fonts draw their default instance only.
-- Font discovery is Linux only, and rescans the directories at every start.
+- Font discovery is Linux only.
+- The font cache trusts modification times: a font changed twice within the filesystem's time resolution (a
+  nanosecond on ext4, btrfs and xfs) is missed until the next change, as with fontconfig.
+- A font file cut short by another program while an app has it mapped stops that app (`SIGBUS`), as with FreeType's
+  mapped fonts. Package upgrades replace font files rather than rewrite them, so they are safe.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
