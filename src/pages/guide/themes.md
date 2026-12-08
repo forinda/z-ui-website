@@ -203,6 +203,7 @@ Applying it twice changes nothing more. A pack can also set `level = .aaa` itsel
 - **High contrast changes colours only.** Line widths stay: Windows draws 2 px focus rings and borders in its
   contrast themes; thicker lines come with styles ([#416](https://github.com/forinda/z-ui/issues/416)). Disabled
   controls stay dim, as WCAG exempts them, and the app's own colours drawn outside the theme are its to adjust
-  (`f.theme.level == .aaa` says high contrast is on).
+  (high contrast is on when `ui.high_contrast orelse (f.system.contrast == .high)`; a theme's `level` says only what the
+  audit asks, as a pack can set `.aaa` itself).
 - **Contrast is not everything.** The audit measures luminance contrast only; it can't tell whether colours are told
   apart by people with colour blindness, or whether a pair is pleasant to read.

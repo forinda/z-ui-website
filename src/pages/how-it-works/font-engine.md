@@ -131,12 +131,13 @@ const run = try f.textRunStyled(&faces, "fn main", 14, .ltr, &spans);
 try zui.text.run.drawColored(&f.list, f.arena, run, x, baseline, text_color, &spans, left, right);
 ```
 
-Where a family has no face for a style, zui makes one up from the nearest face it has, as FreeType's
-[`FT_GlyphSlot_Embolden` and `FT_GlyphSlot_Oblique`](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html)
-do: bold widens each glyph's ink by an em/24 to the right, italic slants it 12°. Bold italic is the italic face made
+Where a family has no face for a style, zui makes one up from the nearest face it has, after FreeType's
+[`FT_GlyphSlot_Embolden` and `FT_GlyphSlot_Oblique`](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html):
+bold widens each glyph's ink by an em/24 (FreeType's strength) to the right only, italic slants it 12°. FreeType's
+embolden also grows glyphs upward and widens their advance; zui's doesn't. Bold italic is the italic face made
 bold, else the bold face slanted, else both made up: a real italic is kept, as its letters change shape where a slant
-only leans them. The glyph cache keeps made-up glyphs apart from plain ones. A made-up bold keeps the regular advance,
-so code stays on its column grid; a style change ends a ligature.
+only leans them. The glyph cache keeps made-up glyphs apart from plain ones. A made-up bold keeps the advance of the face it's made
+from (the italic's, for a bold italic made from it), so monospaced code stays on its column grid; a style change ends a ligature.
 
 zui bundles JetBrains Mono's Bold (278 KB) and Italic (277 KB), for code. Its bold italic and Inter's bold and
 italic are made up: each would add about 280 KB (Inter's 410 KB) to every app that uses it.

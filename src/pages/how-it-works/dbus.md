@@ -94,7 +94,7 @@ An app asks the desktop for its own open, save or folder dialog (GTK's on GNOME,
 `org.freedesktop.portal.FileChooser`, which also works inside a Flatpak. From a frame:
 
 ```zig
-if (open_clicked) _ = try f.chooseFile(.open, .{
+if (open_clicked) app.open_id = try f.chooseFile(.open, .{
     .title = "Open",
     .multiple = true,
     .filters = &.{
@@ -102,11 +102,18 @@ if (open_clicked) _ = try f.chooseFile(.open, .{
         .{ .name = "All files", .globs = &.{"*"} },
     },
 });
-if (save_clicked) _ = try f.chooseFile(.save, .{ .title = "Save as", .current_name = "Untitled.txt", .current_folder = "/home/me" });
-if (folder_clicked) _ = try f.chooseFile(.folder, .{ .title = "Open folder" });
+if (save_clicked) app.save_id = try f.chooseFile(.save, .{ .title = "Save as", .current_name = "Untitled.txt", .current_folder = "/home/me" });
+if (folder_clicked) app.folder_id = try f.chooseFile(.folder, .{ .title = "Open folder" });
 
 for (f.chosen) |c| switch (c.result) {
-    .chosen => for (c.paths) |path| app.open(path), // absolute paths, in the frame's arena
+    // Absolute paths, in the frame's arena; a save's may not exist yet.
+    .chosen => if (c.id == app.open_id) {
+        for (c.paths) |path| try app.open(path);
+    } else if (c.id == app.save_id) {
+        try app.saveTo(c.paths[0]);
+    } else if (c.id == app.folder_id) {
+        try app.openFolder(c.paths[0]);
+    },
     .cancelled => {},
     .failed => {}, // no portal, the bus went away, or an answer zui can't take
 };

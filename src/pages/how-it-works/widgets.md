@@ -250,7 +250,7 @@ const acts = [_]zui.Action{
 // Surfaces: an item stands for its action's label, shortcut and state.
 _ = try w.contextMenu(f, @src(), area, &.{ .{ .action = &acts[0] }, .{ .action = &acts[1] } }, .{});
 _ = try w.palette(f, @src(), &app.palette_open, gpa, &app.query, &.{ .{ .action = &acts[0] } }, .{});
-if (try w.button(f, @src(), rect, "Save", .{})) try f.fire("save"); // any widget
+if (try w.button(f, @src(), rect, "Save", .{ .disabled = !acts[0].enabled })) try f.fire("save"); // any widget
 
 // Once a frame, after the widgets: each trigger once, as an index into acts.
 for (try zui.action.dispatch(f, &acts)) |i| try app.run(acts[i].name);

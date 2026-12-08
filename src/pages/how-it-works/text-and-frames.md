@@ -59,7 +59,7 @@ try ui.sources.watchFd(child_stdout, .{ .readable = true });
 try ui.post(.{ .kind = search_done, .value = matches });
 
 // In build:
-for (f.timers) |t| if (t == tick) app.seconds += 1;
+for (f.timers) |t| if (t == tick) app.redrawClock(f.time_ms); // missed beats come as one
 for (f.fds) |r| try app.readOutput(r.fd, r.ready); // read it now
 for (f.posts) |p| if (p.kind == search_done) app.matches = p.value;
 ```
