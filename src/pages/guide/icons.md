@@ -57,7 +57,9 @@ exe.root_module.addImport("app_icons", mine);
 
 Then `@import("mdi").home` or `@import("app_icons").star` (from `icons/app/star.svg`) is a `zui.Icon` like Lucide's.
 The generator prints the set's license and any icon it skipped when it runs. Only the icons the app names end up in
-its binary.
+its binary. For a folder, every `.svg` in it is an input of the build: editing one, adding one or removing one
+generates the module again. (A folder another build step makes can't be listed beforehand, so its module is
+generated on every build.)
 
 ### At run time
 
@@ -94,8 +96,11 @@ header names its license.
 A generator, `tools/gen_icons.zig`, reads the set at build time. Each icon's SVG body goes in an `<svg>` with the
 set's grid (24 × 24 for Lucide) and is parsed by zui's own SVG reader, twice: once with `currentColor` black, once
 white. A shape whose colour changed is tinted when drawn; the rest keep their colours. Each shape is written as
-compact path data on the grid (`M`, `L`, `Q`, `C`, `Z` in absolute coordinates) with its fill rule and stroke, one
-`pub const` per icon. Iconify's aliases become declarations naming their icon; its rotations and flips are applied.
+compact path data on the grid (`M`, `L`, `Q`, `C`, `Z` in absolute coordinates, to a thousandth) with its fill rule,
+stroke and transform (written exactly, so a tiny scale isn't rounded to 0), one `pub const` per icon. Iconify's
+aliases become declarations naming their icon, following a chain of up to 8 aliases; its rotations and flips are
+applied. The set's name, author, license and source go in the generated file's `//!` header on one line each: line
+breaks and other control characters in them become spaces.
 
 Zig compiles only the declarations a program uses, so an app naming one Lucide icon builds to the same binary, byte
 for byte, as one built against a set holding only that icon; zui's tests check it. The bundled Lucide file is
@@ -111,8 +116,11 @@ list as vector paths, scaled from the grid to the size asked, and rasterized by 
 ## Limits
 
 - Icons using what zui's SVG reader leaves out (masks, filters, text, images, patterns, markers) or what an icon
-  can't hold (gradients, group opacity, clip paths) are skipped, never half drawn; the generator says which. All of
-  Lucide is drawn.
+  can't hold (gradients, group opacity, clip paths) are skipped, never half drawn; the generator says which. A clip
+  path, mask, filter or marker counts wherever it is set: as an attribute, in a `style` attribute or in a `<style>`
+  sheet. All of Lucide is drawn.
+- An alias chain longer than 8 steps leads nowhere: `fromIconify` gives `error.NotFound` and the generator skips the
+  alias out.
 - An icon's outline is decoded once, but its paths are rasterized on every render that redraws them, not cached as
   masks the way glyphs are.
 - `fromIconify` reads the whole set on every call; to load many icons of a big set, keep them as SVG files or

@@ -125,7 +125,8 @@ Passes at most `n` characters (grapheme clusters, as `min_len`). With `.maxLen(3
 
 Passes a number (read as `number` reads it) from `min` to `max`, both included; `null` leaves a side open. With
 `.range(1, 10)`: passes `"1"`, `" 10 "`, `"5.5"`; fails `"0.999"`, `"10.001"`, `"ten"`. A bound too long to print
-gives "Out of range.".
+gives "Out of range.". With neither bound, `.range(null, null)` passes any number and says "Enter a number." for text
+that isn't one.
 
 ### one_of
 

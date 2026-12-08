@@ -362,9 +362,9 @@ for (area.fold_toggles) |t| if (t.fold) app.foldAround(t.line) else app.unfoldAr
 - **What opens a fold is asked, not done.** The app owns the list, so the area returns the folds to open,
   `TextAreaResult.unfold` (indices into `folds`, each once): a click on a placeholder; the caret or a selection's end
   put inside by code (`TextAreaOptions.select`: a find match, so the example's find bar opens the fold around the
-  match) or by an undo or an edit; a Backspace or Delete that would reach into it, which then deletes nothing.
-  Ctrl+Shift+[ and Ctrl+Shift+] (VS Code's) come back as `fold_toggles`, each the caret's line and whether to fold or
-  unfold: which range that means is the app's.
+  match, and the area scrolls to it in the frame the fold opens) or by an undo or an edit; a Backspace or Delete that
+  would reach into it, which then deletes nothing. Ctrl+Shift+[ and Ctrl+Shift+] (VS Code's) come back as
+  `fold_toggles`, each the caret's line and whether to fold or unfold: which range that means is the app's.
 - **Folds follow the app's model.** They are applied to the text as laid out, after the frame's edits. Typing on a
   folded header changes nothing; Enter at its end makes a new line the old fold numbers now cover, so the caret lands
   inside and the area asks for the fold open. An app recomputes its folds from its own model each frame, so they move
@@ -393,27 +393,29 @@ for (r.changes) |c| switch (c) {
     .query, .options => app.search(), // app.find.query.items, .match_case, .whole_word, .regex
     .next => app.step(1),
     .previous => app.step(-1),
-    .replace => app.replaceOne(app.find.replacement.items),
-    .replace_all => app.replaceAll(app.find.replacement.items),
+    .replace => |t| app.replaceOne(t.query, t.replacement),
+    .replace_all => |t| app.replaceAll(t.query, t.replacement),
     .closed => {},
 };
 // The text below the part shown: r.height (w.findBarContent for a layout).
 ```
 
 - **What it holds.** A find row: a chevron that shows the replace row (as VS Code's), the field with three toggle
-  buttons at its end (match case, whole word, regular expression; Lucide's icons, pressed while on), the count, previous
-  and next, and close. Under it, while `replacing`, a replace field with Replace and Replace All. The app keeps the
-  texts and options in a `Find`; `show` opens it with the field focused and the old query selected, so typing replaces
-  it.
+  buttons at its end (match case, whole word, regular expression; Lucide's icons at Lucide's own stroke weight, thinner
+  than the bar's other icons so their letters stay open at 16 px; pressed while on), the count, previous and next, and
+  close. Under it, while `replacing`, a replace field with Replace and Replace All. The app keeps the texts and
+  options in a `Find`; `show` opens it with the field focused and the old query selected, so typing replaces it.
 - **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
   Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
   screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
   while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them.
 - **What happened** comes back as a list, in the order of the events: typing then Enter in one frame is `query` then
-  `next`, so the app searches before it steps. Next, previous and the replaces come only when there is something to go
-  to: a query, no error, and matches, or a query changed earlier in the same frame (the count passed in was for the
-  query before it). Anything after a close in the same frame is dropped. Closing, by Escape, the close button or the
-  app hiding it, gives the focus back to the widget that had it before (the text).
+  `next`, so the app searches before it steps. A replace carries the query and the replacement as they were at its
+  key or click (`Texts`): text typed into either field later in the same frame doesn't change what it replaces. Next,
+  previous and the replaces come only when there is something to go to: a query, no error, and matches, or a query
+  changed earlier in the same frame (the count passed in was for the query before it). Anything after a close in the
+  same frame is dropped. Closing, by Escape, the close button or the app hiding it, gives the focus back to the widget
+  that had it before (the text).
 - **The count** says "3 of 12", "12 results" when the app is at none, or "No results". It is a `status` node whose name
   changes, which screen readers hear. With no match for a query, or an error from the app (`problem`: a regular
   expression that doesn't compile), the field is marked invalid and edged in the error colour, as GNOME Text Editor
@@ -684,7 +686,8 @@ third-party notices: the Unicode data, Lucide's icons, X11's keysyms and the bun
 files the package's named path `licenses` gives an app to install, embedded in zui (`w.notices`), so they reach users
 of an app that shows them. A page replaces the main one, with a back button that gets the focus; going back puts the
 focus on the row that led there. A page taller than the dialog scrolls with the wheel and its bar; what's scrolled out
-takes no input. Escape or the close button closes the dialog, and opened again it starts on its main page.
+takes no pointer input, and a control the focus comes to (by Tab, Shift+Tab or Back) is scrolled into view. Escape or
+the close button closes the dialog, and opened again it starts on its main page.
 
 ## Rich labels
 
@@ -850,13 +853,15 @@ How it works:
   Chips aren't focus stops: there is no chip pattern in WAI-ARIA or GTK to follow, and the keyboard reaches every
   pick through the list and Backspace.
 - **What comes back.** `changes` lists every pick and removal of the frame, in the order they happened: a chip
-  removed by Backspace then an option picked by Enter come as both, in that order.
+  removed by Backspace then an option picked by Enter come as both, in that order. Removals by Backspace and by a
+  chip's x are taken in event order too, each Backspace seeing the query as it was at that key.
 - **For screen readers** the field is a combo box with a caret, so [AT-SPI](/how-it-works/screen-readers) gives it
-  editable text, and it has a popup, is expanded while the list shows and controls the list. Each option is a list
-  item named by its text (checkable and checked in a multi-select). AT-SPI has no active descendant, so the active
-  option is selected and takes the focus from the field, as Firefox and Chromium report `aria-activedescendant`: the
-  bridge sends it a focus event, and when the list hides (or nothing is active) the field gets it back. Each chip's x
-  is a "Remove Kenya" button a screen reader can press.
+  editable text, and it has a popup, is expanded while the list shows and controls the list. It is the widget's first
+  node (a multi-select's chip buttons come after it), so a [form field](#form-fields) labels and marks the field, not a
+  chip's button. Each option is a list item named by its text (checkable and checked in a multi-select). AT-SPI has
+  no active descendant, so the active option is selected and takes the focus from the field, as Firefox and Chromium
+  report `aria-activedescendant`: the bridge sends it a focus event, and when the list hides (or nothing is active)
+  the field gets it back. Each chip's x is a "Remove Kenya" button a screen reader can press.
 - **In forms.** The values fit [zui.Form](/guide/forms) fields: a combobox edits text, a multi-select a list of texts
   (`std.ArrayList(std.ArrayList(u8))`). The `form` example's Country is a combobox.
 
@@ -1078,7 +1083,7 @@ How it works:
   has, and holds one level of them. A combo row's menu opens under the whole row, not at its value.
 - The about dialog: a page replaces the main one at once (no slide), credits are names (no links or e-mail
   addresses), the app's icon is a vector icon (no icon theme names yet), and the license and notices are laid out
-  whole each frame. Tab passes over rows scrolled wholly out of a page rather than scrolling them in.
+  whole each frame.
 - Form fields: the hint and the error are one line each, cut with an ellipsis, and a hint isn't read while an error
   replaces it (a node has one `described_by`). Hovering a label hovers its control (a text field shows its I-beam
   there). A field without a hint grows by a line when an error comes.

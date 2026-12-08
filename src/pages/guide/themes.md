@@ -53,6 +53,10 @@ on, its minimum and its criterion:
 
 That is 28 pairs of colour roles and 23 syntax colours, 51 checks in all.
 
+`warning` is optional (`?Color`). A theme that names none, a `Colors` literal written without it, say, uses its accent
+for warnings: the accent is already checked as text, so a literal that passed the audit still does. Read the colour
+in use with `colors.warningColor()`.
+
 ### Checking a pack
 
 The same table is checked three ways; use whichever fits where your pack lives.
