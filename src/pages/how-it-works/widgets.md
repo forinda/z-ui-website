@@ -225,6 +225,13 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   (no history keeps the password), word moves and a double click take the whole text (they would show where the
   words are), and an input method's composing isn't shown; what it commits still goes in. The field never starts a
   drag, so the text can't be dragged out.
+- **Primary selection.** As in GTK, text selected in a field or a text area (read-only too) becomes the desktop's
+  primary selection once the selection is made: at the end of a drag, after a double click or a Shift+arrow, once
+  per selection (`f.copyPrimary`). A middle click on a field pastes the primary selection where it lands and focuses
+  the field; the clipboard is left as it is. A selection still being read from another app goes in when its `paste`
+  event comes. A password field never sets the primary selection, so a password can't leave by being selected. Not in
+  a read-only area or a disabled field. The caret moves to the click point first, so a middle click inside the field's
+  own selection pastes beside it, not over it (GTK pastes over it).
 - **Shortcuts.** A focused field keeps the keys it uses from [actions](/how-it-works/widgets#actions-and-shortcuts), Ctrl+Z and Ctrl+Y
   among them, whether or not it has a history; a password field keeps the same keys.
 
