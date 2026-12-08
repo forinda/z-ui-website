@@ -149,8 +149,9 @@ try ui.connectDesktop(init.environ_map);
 zui then reads `org.freedesktop.portal.Settings` over the session bus and keeps watching it. `ui.theme` follows
 the desktop's dark or light style and its accent colour as they change; set `ui.follow_system = false` to keep your
 own theme. The rest is in `ui.system` (and `f.system` in a frame), every field optional because a desktop may not
-say: contrast, reduced motion (`reduceMotion()`: the portal's setting or GNOME's animations switch), caret blink and
-its time, and the double-click time, which zui's title bar already uses.
+say: contrast, reduced motion (`reduceMotion()`: the portal's setting or GNOME's animations switch; animations
+follow it, see [Reduced motion](/how-it-works/text-and-frames#reduced-motion)), caret blink and its time, and the
+double-click time, which zui's title bar already uses.
 
 A desktop accent is any colour the user picked, so it may not read well on the theme. When any pair it takes part in
 (the accent on the background, surfaces, controls and selections, and text on the accent) falls under its minimum,
