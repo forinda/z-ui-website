@@ -46,10 +46,11 @@ zig build widgets
 
 Every widget in one window: a menu bar (**File › About…** opens a dialog, **View** toggles the theme and wrapping), a
 sidebar of controls (buttons, one with a tooltip, a disabled one, a checkbox, a switch, radios, a slider driving a
-progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, a right-click menu in the panel,
-and a status bar. The
-**Files** tab holds a small file tree to open and close with clicks or the arrow keys, and the **Notes** tab a text
-area (Ctrl+Z undoes). Drag
+progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, a **Working** button showing a
+spinner and a bar of unknown length beside a ring that follows the volume, a right-click menu in the panel, and a
+status bar. The
+**Files** tab holds a small file tree to open and close with clicks or the arrow keys, the **Notes** tab a text
+area (Ctrl+Z undoes), and the **Settings** tab an expander over an accordion that keeps one section open. Drag
 the divider to resize the sidebar, press Tab to walk the focus, and turn on **Light theme** to switch theme.
 
 It shows:
