@@ -21,11 +21,13 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 ## What there is
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
-- **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar, segmented control, toggle button
-  and toggle group, badge, toolbar.
+- **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
+  group, badge, toolbar.
+- **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
-- **Text field:** a single line, with selection, word moves, clipboard and input methods.
+- **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
+  blinking caret.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
 - **Workbench:** split panes with a draggable divider, tabs, panels, a status bar.
@@ -193,6 +195,46 @@ compositor's `xdg_toplevel.close` and zui's close button both queue a `close` ev
 frame callback comes), the app still hears the close at once in a frame that isn't shown; its dialog shows when the
 window can draw again. A headless window's close at the end of the time it was given is not asked: the run ends.
 
+## Text fields
+
+The text field gained what people expect of one ([#421](https://github.com/forinda/z-ui/issues/421)):
+
+```zig
+// Undo: the app keeps the history beside the text, as with the text area.
+const r = try w.textInput(f, @src(), rect, gpa, &app.name, .{ .history = &app.name_history });
+// A password: bullets on screen and for screen readers.
+_ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true, .label = "Password" });
+```
+
+- **Undo and redo.** With a `TextHistory`, Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes, as in the text area:
+  typed letters are one edit up to a space, a caret move ends one, and a paste is an edit of its own. After changing
+  the text itself, the app calls `history.clear()`.
+- **Clicks.** A double click selects the word under the pointer (or the run of spaces and punctuation there), a
+  triple click the whole line, and a fourth starts over. Two presses count as one double click when they come within
+  the desktop's double-click time (`ui.system.double_click_ms`, else 400 ms) and 3 logical pixels of each other.
+  Shift+click moves the caret and keeps the selection's other end.
+- **Caret blink.** The caret blinks at the desktop's pace (`ui.system.caret_blink` and `caret_blink_ms` from the
+  Settings portal; GTK's 1200 ms when there is no desktop): on for half, off for half. Any input shows it at once and
+  starts the blink over. After 10 s without input it holds still, as GTK's `gtk-cursor-blink-timeout` does, so an idle
+  window asks for no frames. It holds still too when the desktop turns blinking off, the window isn't focused, or text
+  is selected. The blink asks for a frame only at each change (`f.redraw_in`), never every frame. GTK 4 blinks under
+  reduced motion too (it reads only `gtk-cursor-blink`), and so does zui: turning blinking off is its own setting.
+- **Password mode.** `.password = true` hides the text as GTK's password entry does: a bullet (•) is drawn for each
+  character; the semantic tree gets the bullets as the value and the role `password_input`, which screen readers see
+  as AT-SPI's password text, so the text itself never leaves the field. Copy and cut do nothing, there is no undo
+  (no history keeps the password), word moves and a double click take the whole text (they would show where the
+  words are), and an input method's composing isn't shown; what it commits still goes in. The field never starts a
+  drag, so the text can't be dragged out.
+- **Primary selection.** As in GTK, text selected in a field or a text area (read-only too) becomes the desktop's
+  primary selection once the selection is made: at the end of a drag, after a double click or a Shift+arrow, once
+  per selection (`f.copyPrimary`). A middle click on a field pastes the primary selection where it lands and focuses
+  the field; the clipboard is left as it is. A selection still being read from another app goes in when its `paste`
+  event comes. A password field never sets the primary selection, so a password can't leave by being selected. Not in
+  a read-only area or a disabled field. The caret moves to the click point first, so a middle click inside the field's
+  own selection pastes beside it, not over it (GTK pastes over it).
+- **Shortcuts.** A focused field keeps the keys it uses from [actions](/how-it-works/widgets#actions-and-shortcuts), Ctrl+Z and Ctrl+Y
+  among them, whether or not it has a history; a password field keeps the same keys.
+
 ## Actions and shortcuts
 
 An app's commands usually show in several places: a menu, a context menu, the command palette, a shortcut. An
@@ -308,7 +350,7 @@ has the track between it and an accent fill.
 
 ## Toolbars
 
-A toolbar is a row of [actions](#actions-and-shortcuts), with separators between groups and spacers pushing what
+A toolbar is a row of [actions](/how-it-works/widgets#actions-and-shortcuts), with separators between groups and spacers pushing what
 follows to the right:
 
 ```zig
@@ -380,6 +422,44 @@ How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/a
   and previous header (wrapping), Home and End to the first and last: the pattern's optional keys.
 - **One chevron.** A list's tree rows draw the same chevron, pointing right or down (theirs doesn't turn yet).
 
+## Progress and spinners
+
+Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
+([#414](https://github.com/forinda/z-ui/issues/414)):
+
+```zig
+try w.progress(f, bar, done / total, .{ .label = "Indexing" }); // 0 to 1
+try w.progressRing(f, ring, done / total, .{ .label = "Upload" });
+// Unknown length: the results panel is busy while they load.
+try w.progress(f, bar, null, .{ .label = "Searching", .busy = results_id });
+try w.spinner(f, square, .{ .label = "Loading", .busy = results_id });
+```
+
+How it works:
+
+- **The spinner is libadwaita's.** An arc grows, shrinks and turns over a faint track (15% of the text colour), one
+  turn every 1.2 s, its ends eased as `AdwSpinner` eases them
+  ([`adw-spinner-paintable.c`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/adw-spinner-paintable.c)).
+  The line is an eighth of its size wide; it is as big as fits in its rectangle, at most 64 logical pixels. The ring is
+  drawn the same way, its arc in the accent over a track in the control colour.
+- **The bar of unknown length** moves a block a fifth of its width back and forth, one pass a second, eased at the
+  ends, like GTK's progress bar in activity mode.
+- **Frames only while they show.** A spinner asks for a frame on a 33 ms grid (about 30 a second): a few-dozen-pixel
+  arc moves at most a few pixels a step, smooth to the eye at half the frames of 60 Hz, and every spinner on the grid
+  wakes the window once. The bar's block travels its whole width each second, so it asks for every screen frame. Off
+  the window, or clipped away (scrolled out of a list), neither asks for anything, and once they aren't built the
+  window idles.
+- **Reduced motion.** The bar's block stays still in the middle. The spinner becomes a still hourglass, as GTK 4's
+  `GtkSpinner` does
+  ([gtk!10003](https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/10003)). libadwaita's `AdwSpinner` keeps spinning
+  whatever the setting (its animation ignores `gtk-enable-animations`); zui follows GTK so reduced motion shows a
+  still state.
+- **For screen readers** ([progressbar](https://www.w3.org/TR/wai-aria-1.2/#progressbar)): the bar and the ring are a
+  `progressbar` with a range of 0 to 100 and a value ("42%"); an indeterminate bar is a `progressbar` with no value,
+  and a spinner a `progressbar` with no value that is busy, as GTK's and libadwaita's spinners are. With `busy`, the
+  region the work is for (its node described before: a panel holding the spinner) is marked busy
+  ([aria-busy](https://www.w3.org/TR/wai-aria-1.2/#aria-busy)) while the work's length is unknown.
+
 ## Transitions
 
 Widgets move as GNOME's do, briefly ([#413](https://github.com/forinda/z-ui/issues/413)):
@@ -438,7 +518,9 @@ How it works:
 
 ## Limits
 
-- The text field has no undo, password masking or caret blink, and lays out left to right. The text area lays out every
+- The text field lays out left to right. A drag after a double or triple click doesn't grow the selection by words. A
+  password field doesn't tell the input method it is one (it drops the composing instead), has no "show text" button,
+  and the caret's blink timeout is GTK's 10 s, not the desktop's. The text area lays out every
   paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
   large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
@@ -449,7 +531,9 @@ How it works:
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
-- Sliders are horizontal only. Tabs are clipped, not scrolled.
+- Sliders and progress bars are horizontal only. Tabs are clipped, not scrolled.
+- Spinners and indeterminate bars run off the frame clock, not from when they appeared: one may come in mid-turn, and
+  every spinner turns together. A region marked busy must be described before the spinner or bar.
 - Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still
   fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
   icon set comes ([#418](https://github.com/forinda/z-ui/issues/418)). Two actions with one shortcut both fire.
