@@ -87,14 +87,16 @@ zig build widgets
 
 ![The widgets example: a menu bar with the View menu open over a Controls sidebar of buttons, a checkbox, a switch, radios and a slider, beside tabs and a panel](/examples/widgets.png)
 
-Every widget in one window: a menu bar (**File › About…** opens a dialog, **View** toggles the theme and wrapping), a
+Every widget in one window: a menu bar (**File › About…** opens the about dialog, its credits and licenses on pages, **View** toggles the theme and wrapping), a
 sidebar of controls in a tone of its own (a style on its panel) (buttons, one with a tooltip, a red **Clear** button
 (a destructive one, by a style) disabled until there are presses to clear, a checkbox, a switch, radios, a slider driving a
-progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, a **Working** button showing a
+progress bar) beside tabs over a panel, a strip of document tabs that scroll, close (their x, a middle click,
+Ctrl+W) and move (drag them, or Ctrl+Shift+Page Up/Down), an **Insert…** button opening a popup menu, a **Working** button showing a
 spinner and a bar of unknown length beside a ring that follows the volume, a right-click menu in the panel, and a
 status bar. The
 **Files** tab holds a small file tree to open and close with clicks or the arrow keys, the **Notes** tab a text
-area (Ctrl+Z undoes), and the **Settings** tab an expander over an accordion that keeps one section open. Drag
+area (Ctrl+Z undoes), and the **Settings** tab preference rows: a switch row, a combo row, an expander row opening on a row of its own, and a row opening the about dialog, and the **Code** tab a read-only text area with
+[styled spans](/how-it-works/widgets#styled-spans-in-text-areas): syntax colours, a search hit and a wavy underline, beside a gutter whose chevrons [fold](/how-it-works/widgets#folding) its functions (the second starts folded). Drag
 the divider to resize the sidebar, press Tab to walk the focus, and turn on **Light theme** to switch theme.
 
 It shows:
@@ -109,6 +111,6 @@ It shows:
 ## Limits
 
 - The examples run on Linux with Wayland, as zui does today; Windows and macOS come in zui v1.0.
-- Every example is laid out by the layout engine but for two places in `widgets`: the Settings tab, whose expander's
-  height is known only once it's built, and the badge over the Inbox button.
+- Every example is laid out by the layout engine but for two places in `widgets`: the Settings tab, whose groups'
+  heights are known only once they're built (an expander row slides open), and the badge over the Inbox button.
 - The todo list doesn't scroll: what doesn't fit is cut.
