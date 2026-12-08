@@ -1,6 +1,6 @@
 ---
 title: "Examples"
-description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, and a tour of every widget. What each shows and how to run it."
+description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, and a tour of every widget. What each shows and how to run it."
 group: "Start"
 order: 2
 ---
@@ -36,6 +36,22 @@ It shows:
 - one checkbox per item, told apart by a key;
 - painting the window's background (zui draws only what you build).
 
+## form
+
+```sh
+zig build form
+```
+
+![The form example: Name and Email labels in a column beside two text fields, a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
+
+A form laid out by a [grid](/how-it-works/text-and-frames#grid): a column of labels as wide as the longest, a column
+of fields taking the rest, and a row of buttons spanning both. Widen the window and the fields stretch while the
+labels keep their width. It shows:
+
+- a layout grid with a `fit` column and an `fr(1)` column;
+- a cell spanning two columns, holding a row of buttons aligned to its end;
+- labels sized for layout (`labelContent`) and centred on their field's row.
+
 ## widgets
 
 ```sh
@@ -65,5 +81,5 @@ It shows:
 ## Limits
 
 - The examples run on Linux with Wayland, as zui does today; Windows and macOS come in zui v1.0.
-- Layout is done by hand with rectangles. The flexbox layout (`Layout`) is there, and an example of it is still to
-  come.
+- Most examples place widgets by hand with rectangles; the form uses the layout grid. Rebuilding the others on the
+  layout engine is next ([#446](https://github.com/forinda/z-ui/issues/446)).

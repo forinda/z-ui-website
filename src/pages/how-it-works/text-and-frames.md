@@ -186,9 +186,50 @@ How it works: Clay's passes. Per axis, fit sizes from the leaves up, then grow, 
 the roots down; then positions. Nodes are stored parents first, so each pass is a loop over the list, forwards or
 backwards, with no recursion.
 
+### Grid
+
+A node with `grid` puts its children on columns and rows instead of in a line, as CSS Grid does. Each child says
+which cell it takes with `cell`: its column and row (from 0), how many it spans, and how it sits there.
+
+```zig
+const L = zui.layout;
+// Labels as wide as the longest, fields taking the rest, a row of buttons across both.
+const form = try l.node(.none, .{ .width = .grow, .padding = .all(16), .gap = 12, .grid = .{
+    .columns = &.{ .fit, .fr(1) },
+    .rows = &.{ .fit, .fit, .fit },
+    .row_gap = 8,
+} });
+const name_label = try l.node(form, .{ .content = try zui.widgets.labelContent(f, "Name", .{}), .cell = .{ .alignment = .center } });
+const name = try l.node(form, .{ .height = .fixed(h), .cell = .{ .column = 1 } });
+// ...the email row the same, at .row = 1...
+const buttons = try l.node(form, .{ .main_align = .end, .gap = 8, .cell = .{ .row = 2, .column_span = 2 } });
+```
+
+- **Tracks** (`L.Track`), each column and row: `.fixed(px)`; `.fit`, sized by its cells (CSS's `auto`); `.fr(weight)`,
+  a share of what the other tracks leave (CSS's `fr`). Each has a `min` and a `max` in pixels. No columns (or rows)
+  is one `fit` one.
+- **Gaps:** `gap` between columns, `grid.row_gap` between rows (`gap` too when unset).
+- **Cells** (`L.Cell`): `column`, `row`, `column_span`, `row_span`, and `justify` (across the columns) and `alignment`
+  (across the rows): `start`, `center`, `end` or `stretch` (the default). Stretch fills the area when the child's size
+  is `fit`; a `fixed` child keeps its size at the start, a `grow` child fills, and a `percent` is of the area.
+- **How tracks are sized**, after CSS's [track sizing algorithm](https://www.w3.org/TR/css-grid-2/#algo-track-sizing):
+  a `fit` track is at least its widest cell's minimum (a label's longest word) and wants its widest cell's fit size; an
+  `fr` track is at least its cells' minimum (CSS's `minmax(auto, 1fr)`). A cell spanning several tracks adds what they
+  lack, spread evenly over the `fit` tracks it covers, or by weight over the `fr` ones if it covers any; cells over
+  fewer tracks go first. Once the grid's size is known, `fit` tracks grow toward what their cells want, then the `fr`
+  tracks share the rest by weight, a track already over its share keeping its size.
+- **Text in a cell** is measured at its column's width, or its span's: columns are sized in the width pass and rows in
+  the height pass, as everything else is.
+- **Whole pixels:** track edges are worked out once and every cell uses them, so cells tile the grid.
+- **Bad input is clamped:** a cell past the last column or row goes on it, a span of 0 is 1 and a span past the end
+  stops there; NaN, negative or infinite fractions count as 0, a NaN gap as 0; at most `max_tracks` (1000) a side.
+
+The [form example](/guide/examples#form) is a grid.
+
 ## Specs
 
 - [CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/) (wrap, `flex-grow`, `align-items: stretch`)
+- [CSS Grid Layout Level 2](https://www.w3.org/TR/css-grid-2/) (track sizing, `fr`, spans, `justify-self`/`align-self`)
 - [CSS Easing Functions: cubic Bézier](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions),
   [critical damping](https://en.wikipedia.org/wiki/Damping#Critical_damping_(%CE%B6_=_1))
 - [UAX #29 Text Segmentation](https://www.unicode.org/reports/tr29/), [UAX #14 Line Breaking](https://www.unicode.org/reports/tr14/),
@@ -199,9 +240,14 @@ backwards, with no recursion.
 - Kerning and ligatures, but no complex-script shaping (Arabic joining, Indic reordering).
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
-- Layout: only rows wrap (a wrapping column would need heights before widths; the grid will cover two dimensions).
+- Layout: only rows wrap (a wrapping column would need heights before widths; use a grid for two dimensions).
   Wrapped lines are packed at the start, with no `align-content`. Shrinking takes from the largest child first, not by
   weight. A percent of a `fit` parent is of the size its content gave it.
+- Grid: cells go only where they say: no auto-placement and no implicit tracks (a cell past the end goes on the last
+  track). A spanning cell's minimum and wanted size are spread in one step each, where CSS has one per kind of size. In
+  a `fit` grid an `fr` track is its cells' size, not a share of the largest. With no `fr` tracks, `fit` tracks don't
+  stretch to fill the grid, and tracks always start at its content edge (no `justify-content`/`align-content`). No
+  named lines or areas, `repeat()`, `minmax()` beyond a track's `min`/`max`, or subgrid.
 - The app's timers, fds and posts are heard only in a frame built: a minimized window gets none from the compositor,
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
