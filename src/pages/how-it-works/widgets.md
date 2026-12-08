@@ -22,7 +22,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar, segmented control, toggle button
-  and toggle group, badge.
+  and toggle group, badge, toolbar.
 - **Text field:** a single line, with selection, word moves, clipboard and input methods.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
@@ -304,6 +304,40 @@ on the track for a chosen segment, and, new, the accent on `on_accent` for a bad
 checks them all, at AAA in high contrast. On a track a segment is inset, so its focus ring, drawn around the segment,
 has the track between it and an accent fill.
 
+## Toolbars
+
+A toolbar is a row of [actions](#actions-and-shortcuts), with separators between groups and spacers pushing what
+follows to the right:
+
+```zig
+const acts = [_]zui.Action{
+    .{ .name = "open", .label = "Open", .shortcut = .ctrl(.o) },
+    .{ .name = "save", .label = "Save", .enabled = app.dirty },
+    .{ .name = "wrap", .label = "Wrap", .checked = app.wrap },
+};
+try w.toolbar(f, @src(), rect, &.{ .{ .action = &acts[0] }, .{ .action = &acts[1] }, .separator, .{ .action = &acts[2] } }, .{ .label = "Editor" });
+for (try zui.action.dispatch(f, &acts)) |i| app.run(acts[i].name);
+```
+
+Each button takes everything from its action: the label, whether it is enabled (a disabled one is muted and takes
+nothing), whether it is checked (a checkable action is a toggle button, filled with the accent while on) and what runs.
+A click, or Space or Enter while focused, fires the action's name; the app hears it from `action.dispatch` with its
+shortcut and the menus that run it too, and flips a toggle's state when it does. The toolbar is one Tab stop, a
+[focus group](#focus-groups) with the `toolbar` role: the arrows move the focus without running anything, Home and End
+go to the ends ([the toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/)).
+
+What fits is measured each frame. The items are laid out in order: a button as wide as its label, a separator a short
+line, a spacer nothing (it takes what is left over). Once the next item and the "…" more button would pass the width,
+that item and the rest go into the more button's menu, as menu items of the same actions, so their labels, shortcuts,
+checks and enabled state are the same there; separators between them stay, the ones at the cut go. The more button
+opens its menu with a click, Space, Enter or Down ([the menu button
+pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/)), its first item highlighted, and the focus comes
+back to it when the menu closes.
+
+Screen readers meet a `toolbar` holding only the buttons shown and the more button, which has a popup and says whether
+it is open; the hidden actions are in its menu. Until icons come ([#418](https://github.com/forinda/z-ui/issues/418))
+the buttons show text: an action without a label shows its icon's name, in the menu too.
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs and move
@@ -330,11 +364,13 @@ has the track between it and an accent fill.
 - Sliders are horizontal only. Tabs are clipped, not scrolled.
 - Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still
   fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
-  icon set and the toolbar come ([#418](https://github.com/forinda/z-ui/issues/418),
-  [#424](https://github.com/forinda/z-ui/issues/424)). Two actions with one shortcut both fire.
+  icon set comes ([#418](https://github.com/forinda/z-ui/issues/418)). Two actions with one shortcut both fire.
 - Segmented controls and toggle groups share their width equally and show text, not icons. A badge attaches to the
   node described just before it: tabs, segments and list rows have no badge of their own yet, and a tooltip built
   after the badge replaces the description it added.
+- Toolbars are one row, left to right, with text buttons: no vertical toolbars, no icons yet, and the
+  overflow is all or nothing past the cut (no item kept in view by priority). A frame that runs an item from the more
+  menu still says the button is expanded; `Ui.run` shows the frame built after, closed.
 - Focus groups: Left and Right don't swap in right-to-left layouts (zui has no layout direction yet); groups don't
   nest (a radio group inside a toolbar); an arrow and a Tab in the same frame move focus as if the Tab came first.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
