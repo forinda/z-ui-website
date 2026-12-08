@@ -17,7 +17,8 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - Vector paths: lines, curves and arcs, filled or stroked, in a color or a gradient, through any transform (what SVG
   and PDF pages are drawn with).
 - Glyphs from the [font engine](/how-it-works/font-engine), cached once rasterized.
-- Clipping, nested; groups drawn on a layer of their own and put back through a clip path at an opacity (SVG's
+- Clipping, nested, its edges anti-aliased where they fall between pixels ([soft clip edges](#soft-clip-edges));
+  groups drawn on a layer of their own and put back through a clip path at an opacity (SVG's
   clip-path and group opacity).
 
 ## Highlights
@@ -39,6 +40,29 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
   100,000-row list takes about 1.3 ms a frame, scrolling the list 5 ms, scrolling the text 9 ms (release build).
 - **Golden-image tests.** Widgets and shapes are drawn and compared pixel for pixel with PNGs kept in the repository,
   in dark and light themes.
+
+## Soft clip edges
+
+At a fractional scale (1.25, 1.5) a widget's logical edges land between device pixels, and so do the clips of
+lists, fields and labels; content scrolled by part of a pixel too. A clip that cut there to whole pixels would put
+an edge a pixel off and drop or keep a whole row of what it cuts. Instead, the pixel an edge crosses gets as much of
+what's drawn as the clip covers of it, the way a shape's edge is anti-aliased:
+
+- A `push_clip` whose edges are whole pixels (within 1/512 px) is a plain clip: drawing goes into a sub-view of the
+  bitmap, as before, the same pixels.
+- Otherwise drawing goes into every pixel the clip touches. The pixels around its edge are saved first, and at the
+  `pop_clip` each is mixed back toward what it held, in linear light, keeping the clip's coverage of that pixel of
+  what was drawn: a coverage mask, applied once, at the edges only. Inside, nothing changes, so text and shapes
+  are drawn exactly as without the clip.
+- Nested clips sharing an edge (a list's clip inside a panel's) cover it once: each mixes back only the share of the
+  pixel beyond what the clip around it covers.
+- When only part of the window is redrawn and a clip's fractional edges are outside that part, the clip is a plain
+  one there.
+- Damage covers the pixels a fractional edge crosses, and a clip moved within a pixel is a change.
+
+The cost is a few pixels per clip: the edge saved and mixed back, no layer. In the widgets example at 1.25 (1500×1000,
+84 fractional clips in the Table tab) a full redraw takes about 10 ms before and after, the same within the noise
+(release build).
 
 ## Text contrast and gamma
 
@@ -97,8 +121,9 @@ Build the tables once when the settings change, not per frame; the change shows 
   [light autohinting](/how-it-works/font-engine#light-autohinting).
 - Draw commands are lined up from both ends, so commands added or removed in one place (a typed letter) damage only
   themselves; changes in two far-apart places of the list damage everything between them.
-- Clip edges are whole pixels, not anti-aliased (a group's clip path is anti-aliased). A group's layer is the size of
-  its rectangle, allocated each time it is drawn.
+- Clips are rectangles; a group's rectangle still rounds to whole pixels (its clip path is anti-aliased). Clip
+  edges are mixed back once the clip pops, so a pixel where two edges of different clips meet is a step of rounding
+  off the exact coverage. A group's layer is the size of its rectangle, allocated each time it is drawn.
 - A stroke is drawn as overlapping pieces, so pixels on the edge where a join meets its line are a little heavier in a
   translucent stroke. A path that would take over a million points (a curve scaled far past any screen, dashes too fine
   for their length) is left out.
