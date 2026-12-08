@@ -21,7 +21,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 ## What there is
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
-- **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar.
+- **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar, segmented control, toggle button
+  and toggle group, badge.
 - **Text field:** a single line, with selection, word moves, clipboard and input methods.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
@@ -257,6 +258,52 @@ f.endFocusGroup();
 
 A disabled member takes no focus and is passed over. Tabs already work this way inside their strip.
 
+## Segmented controls, toggle groups and badges
+
+A segmented control chooses one of a few values on one bar, the chosen segment filled with the accent:
+
+```zig
+const spans = [_][]const u8{ "Day", "Week", "Month" };
+if (try w.segmented(f, @src(), rect, &spans, &app.span, .{ .label = "Span" })) app.reload();
+```
+
+It is a radio group drawn differently: a [focus group](#focus-groups) with one Tab stop on the chosen segment, the
+arrow keys moving and choosing at once, Home and End to the ends; a click or Space chooses. Screen readers meet a
+`radio_group` of `radio`s, as with libadwaita's `AdwToggleGroup` (its toggles are radios, checked, in a radio group).
+Tabs are for switching pages, as `AdwInlineViewSwitcher` makes its toggles tabs; `w.tabs` does that.
+
+A toggle group is a toolbar of toggle buttons on the same track, each on or off by itself:
+
+```zig
+if (try w.toggleGroup(f, @src(), rect, &.{ "Bold", "Italic", "Underline" }, &app.style, .{ .label = "Text style" })) |k|
+    app.restyle(k);
+```
+
+Tab lands on the button focused last; the arrows move the focus without changing anything, and Space, Enter or a
+click turns the focused one on or off (the [toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) and
+[toggle button](https://www.w3.org/WAI/ARIA/apg/patterns/button/) patterns). Each is a `toggle_button`, pressed
+while on: AT-SPI's toggle button with the pressed state, as GTK's `GtkToggleButton`. `w.toggleButton` is one on its
+own, drawn like a button.
+
+A badge is a count, a word or a dot set on another widget:
+
+```zig
+_ = try w.button(f, @src(), rect, "Inbox", .{});
+_ = try w.badge(f, rect, .{ .count = app.unread }, .{ .label = "unread" });
+```
+
+It sits at the right end of the rect it is given, centred in its height: the accent with its text in `on_accent`, or
+the other way round with `.on_accent` when it sits on the accent (a chosen segment, a pressed toggle, a primary
+button). Counts past `.max` (99) show as "99+". Built straight after its widget, it is read with it: its text, then
+`.label`, joins that widget's description ("Inbox", "3 unread"), so a screen reader hears the count with the control
+and not as a stray number; with `.attach = false` it is a label of its own. A dot says nothing unless `.label` says
+what it means.
+
+Every colour these draw is a pair in `Theme.pairs`: text on the control track, `on_accent` on the accent, the accent
+on the track for a chosen segment, and, new, the accent on `on_accent` for a badge over the accent. The contrast audit
+checks them all, at AAA in high contrast. On a track a segment is inset, so its focus ring, drawn around the segment,
+has the track between it and an accent fill.
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs and move
@@ -285,6 +332,9 @@ A disabled member takes no focus and is passed over. Tabs already work this way 
   fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
   icon set and the toolbar come ([#418](https://github.com/forinda/z-ui/issues/418),
   [#424](https://github.com/forinda/z-ui/issues/424)). Two actions with one shortcut both fire.
+- Segmented controls and toggle groups share their width equally and show text, not icons. A badge attaches to the
+  node described just before it: tabs, segments and list rows have no badge of their own yet, and a tooltip built
+  after the badge replaces the description it added.
 - Focus groups: Left and Right don't swap in right-to-left layouts (zui has no layout direction yet); groups don't
   nest (a radio group inside a toolbar); an arrow and a Tab in the same frame move focus as if the Tab came first.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
