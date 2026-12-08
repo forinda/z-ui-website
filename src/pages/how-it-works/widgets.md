@@ -26,6 +26,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
+- **Preferences and about:** a settings page's rows in groups, as libadwaita draws them, and an about dialog (see
+  [Preferences and the about dialog](#preferences-and-the-about-dialog)).
 - **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
   blinking caret.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
@@ -440,6 +442,77 @@ How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/a
   and previous header (wrapping), Home and End to the first and last: the pattern's optional keys.
 - **One chevron.** A list's tree rows draw the same chevron, pointing right or down (theirs doesn't turn yet).
 
+## Preferences and the about dialog
+
+A settings page is rows of a title and a control, grouped in rounded boxes: libadwaita's
+[preferences group](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.PreferencesGroup.html) and its
+rows ([#429](https://github.com/forinda/z-ui/issues/429)):
+
+```zig
+var g = try w.beginPreferencesGroup(f, @src(), rect, "Appearance", "How the editor looks", .{});
+_ = try g.switchRow(@src(), "Dark mode", &app.dark, .{ .subtitle = "Follow the desktop's style" });
+_ = try g.comboRow(@src(), "Font size", &.{ "Small", "Medium", "Large" }, &app.size, .{});
+_ = try g.entryRow(@src(), "Name", gpa, &app.name, .{});
+_ = try g.spinRow(@src(), "Tab width", &app.tab_width, .{ .min = 1, .max = 16 }, .{});
+if (try g.beginExpanderRow(@src(), "Advanced", &app.advanced, 1, .{})) {
+    _ = try g.switchRow(@src(), "Show hidden files", &app.hidden, .{});
+}
+try g.endExpanderRow();
+if (try g.actionRow(@src(), "Fonts", .{ .end_icon = zui.icons.lucide.chevron_right })) app.page = .fonts;
+if (try g.buttonRow(@src(), "Reset", .{})) app.reset();
+const height = try g.end(); // what follows goes this far below
+```
+
+Each row returns what its control does: a switch or combo row whether it changed the value, an entry row the text
+field's result, action and button rows whether they were activated. The group's title and description sit above one
+rounded box of rows, a line between each; rows are 50 logical pixels high, as libadwaita's, each laid out with
+[`zui.layout`](/how-it-works/text-and-frames): an optional icon, the title over a muted subtitle, the control at the
+end. `w.preferencesGroupContent` gives a group's height ahead, for a layout.
+
+How it works:
+
+- **The row or the control, as libadwaita.** Action, switch, combo, expander and button rows are activatable: the
+  whole row takes a click, Space or Enter, and the focus, and fills under the pointer. A switch row's switch is only
+  drawn (`AdwSwitchRow` makes its slider unfocusable): the row is the switch for screen readers, `checked` or not; a
+  combo row is the combobox, its value and `expanded` while its menu is open, the menu under the row. Entry and spin
+  rows give the focus to their field instead, and a press on the title focuses it, as a `<label for>` does.
+- **For screen readers** the title labels the control (`labelled_by`, as `adw_action_row_set_activatable_widget`
+  relates them) and the subtitle describes it (`described_by` and its description). The group is a `group` named by
+  its title and described by its description. A combo row's node tells the value chosen and the menu closed in the
+  frame the choice is made.
+- **Expander rows** reveal their sub-rows as an [expander](#expanders-and-accordions) reveals its content: built only
+  while open, slid open over the kit's transition, the part not shown yet taking no input and no Tab. The row says
+  `expandable`, `expanded`, and `controls` the sub-rows' group.
+- **Disabled rows** are drawn muted and take no click, keys or Tab.
+
+The about dialog is libadwaita's [`AdwAboutDialog`](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.AboutDialog.html):
+
+```zig
+const r = try w.aboutDialog(f, @src(), &app.about_open, .{
+    .name = "Notes",
+    .icon = zui.icons.lucide.notebook,
+    .version = "1.2.0",
+    .developer = "Ada Lovelace",
+    .website = "https://example.org",
+    .copyright = "© 2026 Ada Lovelace",
+    .license = "MPL-2.0",
+    .license_text = mpl_text,
+    .developers = &.{ "Ada Lovelace", "Charles Babbage" },
+    .release_notes = "Faster start-up.",
+}, .{});
+if (r.website) _ = f.openUri("https://example.org") catch {};
+```
+
+Its main page shows the app's icon, name, developer and version, then rows: the website, What's New, Credits and
+Legal, those with nothing behind them left out. The website row is returned for the app to open, as a rich label's
+followed links are. The other rows lead to pages: the release notes; a group per kind of credit (developers,
+designers, artists, translators); and the legal page, with the app's copyright and license, then zui's own
+third-party notices: the Unicode data, Lucide's icons, X11's keysyms and the bundled fonts' licenses. Those are the
+files the package's named path `licenses` gives an app to install, embedded in zui (`w.notices`), so they reach users
+of an app that shows them. A page replaces the main one, with a back button that gets the focus; going back puts the
+focus on the row that led there. A page taller than the dialog scrolls with the wheel and its bar; what's scrolled out
+takes no input. Escape or the close button closes the dialog, and opened again it starts on its main page.
+
 ## Rich labels
 
 A rich label is wrapped text whose byte ranges, spans, have their own style, colour or link
@@ -815,6 +888,12 @@ How it works:
 - Comboboxes: options are text only (no icons or details beside them); chips aren't focus stops (a removal by the
   keyboard goes through the list or Backspace); which options are picked is found by comparing texts each frame,
   fine for hundreds; one click a frame is heard ([#534](https://github.com/forinda/z-ui/issues/534)).
+- Preference rows are one height: the title and subtitle are a line each, cut with an ellipsis. An entry row's title
+  sits beside its field, not inside it as libadwaita's floating title. An expander row is told how many sub-rows it
+  has, and holds one level of them. A combo row's menu opens under the whole row, not at its value.
+- The about dialog: a page replaces the main one at once (no slide), credits are names (no links or e-mail
+  addresses), the app's icon is a vector icon (no icon theme names yet), and the license and notices are laid out
+  whole each frame. Tab passes over rows scrolled wholly out of a page rather than scrolling them in.
 - Form fields: the hint and the error are one line each, cut with an ellipsis, and a hint isn't read while an error
   replaces it (a node has one `described_by`). Hovering a label hovers its control (a text field shows its I-beam
   there). A field without a hint grows by a line when an error comes.
