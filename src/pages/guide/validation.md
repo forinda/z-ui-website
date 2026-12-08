@@ -32,8 +32,9 @@ _ = try w.textInput(f, @src(), fld.control, gpa, &app.email, .{});
 try w.endField(f, fld);
 ```
 
-The `form` example ([`examples/form.zig`](https://github.com/forinda/z-ui/blob/main/examples/form.zig)) checks an
-email, a password of 8 characters or more and its confirmation, and on Send focuses the first field to fix.
+For a whole form (rules per field in one table, checks across fields, server errors, submit), use
+[`zui.Form`](/guide/forms), which runs these rules for you; the `form` example
+([`examples/form.zig`](https://github.com/forinda/z-ui/blob/main/examples/form.zig)) is built on it.
 
 ## Functions
 
@@ -207,7 +208,8 @@ The rules say what's wrong; the field says when. With `.show = .when_touched`, a
 the first time. The error shows once they leave the field or once the form is sent (`submitted`, your flag), and from
 then on follows the value, so it goes as soon as the value is fixed.
 
-On submit, check each field and give the first one to fix focus, so the user starts there:
+On submit, check each field and give the first one to fix focus, so the user starts there ([`zui.Form`](/guide/forms)'s
+`submit` does this for a whole form):
 
 ```zig
 if (try w.button(f, @src(), send_rect, "Send", .{ .kind = .primary })) {
@@ -273,8 +275,8 @@ rules[1] = .{ .kind = .required, .message = config.required_text };
 
 ## Limits
 
-- **No form engine yet.** zui checks values; walking a whole form or nested data, giving each value its path, and
-  focusing the first field to fix are the app's for now (the example shows how).
+- **One value at a time.** `zui.validate` checks values; walking a whole form, giving each value its path, checks
+  across fields and focusing the first field to fix are [Forms](/guide/forms)' (`zui.Form`).
 - **Numbers in one format.** `1.5` is a number, `1,5` isn't: numbers by the user's locale come with
   [#442](https://github.com/forinda/z-ui/issues/442).
 - **Email domains are ASCII.** Browsers turn an international domain (`bücher.de`) into punycode before checking it;
