@@ -23,6 +23,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar, segmented control, toggle button
   and toggle group, badge, toolbar.
+- **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
+  at a time.
 - **Text field:** a single line, with selection, word moves, clipboard and input methods.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
@@ -338,6 +340,46 @@ Screen readers meet a `toolbar` holding only the buttons shown and the more butt
 it is open; the hidden actions are in its menu. Until icons come ([#418](https://github.com/forinda/z-ui/issues/418))
 the buttons show text: an action without a label shows its icon's name, in the menu too.
 
+## Expanders and accordions
+
+An expander is a header row, a chevron and a title, over content it shows or hides
+([#423](https://github.com/forinda/z-ui/issues/423)):
+
+```zig
+const e = try w.beginExpander(f, @src(), header, "Advanced", &app.advanced, .{ .content_height = 80 });
+if (e.content) |r| try buildAdvanced(f, r); // only while open
+try w.endExpander(f, e);
+// What follows goes e.height below the header's top: it moves as the content opens.
+```
+
+A click on the header, or Space or Enter while it has focus, flips `app.advanced`. The content's height is the app's
+(`content_height`, logical pixels); `e.content` is where to build it, at its full height, and is null while closed. An
+accordion stacks expanders, its headers a control high:
+
+```zig
+var a = try w.beginAccordion(f, @src(), rect, &app.sections, .{ .single = true });
+if (try a.section("General", 120)) |r| try general(f, r);
+if (try a.section("Fonts", 60)) |r| try fonts(f, r);
+const height = try a.end();
+```
+
+`app.sections` is a `[]bool`, one per section. With `single`, opening a section closes the others.
+
+How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/)):
+
+- **Closed content isn't built.** It takes no input and has no nodes in the semantic tree: nothing to tab into, nothing
+  for a screen reader to find. An accordion takes every header's click and keys before it builds any section, so with
+  `single` the section being closed is never built open for a frame.
+- **For screen readers** the header is a `button`, `expandable`, `expanded` while open, that `controls` its content: a
+  `group` labelled by the header, holding the widgets built in it.
+- **Opening reveals.** The content is built at its full height and clipped to a height growing over the kit's
+  [transition](#transitions) (200 ms ease-out-quad); the part not yet shown is covered by a region that takes no input,
+  since input isn't clipped with drawing. `e.height` grows with it, so what follows slides down. The chevron turns a
+  quarter, both ways. An expander open from its first frame shows at once; under reduced motion everything snaps.
+- **Keys.** Tab goes through the headers and any open content in order. In an accordion, Down and Up move to the next
+  and previous header (wrapping), Home and End to the first and last: the pattern's optional keys.
+- **One chevron.** A list's tree rows draw the same chevron, pointing right or down (theirs doesn't turn yet).
+
 ## Transitions
 
 Widgets move as GNOME's do, briefly ([#413](https://github.com/forinda/z-ui/issues/413)):
@@ -350,6 +392,7 @@ Widgets move as GNOME's do, briefly ([#413](https://github.com/forinda/z-ui/issu
 | Switch | the knob slides, the track fades to the accent | 200 ms ease-out-quad |
 | Tabs | the underline slides to the new tab | 200 ms ease-out-quad |
 | Segmented control | the accent fill slides to the new segment | 200 ms ease-out-quad |
+| Expander, accordion | the content reveals, clipped to a growing height; the chevron turns | 200 ms ease-out-quad |
 | Popups, menus, dropdown lists, the palette, tooltips | fade in, shadow and all | 200 ms ease-out-quad |
 | Toasts | each fades in as it comes | 300 ms ease-out-cubic |
 
@@ -415,6 +458,9 @@ How it works:
 - Segmented controls and toggle groups share their width equally and show text, not icons. A badge attaches to the
   node described just before it: tabs, segments and list rows have no badge of their own yet, and a tooltip built
   after the badge replaces the description it added.
+- Expanders and accordions: the app gives the content's height (nothing measures what it holds yet); closing snaps
+  the content away rather than sliding it shut, as popups close at once; the header is a button, not inside a heading
+  as the APG suggests (zui has no heading role yet); an accordion's headers are a control high.
 - Toolbars are one row, left to right, with text buttons: no vertical toolbars, no icons yet, and the
   overflow is all or nothing past the cut (no item kept in view by priority). A frame that runs an item from the more
   menu still says the button is expanded; `Ui.run` shows the frame built after, closed.
