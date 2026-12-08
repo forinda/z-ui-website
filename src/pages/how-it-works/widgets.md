@@ -91,7 +91,8 @@ if (try w.numberField(f, @src(), rect, &app.font_size, .{ .label = "Font size", 
 - **Info bars:** a message above content with a severity, action buttons and a close, sliding in and out (see
   [Info bars](#info-bars)).
 - **Form fields:** a label, hint and error around any control, for screen readers too (see
-  [Form fields](#form-fields)).
+  [Form fields](#form-fields)). [Forms](/guide/forms) (`zui.Form`) build them from a struct of values, and
+  `w.formErrors` lists a form's problems in an alert, each a link to its field.
 - **Toasts:** short messages over the window's bottom right corner, newest lowest. Each goes after its time, on Escape
   (the newest first), or when its action button is pressed. Four are up at most: a fifth pushes out the oldest, its
   time left or not. The app keeps them in a `Toasts` and draws them last in the frame. The semantic tree describes

@@ -44,7 +44,7 @@ It shows:
 zig build form
 ```
 
-![The form example: Name, Email, Password and Confirm password labels in a column beside their fields; under Password "At least 8 characters." and under Confirm password "This is required." in red; a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
+![The form example after Send: a box at the top reading "2 problems to fix" with two links, "Confirm password: Doesn't match the password." and "Link: This is required."; Name, Email, Password and Confirm password labels in a column beside their fields, two Link rows with Remove buttons, the second empty and marked "This is required." in red, an "Add a link" button, a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
 
 A form laid out by a [grid](/how-it-works/text-and-frames#grid): a column of labels as wide as the longest, a column
 of fields taking the rest, and a row of buttons spanning both. Widen the window and the fields stretch while the
@@ -53,8 +53,11 @@ labels keep their width. It shows:
 - a layout grid with a `fit` column and an `fr(1)` column;
 - a cell spanning two columns, holding a row of buttons aligned to its end;
 - labels sized for layout (`labelContent`) and centred on their field's row;
-- [validation](/guide/validation): a required email, a password of 8 characters or more and its confirmation, errors
-  shown once a field is left or the form sent, and Send focusing the first field to fix.
+- a [form](/guide/forms) (`zui.Form`) over one struct: rules per path (a required email, a password of 8 characters or
+  more, every link's address), a check across fields (the confirmation matches the password), link rows added and
+  removed, each keyed by its own id;
+- errors shown once a field is left or the form sent, the error summary at the top, and Send focusing the first field
+  to fix.
 
 ## widgets
 
