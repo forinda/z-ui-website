@@ -19,7 +19,8 @@ Character Database. Where Unicode publishes a test file, zui passes all of it.
 - **Bidirectional text** (UAX #9): Hebrew and Arabic in visual order, mirrored brackets, carets and selections that
   stay correct where the direction changes.
 - **Shaped runs:** text is laid out once with kerning, ligatures and font fallback, cached across frames, and then
-  measured, drawn and hit-tested from the same glyphs.
+  measured, drawn and hit-tested from the same glyphs. Spans of a run can be bold or italic
+  ([Bold and italic](/how-it-works/font-engine#bold-and-italic)).
 - **Case mapping and general categories** for every script.
 
 ## Frames

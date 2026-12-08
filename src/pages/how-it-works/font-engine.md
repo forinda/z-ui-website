@@ -21,7 +21,10 @@ error, never a crash.
   (families in order of preference) to a list of faces.
 - **Fallback:** each character uses the first font in the list that has it, so CJK, emoji and symbols show even when
   the main font lacks them.
-- **Bundled fonts:** JetBrains Mono and Inter (OFL 1.1) are built in, so an app has text without any system fonts.
+- **Bundled fonts:** JetBrains Mono (Regular, Bold and Italic) and Inter (OFL 1.1) are built in, so an app has text
+  without any system fonts. Only the faces an app uses end up in its binary.
+- **Bold and italic:** a family's own bold and italic faces, or ones made up from its regular face
+  ([below](#bold-and-italic)).
 
 ## Light autohinting
 
@@ -53,6 +56,38 @@ own) and no stem snapping, so capitals and ascenders stretch with the x-height, 
 renderer's [text contrast and gamma](/how-it-works/renderer#text-contrast-and-gamma) works alongside it, on the
 coverage.
 
+## Bold and italic
+
+A face can name its family's bold, italic and bold italic faces (`Face.styles`). Text asks for a style by byte range:
+the same spans that colour a highlighted line (`run.Colored`) carry a `style`, and a run shaped with them
+(`Frame.textRunStyled`) takes each code point from the face for its style. A theme's syntax styles
+(`TokenStyle.bold`, `.italic`) go straight into those spans.
+
+```zig
+const bold = try zui.Font.parse(zui.fonts.mono_bold);
+const italic = try zui.Font.parse(zui.fonts.mono_italic);
+const styles: zui.text.Styles = .{
+    .bold = .{ .font = &bold, .id = try ui.glyphs.addFont(bold) },
+    .italic = .{ .font = &italic, .id = try ui.glyphs.addFont(italic) },
+};
+const faces = [_]zui.text.Face{.{ .font = &mono, .id = mono_id, .styles = &styles }};
+
+// In a frame: "fn" bold, the rest plain.
+const spans = [_]zui.text.run.Colored{.{ .start = 0, .end = 2, .color = keyword, .style = .{ .bold = true } }};
+const run = try f.textRunStyled(&faces, "fn main", 14, .ltr, &spans);
+try zui.text.run.drawColored(&f.list, f.arena, run, x, baseline, text_color, &spans, left, right);
+```
+
+Where a family has no face for a style, zui makes one up from the nearest face it has, as FreeType's
+[`FT_GlyphSlot_Embolden` and `FT_GlyphSlot_Oblique`](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html)
+do: bold widens each glyph's ink by an em/24 to the right, italic slants it 12°. Bold italic is the italic face made
+bold, else the bold face slanted, else both made up: a real italic is kept, as its letters change shape where a slant
+only leans them. The glyph cache keeps made-up glyphs apart from plain ones. A made-up bold keeps the regular advance,
+so code stays on its column grid; a style change ends a ligature.
+
+zui bundles JetBrains Mono's Bold (278 KB) and Italic (277 KB), for code. Its bold italic and Inter's bold and
+italic are made up: each would add about 280 KB (Inter's 410 KB) to every app that uses it.
+
 ## Specs
 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
@@ -64,6 +99,10 @@ coverage.
 ## Limits
 
 - Light autohinting only: no blue zones or stem snapping ([above](#light-autohinting)).
+- Bold and italic only: no weights in between (semibold, light). A system family's bold and italic faces aren't
+  looked up from the font setting yet; the app names them in `Face.styles`, else they are made up. A made-up bold
+  widens across only (thin horizontal bars stay thin) and keeps the regular advance, so it is a little tight in
+  proportional text.
 - Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
 - Variable CFF2 fonts draw their default instance only.
 - Font discovery is Linux only, and rescans the directories at every start.
