@@ -58,7 +58,8 @@ The curves (`zui.animate.Curve`):
 - `.linear(ms)`: even speed.
 - `.eased(ms, bezier)`: along a cubic Bézier, as CSS's `cubic-bezier()`: `.ease`, `.ease_in`, `.ease_out`,
   `.ease_in_out`, or control points of the app's own (`zui.animate.Bezier`; y may overshoot).
-- `.spring(ms)` or `.springStiffness(k)`: a critically damped spring, the fastest way back with no overshoot, settled
+- `.spring(ms)` or `.springStiffness(k)`: a critically damped spring, the fastest way back with no overshoot from rest (one retargeted while
+  moving keeps its speed and can pass a target just ahead), settled
   (within 0.1% of the distance) in `ms`, or with ω = √k.
 
 How it works:

@@ -14,7 +14,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 
 - **Finding the compositor:** the socket `$WAYLAND_DISPLAY` names in `$XDG_RUNTIME_DIR` (`wayland-0` when it's
   unset, as libwayland does; an absolute name is the path itself). `Window.openFromEnv` says why it couldn't open:
-  `NoDisplay` (not in a Wayland session), `ConnectionRefused` (no compositor at that socket) or `MissingGlobal` (the
+  `NoDisplay` (`$WAYLAND_DISPLAY` is a relative name and `$XDG_RUNTIME_DIR` is unset, or neither
+  `$WAYLAND_DISPLAY` is set nor anything is at `wayland-0`), `ConnectionRefused` (no compositor at that socket) or `MissingGlobal` (the
   compositor lacks `wl_compositor`, `wl_shm` or `xdg_wm_base`, named in `Window.Diagnostics.missing_global`), so an
   app can tell its user what's wrong.
 - **A window:** an `xdg_toplevel` with a title, resizing, closing, and the compositor's ping. Its title bar is the

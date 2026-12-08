@@ -84,7 +84,8 @@ Only the portal that answered the call counts, on that path. `openFile` and `ope
 `O_PATH` and pass the fd (`OpenFile`, `OpenDirectory`): the portal sees which file, never a path it might read
 differently. An error reply, or the bus going away, makes the open `failed`.
 
-Without `connectDesktop`, a session bus or a portal, and off Linux, the calls return `error.NoPortal`. A file that
+Without `connectDesktop` or a session bus, and off Linux, the calls return `error.NoPortal`. With a bus but no portal
+on it, the call is sent and the bus's error reply comes later as `failed` in `f.opened`: handle both. A file that
 can't be opened here is `error.CantOpenFile`.
 
 ## Keeping awake
@@ -120,7 +121,8 @@ An app tells the user something outside its window (a build finished, a download
 which button they clicked in a later frame:
 
 ```zig
-try f.notify(.{
+// Once, when the build finishes:
+if (build_finished) try f.notify(.{
     .id = "build-done",
     .title = "Build finished",
     .body = "3 warnings",
@@ -134,7 +136,8 @@ for (f.notification_actions) |*a| {
     if (std.mem.eql(u8, a.id(), "build-done") and std.mem.eql(u8, a.name(), "open-log")) openLog();
 }
 
-try f.withdraw("build-done"); // gone from the screen; its actions no longer heard
+// Later, when it no longer applies (a new build started):
+if (build_started) try f.withdraw("build-done"); // gone from the screen; its actions no longer heard
 ```
 
 The id is the app's: sending the same id again replaces the notification, and `withdraw` takes it away. Each action

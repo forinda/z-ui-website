@@ -37,8 +37,11 @@ var dirs = try zui.paths.dirs(gpa, init.environ_map, "org.example.App");
 defer dirs.deinit(gpa);
 
 // First launch: no file, an empty store. A file the user broke: start from the defaults.
-var settings = zui.Settings.load(gpa, init.io, dirs.config, "settings.toml") catch
-    try zui.Settings.init(gpa, init.io, dirs.config, "settings.toml");
+// A file that can't be read (permissions, a disk error) is an error: saving defaults over it would lose it.
+var settings = zui.Settings.load(gpa, init.io, dirs.config, "settings.toml") catch |e| switch (e) {
+    error.Malformed, error.TooLarge => try zui.Settings.init(gpa, init.io, dirs.config, "settings.toml"),
+    else => return e,
+};
 defer settings.deinit();
 
 const wrap = settings.getBool("wrap") orelse true; // the app's default

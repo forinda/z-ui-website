@@ -109,7 +109,7 @@ dropdown say they have a popup.
 ## Relations
 
 A node can name another as what labels it (`labelled_by`), describes it (`described_by`) or what it controls
-(`controls`), set with `Frame.relate`. The chosen tab controls its panel (`TabsOptions.panel`), and a shown tooltip
+(`controls`), set with `Frame.relate` (not in a release yet: follow main). The chosen tab controls its panel (`TabsOptions.panel`), and a shown tooltip
 describes its widget. `GetRelationSet` sends them with GTK's types (LABELLED_BY, DESCRIBED_BY, CONTROLLER_FOR) and
 also the reverse ones on the other node (LABEL_FOR, DESCRIPTION_FOR, CONTROLLED_BY); a target with no node in the
 tree is left out.
