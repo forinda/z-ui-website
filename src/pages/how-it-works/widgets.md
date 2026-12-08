@@ -425,6 +425,49 @@ How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/a
   and previous header (wrapping), Home and End to the first and last: the pattern's optional keys.
 - **One chevron.** A list's tree rows draw the same chevron, pointing right or down (theirs doesn't turn yet).
 
+## Rich labels
+
+A rich label is wrapped text whose byte ranges, spans, have their own style, colour or link
+([#422](https://github.com/forinda/z-ui/issues/422)): help text, an about box, a message with a link in it.
+
+```zig
+const text = "Read the manual, or ask us.";
+const spans = [_]w.RichSpan{
+    .{ .start = 9, .end = 15, .link = "https://example.org/manual" },
+    .{ .start = 24, .end = 26, .style = .{ .bold = true }, .link = "mailto:help@example.org" },
+};
+const r = try w.richLabel(f, @src(), rect, text, &spans, .{ .selectable = true });
+for (r.activated) |k| _ = f.openUri(spans[k].link.?) catch {}; // the app opens what was followed
+```
+
+`w.richLabelContent` sizes it for [layout](/how-it-works/text-and-frames#layout): its widest line, its longest word, and its
+height at a width, wrapped with the spans' styles.
+
+How it works:
+
+- **Wrapped with its styles.** The text is shaped with its spans' bold and italic (made up where the font has no such
+  face) and wrapped between words to the rect's width ([UAX #14](https://www.unicode.org/reports/tr14/)), each line in
+  its paragraph's direction; lines go from the top, and what doesn't fit is clipped.
+- **Links are the app's to follow.** zui doesn't open them. A click (a press and release on the link that didn't move
+  past the drag threshold) or Enter on a focused link puts its span's index in `activated`; two followed in one frame
+  are both there, in order. A link's target is often not a URI (a page of the app's own, a "more…" that expands), and
+  a widget that opened things behind the app's back couldn't be stopped or tested. GTK's `activate-link` signal makes
+  the same choice, with a default. `f.openUri` opens only `http`, `https`, `mailto` and `file` links, so a hostile
+  target goes nowhere.
+- **Each link is a stop.** Links are drawn in the accent and underlined (a pair the contrast audit already holds), and
+  each is its own Tab stop; Enter follows it (Space doesn't, as in browsers and GTK), and the pointer over it is a
+  hand. A link wrapped over two lines is one link in two parts: both take clicks, and both are outlined when it has
+  focus. A part clipped out of the rect takes no clicks, and a link with nothing showing is no Tab stop. Ctrl+C on a
+  focused link with nothing selected copies its target, as GTK's.
+- **Selectable text** selects as a text field's: a drag, a double click for a word, a triple click for all,
+  Shift+click to extend; focused, Ctrl+A, Shift+arrows and Ctrl+C. A drag that starts on a link selects and doesn't
+  follow it; a press on a link collapses the selection first, so a click there follows the link. Selected text, links
+  and their underlines included, is drawn in the text colour on the selection. A selection made becomes the primary
+  selection, and a selectable label is a Tab stop before its links, outlined when the keyboard brings focus to it.
+- **For screen readers**, as GTK 4's `GtkLabel`: the label is a `label` node with its text, its selection in its caret
+  (AT-SPI Text gives the text and the selection), and each link a `link` node under it, named by its text, with the
+  "click" action. A link's node has its first part's bounds, so a screen reader's click lands on it.
+
 ## Progress and spinners
 
 Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
@@ -553,6 +596,10 @@ How it works:
   menu still says the button is expanded; `Ui.run` shows the frame built after, closed.
 - Focus groups: Left and Right don't swap in right-to-left layouts (zui has no layout direction yet); groups don't
   nest (a radio group inside a toolbar); an arrow and a Tab in the same frame move focus as if the Tab came first.
+- Rich labels: no context menu on links (Open, Copy link), no visited state, and a link's target isn't given to
+  screen readers (no AT-SPI Hyperlink interface; its node and action are there). Up/Down don't move a selection and
+  Shift+Home/End go to the text's ends, not the line's; selection changes send no AT-SPI event (a reader asking finds
+  them). A drag after a double or triple click keeps the selection, as in the text field.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
   desktop's "not responding" is the way out).
 
