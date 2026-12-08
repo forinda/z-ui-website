@@ -96,11 +96,10 @@ const App = struct {
     clicks: u32 = 0,
 
     pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        const w = zui.widgets;
         f.title = "hello";
-        const pad = f.theme.spacing.xl * f.scale;
-        const h = zui.widgets.controlHeight(f);
-        // The window less its title bar, when zui draws one.
-        const c = f.content;
+        // zui draws only what's built: the window's background first.
+        try f.add(.{ .rect = .{ .rect = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
 
         var buf: [64]u8 = undefined;
         const text = switch (app.clicks) {
@@ -108,12 +107,23 @@ const App = struct {
             1 => "Clicked once.",
             else => try std.fmt.bufPrint(&buf, "Clicked {d} times.", .{app.clicks}),
         };
-        try zui.widgets.label(f, .{ .x = c.x + pad, .y = c.y + pad, .w = c.w - 2 * pad, .h = h }, text, .{});
 
-        // `@src()` gives the button a stable identity across frames, so
-        // zui can tell it's the one pressed (and keep its hover, focus).
-        const button: zui.DrawList.Rect = .{ .x = c.x + pad, .y = c.y + pad + h + pad / 2, .w = 120 * f.scale, .h = h };
-        if (try zui.widgets.button(f, @src(), button, "Click me", .{ .kind = .primary })) app.clicks += 1;
+        // A column, padded from the window's edges: the text, then the
+        // button, each as big as its content (`labelContent`,
+        // `buttonContent`). `solve` places them in `f.content`: the
+        // window less its title bar, when zui draws one.
+        const pad = f.theme.spacing.xl * f.scale;
+        var l: zui.layout.Layout = .init(f.arena);
+        const column = try l.node(.none, .{ .dir = .column, .padding = .all(pad), .gap = pad });
+        const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{}) });
+        const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
+        l.solve(f.content);
+
+        // Then each widget is drawn at its node's rect. `@src()` gives
+        // the button a stable identity across frames, so zui can tell
+        // it's the one pressed (and keep its hover, focus).
+        try w.label(f, l.rect(label), text, .{});
+        if (try w.button(f, @src(), l.rect(button), "Click me", .{ .kind = .primary })) app.clicks += 1;
     }
 };
 
@@ -144,8 +154,13 @@ What the code does:
   between frames (hover, focus, a text field's caret).
 - **Identity.** `@src()` names the button by its place in your code, so zui knows it's the same button from frame to
   frame. Widgets built in a loop also take a `key` option.
+- **Layout.** The text and the button are nodes of a `zui.layout.Layout`: a column with padding and a gap between
+  its children, each as big as its content (`labelContent`, `buttonContent`). `solve` places them, then each widget
+  is drawn at its node's `rect`. Rows, columns, grids and sizes that grow are in
+  [Layout](/how-it-works/text-and-frames#layout).
 - **Content.** `f.content` is where your app goes: the whole window, less the title bar when zui draws one (GNOME
   leaves that to apps; KDE and Sway draw their own).
+- **Background.** zui draws only what you build, so the window's background is the first thing drawn.
 - **Pixels.** Rectangles are in pixels. The theme's spacings and text sizes are logical, so multiply them by
   `f.scale` (2 on a HiDPI screen); `controlHeight` already does.
 - **Fonts.** Widgets draw text with `ui.faces`. zui bundles Inter (`fonts.sans`) and JetBrains Mono (`fonts.mono`)

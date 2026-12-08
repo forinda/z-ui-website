@@ -34,8 +34,8 @@ widget objects to keep in sync with the app's data.
   `ui.wake()` or `ui.post()` from another thread. It draws only the damaged area and is paced by the compositor.
 - **Widget state** (a text field's caret, a scroll offset) is kept across frames under stable IDs made from the code
   location. State a frame doesn't use is dropped.
-- **Layout:** a flexbox subset of rows and columns, with padding, gap, fixed, fit and grow sizes, and alignment.
-  Wrapped text sizes width first, then height.
+- **Layout:** a flexbox subset of rows and columns, with padding, gap, fixed, fit, grow (by weight) and percent
+  sizes, alignment, stretch and wrapping rows ([Layout](#layout)). Wrapped text sizes width first, then height.
 - **Theme:** dark and light presets whose colour tokens are tested for WCAG contrast, including a style for each
   kind of code token (keyword, string, comment...) for any code view to colour with.
 - **The semantic tree:** every widget says what it is (role, label, value, state, bounds). Tests, agents and, on Linux,
@@ -143,8 +143,126 @@ What zui leaves moving, and why:
 - **Scrolling** jumps already: zui has no smooth scrolling.
 - **The text caret** doesn't blink yet.
 
+## Layout
+
+`zui.layout` places boxes the way CSS flexbox does, for the parts that fit: build a tree of nodes in the frame's arena,
+`solve` it once, then draw each widget at `l.rect(node)`.
+
+```zig
+var l: zui.layout.Layout = .init(f.arena);
+const root = try l.node(.none, .{ .dir = .column, .width = .grow, .height = .grow, .padding = .all(8), .gap = 4 });
+// A toolbar whose buttons wrap onto more lines when the window is narrow.
+const bar = try l.node(root, .{ .width = .grow, .wrap = true, .gap = 4 });
+for (actions) |_| _ = try l.node(bar, .{ .width = .fixed(80), .height = .fixed(24) });
+// Two columns sharing the width 1:2, as tall as the rest of the window.
+const cols = try l.node(root, .{ .width = .grow, .height = .grow, .cross_align = .stretch });
+const side = try l.node(cols, .{ .width = .growBy(1) });
+const main = try l.node(cols, .{ .width = .growBy(2) });
+// A bar a quarter of its parent wide.
+_ = try l.node(root, .{ .width = .percent(25), .height = .fixed(4) });
+l.solve(.{ .x = 0, .y = 0, .w = f.width, .h = f.height });
+// Then draw each widget at its rect: l.rect(side), l.rect(main)...
+```
+
+- **Sizes**, per axis: `.fixed(px)`, `.fit` (its content and padding), `.grow` and `.growBy(weight)` (what the parent has
+  left, shared by weight, like `flex-grow`), `.percent(p)` (of the parent's size less its padding; a root's is of the
+  bounds; never smaller than its children need, unless its `min` is set lower). Each has a `min` and a `max`.
+- **Grow weights:** children grow from their fit size, the lowest size per weight first, until they even out; one that
+  reaches its `max` stops there and the rest is shared by the others, as CSS's loop for flexible lengths does. Weight 0
+  doesn't grow; a positive weight counts between 1e-6 and 1e6, so the shares never overflow.
+- **Stretch:** `cross_align = .stretch` makes `fit` children as tall as the row (as wide as the column), within their
+  `min` and `max`. Fixed and percent sizes stay.
+- **Wrap:** a row with `wrap = true` breaks its children into lines by their fit sizes. Each line then grows and
+  shrinks on its own, is aligned on its own (`main_align`), and is as tall as its tallest child; lines go one under
+  another, `gap` apart. A wrapping row's narrowest is its widest child, so it can shrink in a parent that's too small
+  and wrap instead of overflowing.
+- **Text:** widths are solved first, then heights. Lines are broken and columns stretched in the width pass, so a label
+  is asked its height at the width it ends up with.
+- **Whole pixels:** `rect` rounds edges, not sizes, so neighbours share an edge: children tile their parent with no gap
+  or overlap, whatever the weights or the lines.
+- **Bad numbers** are safe: a NaN, negative or infinite weight or percent counts as 0, a percent over 100 as 100.
+
+How it works: Clay's passes. Per axis, fit sizes from the leaves up, then grow, shrink, percents and line breaks from
+the roots down; then positions. Nodes are stored parents first, so each pass is a loop over the list, forwards or
+backwards, with no recursion.
+
+### Grid
+
+A node with `grid` puts its children on columns and rows instead of in a line, as CSS Grid does. Each child says
+which cell it takes with `cell`: its column and row (from 0), how many it spans, and how it sits there.
+
+```zig
+const L = zui.layout;
+// Labels as wide as the longest, fields taking the rest, a row of buttons across both.
+const form = try l.node(.none, .{ .width = .grow, .padding = .all(16), .gap = 12, .grid = .{
+    .columns = &.{ .fit, .fr(1) },
+    .rows = &.{ .fit, .fit, .fit },
+    .row_gap = 8,
+} });
+const name_label = try l.node(form, .{ .content = try zui.widgets.labelContent(f, "Name", .{}), .cell = .{ .alignment = .center } });
+const name = try l.node(form, .{ .height = .fixed(h), .cell = .{ .column = 1 } });
+// ...the email row the same, at .row = 1...
+const buttons = try l.node(form, .{ .main_align = .end, .gap = 8, .cell = .{ .row = 2, .column_span = 2 } });
+```
+
+- **Tracks** (`L.Track`), each column and row: `.fixed(px)`; `.fit`, sized by its cells (CSS's `auto`); `.fr(weight)`,
+  a share of what the other tracks leave (CSS's `fr`). Each has a `min` and a `max` in pixels. No columns (or rows)
+  is one `fit` one.
+- **Gaps:** `gap` between columns, `grid.row_gap` between rows (`gap` too when unset).
+- **Cells** (`L.Cell`): `column`, `row`, `column_span`, `row_span`, and `justify` (across the columns) and `alignment`
+  (across the rows): `start`, `center`, `end` or `stretch` (the default). Stretch fills the area when the child's size
+  is `fit`; a `fixed` child keeps its size at the start, a `grow` child fills, and a `percent` is of the area.
+- **How tracks are sized**, after CSS's [track sizing algorithm](https://www.w3.org/TR/css-grid-2/#algo-track-sizing):
+  a `fit` track is at least its widest cell's minimum (a label's longest word) and wants its widest cell's fit size; an
+  `fr` track is at least its cells' minimum (CSS's `minmax(auto, 1fr)`). A cell spanning several tracks adds what they
+  lack, spread evenly over the `fit` tracks it covers, or by weight over the `fr` ones if it covers any; cells over
+  fewer tracks go first. Once the grid's size is known, `fit` tracks grow toward what their cells want, then the `fr`
+  tracks share the rest by weight, a track already over its share keeping its size. In a grid sized `fit` on an axis
+  (CSS's indefinite size) an `fr` track first grows to its cells' fit size, as a `fit` track does, and only the room
+  past that (the grid's `min`, a stretch) is shared by weight; a sized grid shares it all by weight, as CSS does.
+- **Text in a cell** is measured at its column's width, or its span's: columns are sized in the width pass and rows in
+  the height pass, as everything else is.
+- **Whole pixels:** track edges are worked out once and every cell uses them, so cells tile the grid.
+- **Bad input is clamped:** a cell past the last column or row goes on it, a span of 0 is 1 and a span past the end
+  stops there; NaN, negative or infinite fractions count as 0, a positive one between 1e-6 and 1e6, a NaN gap as 0; at most `max_tracks` (1000) a side.
+
+The [form example](/guide/examples#form) is a grid.
+
+### Laying out an app
+
+The [examples](/guide/examples) are all laid out this way. A frame builds its nodes, solves them in `f.content` (the
+window less zui's title bar), then draws each widget at its node's `rect`:
+
+```zig
+var l: zui.layout.Layout = .init(f.arena);
+const column = try l.node(.none, .{ .dir = .column, .padding = .all(pad), .gap = pad });
+const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{}) });
+const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
+l.solve(f.content);
+try w.label(f, l.rect(label), text, .{});
+if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
+```
+
+- **Sizing widgets:** text and buttons have content sizes (`labelContent`, `buttonContent`; `fixedContent` for any
+  size). One-line controls (fields, checkboxes, sliders) take `.height = .fixed(w.controlHeight(f))` and a width of
+  their own, often `.grow`.
+- **A layout a region:** a container widget (`split`, `beginPanel`, `beginDialog`, `beginPopup`) gives the rect inside
+  it once it's drawn, so what goes in it gets a `Layout` of its own, solved in that rect. The
+  [widgets example](/guide/examples#widgets) has one for the window (menu bar, panes, status bar), one per pane, one
+  in the dialog and one in the popup.
+- **Regions that may shrink:** a `grow` node is at least as big as what it holds, as CSS's `min-height: auto`. Give it
+  `min = 0` (`.{ .kind = .grow, .min = 0 }`) when it should shrink instead, so a status bar under a long list stays in
+  the window; then leave out what falls past the region's edge (the todo example cuts its list).
+- **Built after:** widgets report what happened when they're drawn, after the layout was solved. A list a widget
+  grows in this frame (an item added) has more items than nodes: draw the ones with nodes; zui builds a frame that took
+  input again before showing it, and the new one shows there.
+- **Placed by hand:** what's sized only once it's built, such as an expander opening (its height animates), and
+  what sits over another widget, such as a badge on a button.
+
 ## Specs
 
+- [CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/) (wrap, `flex-grow`, `align-items: stretch`)
+- [CSS Grid Layout Level 2](https://www.w3.org/TR/css-grid-2/) (track sizing, `fr`, spans, `justify-self`/`align-self`)
 - [CSS Easing Functions: cubic Bézier](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions),
   [critical damping](https://en.wikipedia.org/wiki/Damping#Critical_damping_(%CE%B6_=_1))
 - [UAX #29 Text Segmentation](https://www.unicode.org/reports/tr29/), [UAX #14 Line Breaking](https://www.unicode.org/reports/tr14/),
@@ -155,7 +273,19 @@ What zui leaves moving, and why:
 - Kerning and ligatures, but no complex-script shaping (Arabic joining, Indic reordering).
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
-- Layout has no wrapping of children onto a next line, and no percentages.
+- Layout: only rows wrap (a wrapping column would need heights before widths; use a grid for two dimensions).
+  Wrapped lines are packed at the start, with no `align-content`. Shrinking takes from the largest child first, not by
+  weight. A percent of a `fit` parent is of the size its content gave it.
+- Grid: cells go only where they say: no auto-placement and no implicit tracks (a cell past the end goes on the last
+  track). A spanning cell's minimum and wanted size are spread in one step each, where CSS has one per kind of size. In
+  a `fit` grid an `fr` track is its cells' fit size, not a share of the largest (CSS sizes every `fr` track to the
+  largest's share); only room past that is shared by weight. With no `fr` tracks, `fit` tracks don't
+  stretch to fill the grid, and tracks always start at its content edge (no `justify-content`/`align-content`). No
+  named lines or areas, `repeat()`, `minmax()` beyond a track's `min`/`max`, or subgrid.
+- Layout in apps: one tree can't span a container widget (a panel, a dialog, a popup), since the widget gives its
+  inside only once drawn; a widget whose size is known only after it's built (an expander) is placed by hand; a
+  popup's size is given before its contents are laid out. A widget's text is given twice, to its content size and to
+  the widget.
 - The app's timers, fds and posts are heard only in a frame built: a minimized window gets none from the compositor,
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.

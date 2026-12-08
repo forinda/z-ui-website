@@ -45,12 +45,17 @@ on, its minimum and its criterion:
 | `accent` | `background`, `surface`, `control`, `selection_unfocused` | 4.5:1 | 1.4.3 | links, a palette's matched letters, focus rings, tab underlines, a slider's fill on its track |
 | `on_accent` | `accent` | 4.5:1 | 1.4.3 | a primary button's label, a lit menu row, a checked box's tick |
 | `invalid` | `background`, `surface` | 4.5:1 | 1.4.3 | an error's message, an invalid field's outline |
+| `warning` | `background`, `surface` | 3:1 | 1.4.11 | a warning info bar's icon and edge |
 | `caret` | `background`, `surface`, `selection`, `selection_unfocused` | 3:1 | 1.4.11 | the caret at the end of text |
 | `border` | `background`, `surface` | 3:1 | 1.4.11 | fields, unchecked boxes, panels, separators |
 | `scrollbar`, `scrollbar_hot` | `background`, `surface` | 3:1 | 1.4.11 | scrollbar thumbs, at rest and under the pointer |
 | every `syntax` colour | `background` | 4.5:1 | 1.4.3 | code: `keyword`, `function`, `type`, `variable`, `constant`, `string`, `number`, `comment`, `operator`, `punctuation`, `property`, `tag`, `attribute`, `namespace`, `macro`, `escape`, `label`, `error`, `heading`, `emphasis`, `strong`, `link`, `literal` |
 
 That is 28 pairs of colour roles and 23 syntax colours, 51 checks in all.
+
+`warning` is optional (`?Color`). A theme that names none, a `Colors` literal written without it, say, uses its accent
+for warnings: the accent is already checked as text, so a literal that passed the audit still does. Read the colour
+in use with `colors.warningColor()`.
 
 ### Checking a pack
 
@@ -195,13 +200,93 @@ Applying it twice changes nothing more. A pack can also set `level = .aaa` itsel
 ![zui's controls in high contrast, dark: white text on black, a light blue accent, grey borders](/themes/controls-high-contrast-dark.png)
 ![zui's controls in high contrast, light: black text on white, a dark blue accent, dark grey borders](/themes/controls-high-contrast-light.png)
 
+## Styles and scoped themes
+
+A destructive button, a sidebar in a deeper tone, a denser table: one widget or one part of the window can differ
+from the theme without a theme of its own.
+
+A **style** (`zui.Style`) overrides some of the theme's tokens and leaves the rest. The controls take one in their
+options:
+
+```zig
+// A destructive button: a primary button whose accent is red.
+const red: zui.Color = if (f.theme.scheme == .dark) .hex(0xf38ba8) else .hex(0xa00c2c);
+if (try w.button(f, @src(), rect, "Delete", .{ .kind = .primary, .style = .{ .colors = .{ .accent = red } } })) delete();
+
+// A sidebar in a deeper tone: the panel's style holds for every widget built in it. Chosen by scheme, as the red
+// above, so the theme's text still reads on it.
+const deep: zui.Color = if (f.theme.scheme == .dark) .hex(0x11111b) else .hex(0xdce0e8);
+const side = try w.beginPanel(f, rect, .{ .title = "Files", .style = .{ .colors = .{ .surface = deep } } });
+// ... the sidebar's widgets ...
+w.endPanel(f);
+```
+
+A style has:
+
+- **`colors`:** any colour role (`text`, `control`, `accent`, `border`…), each optional.
+- **`radius`:** the corner radius, in logical pixels.
+- **`padding`:** the space inside fields and panels and around rows.
+- **`text_size`:** the size of body text.
+
+Each size sets the middle step of its scale: `radius` sets `radii.md`, `padding` sets `spacing.md` and `text_size`
+sets `text.body`. The other steps keep their ratio to it, so a small radius is still half the medium one and a
+title is still larger than body text.
+
+Buttons, checkboxes, switches, radios, sliders, number and text fields, text areas, tabs, lists, segmented controls,
+toggle buttons and panels take `.style`. A list's style also holds for the rows built in it. Any other widget, or a
+few widgets together, can be styled with `f.pushStyle(style)` before them and `f.popTheme()` after.
+
+A **scoped theme** draws part of the window with another theme. A light preview inside a dark app is an example:
+
+```zig
+try f.pushTheme(zui.Theme.light);
+// ... widgets drawn with the light theme ...
+f.popTheme();
+```
+
+Pushes nest: the innermost one wins, and `popTheme` puts the one before it back. A popup, menu or dialog opened
+inside a scope draws with that scope, even though it is drawn in a layer over everything else. CSS and GTK cascade
+styles into a popover the same way, and a menu opened from a red button should look like it belongs to that button.
+
+### How they work
+
+A style is a set of optional values. A widget given one pushes it at the start of its call and pops it at the end;
+a panel and a list pop theirs at `endPanel` and `end`. Pushing makes the theme the widget draws with (`f.theme`):
+the theme in effect with the style's values put over it (`Theme.styled`). Nothing is cascaded but that theme. There
+are no selectors and no rules for states like hover: a style names the same roles and sizes a theme does, so
+widgets read tokens as before, and a style works on any widget that draws from the theme.
+
+Scoped themes and styles follow the same settings as the window's theme:
+
+- **High contrast.** A scoped theme is drawn as its `highContrast()`. A style is put over the theme *before* high
+  contrast, and the result is made high contrast again. So in high contrast a style keeps its sizes and the hue of its
+  accent and error colour, raised to 7:1: the red Delete button stays red. Its neutrals (backgrounds, text, borders)
+  become high contrast's own, as Windows' contrast themes replace an app's colours.
+- **The desktop's accent.** While the theme follows the desktop (`ui.follow_system`), a scoped theme takes the
+  desktop's accent, made readable by `withAccent`. A style that names its own accent keeps it.
+- **Contrast.** In debug builds, each theme a push makes is audited as a theme (`Theme.audit`), and every pair under
+  its minimum is logged at `warn` under `core`:
+
+  ```text
+  style contrast: accent on control is 4.33:1, under 4.5:1 (WCAG 1.4.3; #b80d32 on #ccd0da)
+  ```
+
+  Each finding (a pair and its two colours) is warned of once, not every frame. A pair the enclosing theme draws in
+  the same colours is not warned of again, as it was reported with that theme. Release builds don't check.
+
+![Styles in dark, light and high contrast: a sidebar in a deeper tone with a red Delete button, beside a region in the other theme with a larger text field](/themes/styles.png)
+
 ## Limits
 
-- **Theme colours only.** The audit checks pairs of the theme's own colours. Per-widget styles and themes for part of
-  a window ([#416](https://github.com/forinda/z-ui/issues/416)) will need checking against the background they're
-  really drawn on when they arrive.
-- **High contrast changes colours only.** Line widths stay: Windows draws 2 px focus rings and borders in its
-  contrast themes; thicker lines come with styles ([#416](https://github.com/forinda/z-ui/issues/416)). Disabled
+- **A style is audited as the theme it makes.** For example, its text is checked on its own `background`. A style
+  that sets `background` on a widget that paints none is checked against a colour that isn't on screen: its text is
+  really drawn on the enclosing theme's background. After 64 findings, no more are warned of.
+- **No line widths in styles.** Borders and focus rings keep their widths. Nine widgets draw borders with widths of
+  their own, so a width in a style would need a token they all read.
+- **Layout sizes don't see a widget's style.** `content` functions (a button's size for layout) read the theme in
+  effect. Push the style around them too if its padding or text size should count.
+- **High contrast changes colours only.** Line widths stay, though Windows draws 2 px focus rings and borders in its
+  contrast themes. Styles have no line widths yet, so high contrast can't use them. Disabled
   controls stay dim, as WCAG exempts them, and the app's own colours drawn outside the theme are its to adjust
   (high contrast is on when `ui.high_contrast orelse (f.system.contrast == .high)`; a theme's `level` says only what the
   audit asks, as a pack can set `.aaa` itself).
