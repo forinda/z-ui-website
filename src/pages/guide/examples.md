@@ -45,7 +45,8 @@ zig build widgets
 ![The widgets example: a menu bar with the View menu open over a Controls sidebar of buttons, a checkbox, a switch, radios and a slider, beside tabs and a panel](/examples/widgets.png)
 
 Every widget in one window: a menu bar (**File › About…** opens a dialog, **View** toggles the theme and wrapping), a
-sidebar of controls (buttons, one with a tooltip, a disabled one, a checkbox, a switch, radios, a slider driving a
+sidebar of controls in a tone of its own (a style on its panel) (buttons, one with a tooltip, a red **Clear** button
+(a destructive one, by a style) disabled until there are presses to clear, a checkbox, a switch, radios, a slider driving a
 progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, a **Working** button showing a
 spinner and a bar of unknown length beside a ring that follows the volume, a right-click menu in the panel, and a
 status bar. The
