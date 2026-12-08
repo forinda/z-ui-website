@@ -31,6 +31,10 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 - **Keyboard:** zui reads the compositor's XKB keymap itself, with layouts, Caps Lock, key repeat, dead keys and the
   Compose key.
 - **Clipboard:** copy and paste of text. Pasting reads in the background, so a slow app never freezes the window.
+- **Primary selection:** text selected in a field is offered to other apps, and a middle click pastes theirs
+  ([primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)). It is the
+  clipboard's own code over the protocol's own objects: the same background reads, the same 64 MiB cap and UTF-8
+  cleaning, the same non-blocking writes to the app pasting.
 - **Input methods:** `text-input-v3`, for composing text (CJK, emoji pickers) at the caret.
 
 Messages from the compositor are untrusted input: every one is bounds-checked, and a malformed one is an error, never
@@ -41,7 +45,8 @@ a crash. The tests run against a fake compositor on a thread, so they need no di
 - [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell),
   [xdg-decoration](https://wayland.app/protocols/xdg-decoration-unstable-v1)
 - [fractional-scale-v1](https://wayland.app/protocols/fractional-scale-v1), [viewporter](https://wayland.app/protocols/viewporter),
-  [cursor-shape-v1](https://wayland.app/protocols/cursor-shape-v1), [text-input-v3](https://wayland.app/protocols/text-input-unstable-v3)
+  [cursor-shape-v1](https://wayland.app/protocols/cursor-shape-v1), [text-input-v3](https://wayland.app/protocols/text-input-unstable-v3),
+  [primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)
 - [XKB keymap format](https://xkbcommon.org/doc/current/keymap-text-format-v1.html)
 
 ## Limits
@@ -49,6 +54,8 @@ a crash. The tests run against a fake compositor on a thread, so they need no di
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
 - One window, one seat, one pointer and one keyboard. No touch or tablet input yet.
 - Input methods work only on compositors that offer `text-input-v3`.
+- Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
+  window.
 - Dead keys accent ASCII letters only. Compose sequences start with the Compose key.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
