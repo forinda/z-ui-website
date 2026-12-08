@@ -88,6 +88,54 @@ Without `connectDesktop` or a session bus, and off Linux, the calls return `erro
 on it, the call is sent and the bus's error reply comes later as `failed` in `f.opened`: handle both. A file that
 can't be opened here is `error.CantOpenFile`.
 
+## File dialogs
+
+An app asks the desktop for its own open, save or folder dialog (GTK's on GNOME, KDE's on Plasma) through
+`org.freedesktop.portal.FileChooser`, which also works inside a Flatpak. From a frame:
+
+```zig
+if (open_clicked) app.open_id = try f.chooseFile(.open, .{
+    .title = "Open",
+    .multiple = true,
+    .filters = &.{
+        .{ .name = "Images", .globs = &.{ "*.png", "*.jpg" }, .mimes = &.{"image/webp"} },
+        .{ .name = "All files", .globs = &.{"*"} },
+    },
+});
+if (save_clicked) app.save_id = try f.chooseFile(.save, .{ .title = "Save as", .current_name = "Untitled.txt", .current_folder = "/home/me" });
+if (folder_clicked) app.folder_id = try f.chooseFile(.folder, .{ .title = "Open folder" });
+
+for (f.chosen) |c| switch (c.result) {
+    // Absolute paths, in the frame's arena; a save's may not exist yet.
+    .chosen => if (c.id == app.open_id) {
+        for (c.paths) |path| try app.open(path);
+    } else if (c.id == app.save_id) {
+        try app.saveTo(c.paths[0]);
+    } else if (c.id == app.folder_id) {
+        try app.openFolder(c.paths[0]);
+    },
+    .cancelled => {},
+    .failed => {}, // no portal, the bus went away, or an answer zui can't take
+};
+```
+
+`chooseFile` returns an id at once; the answer comes in a later frame's `f.chosen` with that id, as an open's does in
+`f.opened`. The dialog stays up as long as the user likes, and the frame loop goes on. `.save` gives one path, which
+may not exist yet; `.open` and `.folder` give one unless `multiple` is set.
+
+**How it works.** As for opening a link: the match rule for `Request.Response` first, then `OpenFile` (with
+`directory` for `.folder`) or `SaveFile`, whose reply names the Request object; its `Response` (0 chosen, 1
+cancelled, else failed) is taken only from the portal that answered, on that path. The options go as the portal's
+`a{sv}`: `accept_label`, `multiple`, `directory`, `filters` (`a(sa(us))`: a name and its globs and MIME types),
+`current_name`, and `current_folder` as NUL-terminated bytes. A string that isn't UTF-8 without NULs, or a folder that
+isn't an absolute path, is `error.InvalidOptions`, and nothing is sent.
+
+**The answer is untrusted.** `uris` must be an array of strings, or the dialog failed. Only `file:` URIs on this
+host are taken, percent-decoded to absolute paths (as a drop's are); others are left out and logged. A sandboxed app
+gets paths under the document portal (`/run/user/<uid>/doc/…`), which are local paths too. At most 1024 paths, and
+one unless `multiple`. An answer with nothing left is `failed`, and so is one that arrives when there is no memory to
+keep its paths: a dialog is never left without an answer.
+
 ## Keeping awake
 
 While an app works (a build, an export, a video playing) it can keep the screen on and the computer from suspending,
@@ -221,6 +269,7 @@ printable ASCII up to 256 bytes (dropped otherwise). At most 16 calls wait betwe
   message format, addresses, authentication, the message bus
 - [OpenURI portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) and
   [Request](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Request.html)
+- [FileChooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html)
 - [Inhibit portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)
 - [Notification portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Notification.html)
   and the [Desktop Notifications specification](https://specifications.freedesktop.org/notification-spec/latest/)
@@ -237,6 +286,10 @@ printable ASCII up to 256 bytes (dropped otherwise). At most 16 calls wait betwe
 - Opening: the app chooser isn't tied to the window (no xdg-foreign `parent_window`), so it may open behind it, and
   the opened app gets no activation token, so it may not take focus. The allowed schemes are a fixed list; an app
   can't add its own deep-link scheme yet.
+- File dialogs: not tied to the window (no xdg-foreign `parent_window` yet), so they aren't modal to it and may open
+  behind it. No `choices` (extra checkboxes and combos), `current_filter` or `current_file`, and the filter the
+  user picked isn't reported. Only local files: a remote location the dialog offers comes back without a path and
+  is left out. Checked against a fake portal only; the live dialog on GNOME and KDE is still to be checked by hand.
 - Keeping awake: the portal only. A desktop whose portal has no Inhibit (wlroots' `xdg-desktop-portal-wlr`) holds
   nothing; Wayland's `idle-inhibit-unstable-v1` on the window would cover idle there while the window shows. A new
   reason with the same flags isn't sent.

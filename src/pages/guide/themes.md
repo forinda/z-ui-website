@@ -60,17 +60,17 @@ The same table is checked three ways; use whichever fits where your pack lives.
   both colours:
 
   ```text
-  text_muted on background is 4.48:1, under WCAG 1.4.3's 4.5:1 (#777777 on #ffffff)
+  text_muted on background is 4.48:1, under 4.5:1 (WCAG 1.4.3; #777777 on #ffffff)
   ```
 
 - **At compile time:** `comptime Theme.assertReadable(my_theme)` makes a failing theme a compile error naming the
   first pair and how many fail:
 
   ```text
-  theme: text_muted on control is 4.45:1, under WCAG 1.4.3's 4.5:1 (2 pairs fail)
+  theme: text_muted on control is 4.45:1, under 4.5:1 (WCAG 1.4.3; 2 pairs fail)
   ```
 
-- **At run time:** when `ui.theme` changes to a theme that fails (a theme loaded from a file, say), zui logs a
+- **At run time:** when the theme frames draw with (`ui.theme`, or its high-contrast form) changes to one that fails (a theme loaded from a file, say), zui logs a
   warning per failing pair under the `core` scope, in the same words as the test. It warns once per change, not
   every frame, and again if the app switches away and back.
 
@@ -162,12 +162,48 @@ does it tries the other way, and if that fails too the theme keeps its own accen
 Nothing happens without a session bus or a portal (logged at info under `portal`), and off Linux. Values from the
 bus are checked before use, and changes count only from the portal that answered.
 
+## High contrast
+
+When the desktop asks for more contrast (GNOME's Settings → Accessibility → High Contrast, which the portal passes on
+as `contrast` 1), every frame draws with `ui.theme.highContrast()` instead of the theme itself. An app can decide
+for itself, as with reduced motion:
+
+```zig
+ui.high_contrast = true; // always; false: never; null (the default): as the desktop says
+```
+
+`ui.theme` stays the app's: `f.theme` is the one drawn with, made once per theme and kept. Following the desktop's
+colours (`follow_system`) and its contrast are separate choices: an app with its own theme still gets its
+high-contrast form when the desktop asks.
+
+`highContrast` works on any theme, the presets or a pack, and keeps its scheme, spacing, radii and text sizes. What
+it changes, after Windows' contrast themes (a handful of system colours, pure black or white behind) and GNOME's
+high contrast (solid borders, no dimmed or translucent greys):
+
+- **The neutrals are zui's:** black behind a dark theme, white behind a light one, text the opposite, muted text,
+  borders and controls close to it, opaque scrollbar thumbs. Nothing is exempt.
+- **The colours keep their hue:** the theme's accent (the desktop's, when following it), error colour and syntax
+  colours are mixed toward white (dark) or black (light) until they read at 7:1, as `withAccent` does. GNOME's
+  orange stays orange; a green string stays green.
+- **The bar is higher:** the theme's `level` becomes `.aaa`, and the audit asks 7:1 for text
+  ([1.4.6 Contrast (Enhanced)](https://www.w3.org/TR/WCAG22/#contrast-enhanced), WCAG's AAA) and 4.5:1 for edges,
+  marks and the caret. WCAG has no enhanced level for non-text contrast; 4.5:1 is zui's own choice, the step above
+  1.4.11's 3:1 as 7:1 is above 4.5:1, so a field's outline or an unchecked box is as plain as text is at AA.
+
+Applying it twice changes nothing more. A pack can also set `level = .aaa` itself and be checked against the same bar.
+
+![zui's controls in high contrast, dark: white text on black, a light blue accent, grey borders](/themes/controls-high-contrast-dark.png)
+![zui's controls in high contrast, light: black text on white, a dark blue accent, dark grey borders](/themes/controls-high-contrast-light.png)
+
 ## Limits
 
 - **Theme colours only.** The audit checks pairs of the theme's own colours. Per-widget styles and themes for part of
   a window ([#416](https://github.com/forinda/z-ui/issues/416)) will need checking against the background they're
   really drawn on when they arrive.
-- **High contrast.** The desktop's high-contrast setting is read (`ui.system.contrast`) but doesn't change the theme
-  yet: a high-contrast preset comes with styles ([#416](https://github.com/forinda/z-ui/issues/416)).
+- **High contrast changes colours only.** Line widths stay: Windows draws 2 px focus rings and borders in its
+  contrast themes; thicker lines come with styles ([#416](https://github.com/forinda/z-ui/issues/416)). Disabled
+  controls stay dim, as WCAG exempts them, and the app's own colours drawn outside the theme are its to adjust
+  (high contrast is on when `ui.high_contrast orelse (f.system.contrast == .high)`; a theme's `level` says only what the
+  audit asks, as a pack can set `.aaa` itself).
 - **Contrast is not everything.** The audit measures luminance contrast only; it can't tell whether colours are told
   apart by people with colour blindness, or whether a pair is pleasant to read.
