@@ -21,8 +21,13 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 ## What there is
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
-- **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar.
-- **Text field:** a single line, with selection, word moves, clipboard and input methods.
+- **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
+  group, badge, toolbar.
+- **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
+- **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
+  at a time.
+- **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
+  blinking caret.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
 - **Workbench:** split panes with a draggable divider, tabs, panels, a status bar.
@@ -190,6 +195,46 @@ compositor's `xdg_toplevel.close` and zui's close button both queue a `close` ev
 frame callback comes), the app still hears the close at once in a frame that isn't shown; its dialog shows when the
 window can draw again. A headless window's close at the end of the time it was given is not asked: the run ends.
 
+## Text fields
+
+The text field gained what people expect of one ([#421](https://github.com/forinda/z-ui/issues/421)):
+
+```zig
+// Undo: the app keeps the history beside the text, as with the text area.
+const r = try w.textInput(f, @src(), rect, gpa, &app.name, .{ .history = &app.name_history });
+// A password: bullets on screen and for screen readers.
+_ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true, .label = "Password" });
+```
+
+- **Undo and redo.** With a `TextHistory`, Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes, as in the text area:
+  typed letters are one edit up to a space, a caret move ends one, and a paste is an edit of its own. After changing
+  the text itself, the app calls `history.clear()`.
+- **Clicks.** A double click selects the word under the pointer (or the run of spaces and punctuation there), a
+  triple click the whole line, and a fourth starts over. Two presses count as one double click when they come within
+  the desktop's double-click time (`ui.system.double_click_ms`, else 400 ms) and 3 logical pixels of each other.
+  Shift+click moves the caret and keeps the selection's other end.
+- **Caret blink.** The caret blinks at the desktop's pace (`ui.system.caret_blink` and `caret_blink_ms` from the
+  Settings portal; GTK's 1200 ms when there is no desktop): on for half, off for half. Any input shows it at once and
+  starts the blink over. After 10 s without input it holds still, as GTK's `gtk-cursor-blink-timeout` does, so an idle
+  window asks for no frames. It holds still too when the desktop turns blinking off, the window isn't focused, or text
+  is selected. The blink asks for a frame only at each change (`f.redraw_in`), never every frame. GTK 4 blinks under
+  reduced motion too (it reads only `gtk-cursor-blink`), and so does zui: turning blinking off is its own setting.
+- **Password mode.** `.password = true` hides the text as GTK's password entry does: a bullet (•) is drawn for each
+  character; the semantic tree gets the bullets as the value and the role `password_input`, which screen readers see
+  as AT-SPI's password text, so the text itself never leaves the field. Copy and cut do nothing, there is no undo
+  (no history keeps the password), word moves and a double click take the whole text (they would show where the
+  words are), and an input method's composing isn't shown; what it commits still goes in. The field never starts a
+  drag, so the text can't be dragged out.
+- **Primary selection.** As in GTK, text selected in a field or a text area (read-only too) becomes the desktop's
+  primary selection once the selection is made: at the end of a drag, after a double click or a Shift+arrow, once
+  per selection (`f.copyPrimary`). A middle click on a field pastes the primary selection where it lands and focuses
+  the field; the clipboard is left as it is. A selection still being read from another app goes in when its `paste`
+  event comes. A password field never sets the primary selection, so a password can't leave by being selected. Not in
+  a read-only area or a disabled field. The caret moves to the click point first, so a middle click inside the field's
+  own selection pastes beside it, not over it (GTK pastes over it).
+- **Shortcuts.** A focused field keeps the keys it uses from [actions](/how-it-works/widgets#actions-and-shortcuts), Ctrl+Z and Ctrl+Y
+  among them, whether or not it has a history; a password field keeps the same keys.
+
 ## Actions and shortcuts
 
 An app's commands usually show in several places: a menu, a context menu, the command palette, a shortcut. An
@@ -257,6 +302,210 @@ f.endFocusGroup();
 
 A disabled member takes no focus and is passed over. Tabs already work this way inside their strip.
 
+## Segmented controls, toggle groups and badges
+
+A segmented control chooses one of a few values on one bar, the chosen segment filled with the accent:
+
+```zig
+const spans = [_][]const u8{ "Day", "Week", "Month" };
+if (try w.segmented(f, @src(), rect, &spans, &app.span, .{ .label = "Span" })) app.reload();
+```
+
+It is a radio group drawn differently: a [focus group](#focus-groups) with one Tab stop on the chosen segment, the
+arrow keys moving and choosing at once, Home and End to the ends; a click or Space chooses. Screen readers meet a
+`radio_group` of `radio`s, as with libadwaita's `AdwToggleGroup` (its toggles are radios, checked, in a radio group).
+Tabs are for switching pages, as `AdwInlineViewSwitcher` makes its toggles tabs; `w.tabs` does that.
+
+A toggle group is a toolbar of toggle buttons on the same track, each on or off by itself:
+
+```zig
+if (try w.toggleGroup(f, @src(), rect, &.{ "Bold", "Italic", "Underline" }, &app.style, .{ .label = "Text style" })) |k|
+    app.restyle(k);
+```
+
+Tab lands on the button focused last; the arrows move the focus without changing anything, and Space, Enter or a
+click turns the focused one on or off (the [toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) and
+[toggle button](https://www.w3.org/WAI/ARIA/apg/patterns/button/) patterns). Each is a `toggle_button`, pressed
+while on: AT-SPI's toggle button with the pressed state, as GTK's `GtkToggleButton`. `w.toggleButton` is one on its
+own, drawn like a button.
+
+A badge is a count, a word or a dot set on another widget:
+
+```zig
+_ = try w.button(f, @src(), rect, "Inbox", .{});
+_ = try w.badge(f, rect, .{ .count = app.unread }, .{ .label = "unread" });
+```
+
+It sits at the right end of the rect it is given, centred in its height: the accent with its text in `on_accent`, or
+the other way round with `.on_accent` when it sits on the accent (a chosen segment, a pressed toggle, a primary
+button). Counts past `.max` (99) show as "99+". Built straight after its widget, it is read with it: its text, then
+`.label`, joins that widget's description ("Inbox", "3 unread"), so a screen reader hears the count with the control
+and not as a stray number; with `.attach = false` it is a label of its own. A dot says nothing unless `.label` says
+what it means.
+
+Every colour these draw is a pair in `Theme.pairs`: text on the control track, `on_accent` on the accent, the accent
+on the track for a chosen segment, and, new, the accent on `on_accent` for a badge over the accent. The contrast audit
+checks them all, at AAA in high contrast. On a track a segment is inset, so its focus ring, drawn around the segment,
+has the track between it and an accent fill.
+
+## Toolbars
+
+A toolbar is a row of [actions](/how-it-works/widgets#actions-and-shortcuts), with separators between groups and spacers pushing what
+follows to the right:
+
+```zig
+const acts = [_]zui.Action{
+    .{ .name = "open", .label = "Open", .shortcut = .ctrl(.o) },
+    .{ .name = "save", .label = "Save", .enabled = app.dirty },
+    .{ .name = "wrap", .label = "Wrap", .checked = app.wrap },
+};
+try w.toolbar(f, @src(), rect, &.{ .{ .action = &acts[0] }, .{ .action = &acts[1] }, .separator, .{ .action = &acts[2] } }, .{ .label = "Editor" });
+for (try zui.action.dispatch(f, &acts)) |i| app.run(acts[i].name);
+```
+
+Each button takes everything from its action: the label, whether it is enabled (a disabled one is muted and takes
+nothing), whether it is checked (a checkable action is a toggle button, filled with the accent while on) and what runs.
+A click, or Space or Enter while focused, fires the action's name; the app hears it from `action.dispatch` with its
+shortcut and the menus that run it too, and flips a toggle's state when it does. The toolbar is one Tab stop, a
+[focus group](#focus-groups) with the `toolbar` role: the arrows move the focus without running anything, Home and End
+go to the ends ([the toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/)).
+
+What fits is measured each frame. The items are laid out in order: a button as wide as its label, a separator a short
+line, a spacer nothing (it takes what is left over). Once the next item and the "…" more button would pass the width,
+that item and the rest go into the more button's menu, as menu items of the same actions, so their labels, shortcuts,
+checks and enabled state are the same there; separators between them stay, the ones at the cut go. The more button
+opens its menu with a click, Space, Enter or Down ([the menu button
+pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/)), its first item highlighted, and the focus comes
+back to it when the menu closes.
+
+Screen readers meet a `toolbar` holding only the buttons shown and the more button, which has a popup and says whether
+it is open; the hidden actions are in its menu. Until icons come ([#418](https://github.com/forinda/z-ui/issues/418))
+the buttons show text: an action without a label shows its icon's name, in the menu too.
+
+## Expanders and accordions
+
+An expander is a header row, a chevron and a title, over content it shows or hides
+([#423](https://github.com/forinda/z-ui/issues/423)):
+
+```zig
+const e = try w.beginExpander(f, @src(), header, "Advanced", &app.advanced, .{ .content_height = 80 });
+if (e.content) |r| try buildAdvanced(f, r); // only while open
+try w.endExpander(f, e);
+// What follows goes e.height below the header's top: it moves as the content opens.
+```
+
+A click on the header, or Space or Enter while it has focus, flips `app.advanced`. The content's height is the app's
+(`content_height`, logical pixels); `e.content` is where to build it, at its full height, and is null while closed. An
+accordion stacks expanders, its headers a control high:
+
+```zig
+var a = try w.beginAccordion(f, @src(), rect, &app.sections, .{ .single = true });
+if (try a.section("General", 120)) |r| try general(f, r);
+if (try a.section("Fonts", 60)) |r| try fonts(f, r);
+const height = try a.end();
+```
+
+`app.sections` is a `[]bool`, one per section. With `single`, opening a section closes the others.
+
+How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/)):
+
+- **Closed content isn't built.** It takes no input and has no nodes in the semantic tree: nothing to tab into, nothing
+  for a screen reader to find. An accordion takes every header's click and keys before it builds any section, so with
+  `single` the section being closed is never built open for a frame.
+- **For screen readers** the header is a `button`, `expandable`, `expanded` while open, that `controls` its content: a
+  `group` labelled by the header, holding the widgets built in it.
+- **Opening reveals.** The content is built at its full height and clipped to a height growing over the kit's
+  [transition](#transitions) (200 ms ease-out-quad); the part not yet shown is covered by a region that takes no input,
+  since input isn't clipped with drawing. `e.height` grows with it, so what follows slides down. The chevron turns a
+  quarter, both ways. An expander open from its first frame shows at once; under reduced motion everything snaps.
+- **Keys.** Tab goes through the headers and any open content in order. In an accordion, Down and Up move to the next
+  and previous header (wrapping), Home and End to the first and last: the pattern's optional keys.
+- **One chevron.** A list's tree rows draw the same chevron, pointing right or down (theirs doesn't turn yet).
+
+## Progress and spinners
+
+Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
+([#414](https://github.com/forinda/z-ui/issues/414)):
+
+```zig
+try w.progress(f, bar, done / total, .{ .label = "Indexing" }); // 0 to 1
+try w.progressRing(f, ring, done / total, .{ .label = "Upload" });
+// Unknown length: the results panel is busy while they load.
+try w.progress(f, bar, null, .{ .label = "Searching", .busy = results_id });
+try w.spinner(f, square, .{ .label = "Loading", .busy = results_id });
+```
+
+How it works:
+
+- **The spinner is libadwaita's.** An arc grows, shrinks and turns over a faint track (15% of the text colour), one
+  turn every 1.2 s, its ends eased as `AdwSpinner` eases them
+  ([`adw-spinner-paintable.c`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/adw-spinner-paintable.c)).
+  The line is an eighth of its size wide; it is as big as fits in its rectangle, at most 64 logical pixels. The ring is
+  drawn the same way, its arc in the accent over a track in the control colour.
+- **The bar of unknown length** moves a block a fifth of its width back and forth, one pass a second, eased at the
+  ends, like GTK's progress bar in activity mode.
+- **Frames only while they show.** A spinner asks for a frame on a 33 ms grid (about 30 a second): a few-dozen-pixel
+  arc moves at most a few pixels a step, smooth to the eye at half the frames of 60 Hz, and every spinner on the grid
+  wakes the window once. The bar's block travels its whole width each second, so it asks for every screen frame. Off
+  the window, or clipped away (scrolled out of a list), neither asks for anything, and once they aren't built the
+  window idles.
+- **Reduced motion.** The bar's block stays still in the middle. The spinner becomes a still hourglass, as GTK 4's
+  `GtkSpinner` does
+  ([gtk!10003](https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/10003)). libadwaita's `AdwSpinner` keeps spinning
+  whatever the setting (its animation ignores `gtk-enable-animations`); zui follows GTK so reduced motion shows a
+  still state.
+- **For screen readers** ([progressbar](https://www.w3.org/TR/wai-aria-1.2/#progressbar)): the bar and the ring are a
+  `progressbar` with a range of 0 to 100 and a value ("42%"); an indeterminate bar is a `progressbar` with no value,
+  and a spinner a `progressbar` with no value that is busy, as GTK's and libadwaita's spinners are. With `busy`, the
+  region the work is for (its node described before: a panel holding the spinner) is marked busy
+  ([aria-busy](https://www.w3.org/TR/wai-aria-1.2/#aria-busy)) while the work's length is unknown.
+
+## Transitions
+
+Widgets move as GNOME's do, briefly ([#413](https://github.com/forinda/z-ui/issues/413)):
+
+| What | How | Timing |
+|---|---|---|
+| Buttons, dropdowns, window controls, segments, toggle and toolbar buttons | the hover and press colour fades in and out | 200 ms ease-out-quad |
+| Checkbox | the fill and tick fade in over the outline, and back | 200 ms ease-out-quad |
+| Radio | the dot fades in, the ring takes the accent | 200 ms ease-out-quad |
+| Switch | the knob slides, the track fades to the accent | 200 ms ease-out-quad |
+| Tabs | the underline slides to the new tab | 200 ms ease-out-quad |
+| Segmented control | the accent fill slides to the new segment | 200 ms ease-out-quad |
+| Expander, accordion | the content reveals, clipped to a growing height; the chevron turns | 200 ms ease-out-quad |
+| Popups, menus, dropdown lists, the palette, tooltips | fade in, shadow and all | 200 ms ease-out-quad |
+| Toasts | each fades in as it comes | 300 ms ease-out-cubic |
+
+The timing is libadwaita's: its stylesheet gives buttons, checks and switches `$button_transition: background 200ms
+$ease-out-quad` ([`_common.scss`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/stylesheet/_common.scss)),
+and its toasts show over 300 ms of ease-out-cubic (`SHOW_DURATION` in
+[`adw-toast-overlay.c`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/adw-toast-overlay.c)). The curve
+is `zui.animate.transition`, for an app that wants to match:
+
+```zig
+// The kit's own timing, for an app's widget.
+const t = try f.animate(.of(id, @src(), 0), if (open) 1 else 0, zui.animate.transition);
+const color = theme.colors.control.mix(theme.colors.accent, t); // in linear light
+```
+
+How it works:
+
+- **Built on animated values.** Each transition is an [animated value](/how-it-works/text-and-frames#animated-values)
+  under a key of the widget's own: 0 to 1 for a colour or a fade, a place for a slide. What has just appeared starts
+  at 0 (`f.animateFrom(key, 0, 1, curve)`); anything else starts where it is.
+- **Colours mix in linear light** (`Color.mix`), as the renderer blends, so a fade looks even rather than dipping dark
+  half way.
+- **Fades are groups.** A popup fading in is drawn into an offscreen group put back at its opacity, shadow included;
+  once there it is drawn as before, with no group.
+- **Places glide, not pixels.** The tab underline and the segment fill glide through the tabs' places (1.4 is 40% of
+  the way from the second to the third), so a strip that moves or resizes takes them along at once.
+- **Input never waits.** A transition changes only what is drawn. A menu still fading in takes the click on its item;
+  a popup blocks what is beneath from its first frame.
+- **Idle stays idle.** Frames are asked for only while something moves; settled, a widget draws exactly as it did
+  before transitions, and the window asks for nothing.
+- **Reduced motion.** Under the desktop's reduced motion (or the app's `ui.reduced_motion`) everything is there at
+  once.
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs and move
@@ -269,7 +518,9 @@ A disabled member takes no focus and is passed over. Tabs already work this way 
 
 ## Limits
 
-- The text field has no undo, password masking or caret blink, and lays out left to right. The text area lays out every
+- The text field lays out left to right. A drag after a double or triple click doesn't grow the selection by words. A
+  password field doesn't tell the input method it is one (it drops the composing instead), has no "show text" button,
+  and the caret's blink timeout is GTK's 10 s, not the desktop's. The text area lays out every
   paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
   large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
@@ -280,11 +531,23 @@ A disabled member takes no focus and is passed over. Tabs already work this way 
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
-- Sliders are horizontal only. Tabs are clipped, not scrolled.
+- Sliders and progress bars are horizontal only. Tabs are clipped, not scrolled.
+- Spinners and indeterminate bars run off the frame clock, not from when they appeared: one may come in mid-turn, and
+  every spinner turns together. A region marked busy must be described before the spinner or bar.
 - Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still
   fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
-  icon set and the toolbar come ([#418](https://github.com/forinda/z-ui/issues/418),
-  [#424](https://github.com/forinda/z-ui/issues/424)). Two actions with one shortcut both fire.
+  icon set comes ([#418](https://github.com/forinda/z-ui/issues/418)). Two actions with one shortcut both fire.
+- Things fade in, never out: a popup, menu, tooltip or toast is gone the frame it closes (GTK's popovers close at
+  once too). A list's disclosure chevron and the highlight in menus don't move.
+- Segmented controls and toggle groups share their width equally and show text, not icons. A badge attaches to the
+  node described just before it: tabs, segments and list rows have no badge of their own yet, and a tooltip built
+  after the badge replaces the description it added.
+- Expanders and accordions: the app gives the content's height (nothing measures what it holds yet); closing snaps
+  the content away rather than sliding it shut, as popups close at once; the header is a button, not inside a heading
+  as the APG suggests (zui has no heading role yet); an accordion's headers are a control high.
+- Toolbars are one row, left to right, with text buttons: no vertical toolbars, no icons yet, and the
+  overflow is all or nothing past the cut (no item kept in view by priority). A frame that runs an item from the more
+  menu still says the button is expanded; `Ui.run` shows the frame built after, closed.
 - Focus groups: Left and Right don't swap in right-to-left layouts (zui has no layout direction yet); groups don't
   nest (a radio group inside a toolbar); an arrow and a Tab in the same frame move focus as if the Tab came first.
 - An app asked to confirm a close that never answers keeps its window: zui has no timeout or forced close (the
