@@ -12,6 +12,10 @@ icons and 251 aliases). An app brings its own icons two ways: an [Iconify](https
 folder of SVG files turned into Zig when the app is built, or SVG loaded while it runs, such as an icon theme a user
 installed. Both give the same `zui.Icon`, drawn the same way. zui never fetches icons from the network.
 
+::: warning Not in a release yet
+Vector icons are on main, not in a release yet: follow main to use them.
+:::
+
 ## Drawing one
 
 ```zig
@@ -83,12 +87,15 @@ defer gear.deinit();
 The same rules apply as at build time: `currentColor` takes the theme's colour, other colours are kept (a
 multi-coloured file icon stays multi-coloured), and the icon scales from its viewBox. The bytes are untrusted:
 `media.svg`'s budgets cap what a file can make, a malformed file is `error.Malformed`, too big `error.TooLarge`, and
-one using what icons can't draw is `error.Unsupported`, with the reason in `why`. Nothing panics.
+one using what icons can't draw is `error.Unsupported`, with the reason in `why`. Nothing panics. The budgets cap the
+icon's SVG, not the set: `fromIconify` parses the whole JSON set on every call, so limit the size of a set you
+didn't make before you pass it in.
 
 ::: warning Licenses
 Each set has its own license: MIT, ISC, Apache-2.0, CC BY, some GPL. zui bundles only Lucide, whose notice is in
 the notices zui gives apps to ship (`licenses/lucide.txt`). A set you add is yours to credit: the generated file's
-header names its license.
+header names its license when the set gives one. A folder of SVGs has none in its header, and an Iconify set may
+give none ("no license given"): check the source.
 :::
 
 ## How it works
@@ -96,8 +103,9 @@ header names its license.
 A generator, `tools/gen_icons.zig`, reads the set at build time. Each icon's SVG body goes in an `<svg>` with the
 set's grid (24 × 24 for Lucide) and is parsed by zui's own SVG reader, twice: once with `currentColor` black, once
 white. A shape whose colour changed is tinted when drawn; the rest keep their colours. Each shape is written as
-compact path data on the grid (`M`, `L`, `Q`, `C`, `Z` in absolute coordinates, to a thousandth) with its fill rule,
-stroke and transform (written exactly, so a tiny scale isn't rounded to 0), one `pub const` per icon. Iconify's
+compact path data on the grid (`M`, `L`, `Q`, `C`, `Z` in absolute coordinates, rounded to a thousandth) with its fill
+rule, stroke and transform. Stroke widths, miter limits, dashes and transform coefficients are written exactly, not
+rounded: a tiny scale or a hairline stroke under a big transform keeps its size. One `pub const` per icon. Iconify's
 aliases become declarations naming their icon, following a chain of up to 8 aliases; its rotations and flips are
 applied. The set's name, author, license and source go in the generated file's `//!` header on one line each: line
 breaks and other control characters in them become spaces.
@@ -118,7 +126,9 @@ list as vector paths, scaled from the grid to the size asked, and rasterized by 
 - Icons using what zui's SVG reader leaves out (masks, filters, text, images, patterns, markers) or what an icon
   can't hold (gradients, group opacity, clip paths) are skipped, never half drawn; the generator says which. A clip
   path, mask, filter or marker counts wherever it is set: as an attribute, in a `style` attribute or in a `<style>`
-  sheet. All of Lucide is drawn.
+  sheet. Group opacity and clip paths are refused even in a group past `media.svg`'s group budget, which the reader
+  drops and folds into its shapes (`svg.Document.folded`): folded, overlapping shapes would show through. All of
+  Lucide is drawn.
 - An alias chain longer than 8 steps leads nowhere: `fromIconify` gives `error.NotFound` and the generator skips the
   alias out.
 - An icon's outline is decoded once, but its paths are rasterized on every render that redraws them, not cached as

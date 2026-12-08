@@ -28,7 +28,7 @@ const fld = try w.beginField(f, @src(), rect, "Email", .{
     .show = .when_touched,
     .submitted = app.submitted,
 });
-_ = try w.textInput(f, @src(), fld.control, gpa, &app.email, .{});
+const email = try w.textInput(f, @src(), fld.control, gpa, &app.email, .{}); // its `id` focuses it on submit
 try w.endField(f, fld);
 ```
 
