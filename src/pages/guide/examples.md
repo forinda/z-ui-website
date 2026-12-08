@@ -1,6 +1,6 @@
 ---
 title: "Examples"
-description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, and a tour of every widget. What each shows and how to run it."
+description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, and a tour of every widget. What each shows and how to run it."
 group: "Start"
 order: 2
 ---
@@ -59,6 +59,24 @@ labels keep their width. It shows:
 - errors shown once a field is left or the form sent, the error summary at the top, and Send focusing the first field
   to fix.
 
+
+## signup
+
+```sh
+zig build signup
+```
+
+![The signup example on its Billing step after Create account: a row of steps at the top, Account and Plan done with checks, Billing marked with a red alert icon and underlined; a "Card number" field below, required and empty, marked "This is required." in red; "Email: ada@example.org" and "Plan: Paid" listed under it; Back and Create account buttons at the bottom right](/examples/signup.png)
+
+A sign-up in three steps: Account (email, password), Plan (free or paid) and Billing (a card), shown only for the paid
+plan. It shows:
+
+- [forms in steps](/guide/forms#forms-in-steps): each step's paths, Billing skipped by a function of the values;
+- Next checking only the step shown, Enter meaning Next, Back never checking;
+- the step indicator at the top, a step already passed clicked to go back;
+- the last step shown listing what will be sent, and Create account going to the step to fix, an empty card not
+  counted on the free plan;
+- a column laid out by `zui.layout`, the buttons pushed to the bottom by a growing spacer.
 ## widgets
 
 ```sh

@@ -186,6 +186,101 @@ field's line ("Email: Enter an email address…") is a link: a click or Enter fo
 so a screen reader announces it as it appears. It lists every error after a submit, and the server's errors always;
 otherwise it's empty and draws nothing. `w.formErrorsContent(f, &form)` sizes it for a layout.
 
+## Forms in steps
+
+Sign-ups, installers and settings wizards split one form into steps. Give `F.Options.steps` a table of steps, each
+with an id, a title, the paths it holds and, if it can be skipped, a function saying when it shows:
+
+```zig
+const Plan = enum { free, paid };
+const Signup = struct { email: Text = .empty, password: Text = .empty, plan: Plan = .free, card: Text = .empty };
+const F = zui.Form(Signup);
+
+fn paid(v: *const Signup) bool {
+    return v.plan == .paid;
+}
+
+const steps = [_]F.Step{
+    F.step("account", "Account", &.{ "email", "password" }, null),
+    F.step("plan", "Plan", &.{"plan"}, null),
+    F.step("billing", "Billing", &.{"card"}, paid), // only for the paid plan
+};
+
+var form = try F.init(gpa, .{}, .{ .rules = &rules, .steps = &steps });
+```
+
+A step's paths are checked at compile time like a field's: `"lines[].qty"` is every row's quantity, `"lines"` every
+row whole. Each frame, build the fields of `form.currentStep()` only, a [step indicator](#the-step-indicator) above
+them, and Back and Next (or, on the last step, a submit button) below:
+
+```zig
+_ = try w.stepIndicator(f, @src(), top, &form, .{});
+switch (form.currentStep()) {
+    0 => { // form.field(f, "email", ...), form.field(f, "password", ...)
+    },
+    1 => { // form.field(f, "plan", ...)
+    },
+    else => { // form.field(f, "card", ...)
+    },
+}
+if (try w.button(f, @src(), back_rect, "Back", .{})) _ = form.back(f);
+if (try w.button(f, @src(), next_rect, "Next", .{ .kind = .primary })) _ = try form.next(f);
+_ = try form.nextOnEnter(f); // after the step's widgets
+```
+
+- **`next(f)`** runs every check fresh, as `submit` does, but only errors at the current step's paths stop it. Those
+  then show, and the first gets focus. Otherwise the step is done and the next visible step is current; on the last
+  step it checks and stays.
+- **`back(f)` and `go(f, id)`** move without checking. `go` refuses a step that is hidden or doesn't exist.
+- **One move a frame.** The first `next`, `back` or `go` in a frame is the one heard; the rest give false. A double
+  click on Next moves one step, and a click with Enter in the same frame does one thing.
+- **Enter means Next** (`nextOnEnter`) on a step that isn't the last, unless the key went to a multi-line text area or
+  to something Enter presses itself: a button, a link, a step of the indicator. With Ctrl, Alt, Shift or Super held
+  it isn't Enter. On the last step Enter does nothing: sending is the button's.
+- **Submit** checks everything. If something is wrong, it goes to the earliest visible step holding an error and
+  focuses its first invalid field. That step's fields aren't built until it shows, so the focus waits for them: it
+  lands as they're built, in the same frame or the next.
+- **Hidden steps don't count.** An error at a path only hidden steps hold is left out of `errors`, `valid`, `submit`
+  and the summary: with the free plan, an empty card doesn't stop the sign-up.
+- **A step hidden while current** (the plan switched to free while on Billing) moves to the nearest visible step, the
+  one before on a tie, at the next call.
+- **The current step is a plain index**, `form.current`. Your app can keep it between runs (in `zui.Settings`), and
+  the values are one struct, so nothing typed is lost between steps. `reset` goes back to the first step.
+
+`form.steps(f)` gives each visible step's place: `index`, `id`, `title`, `current`, `done` (left with Next and free of
+errors now) and `error_count` (the paths under it with an error that shows: once it was left or a Next refused on it,
+after a submit, and a server's always).
+
+### A check that asks a server
+
+Some steps need an answer from a server before moving on: a username taken, a payment made. zui has no async checks
+yet ([E36](https://github.com/forinda/z-ui/issues/515)). Until then, ask before calling `next`, and when the answer
+comes, either call `next` or give the error with `setErrors`. A server's error at a step's path stops that step's
+Next, and it clears once the value changes.
+
+### The step indicator
+
+`w.stepIndicator(f, @src(), rect, &form, .{})` draws the visible steps in a row, each a circle, a title and a line on
+to the next:
+
+| Step | Drawn |
+|---|---|
+| done | the accent, with a check |
+| with errors | the theme's error colour, an alert icon |
+| current | the accent, with its number, the title underlined |
+| upcoming | an outline, with its number |
+
+A step before the current one can be clicked, or reached with Tab and pressed with Space or Enter, to go back to it.
+The current step and those after it take no input: going ahead is Next's, which checks. It gives true when a click
+went back.
+
+For screen readers it's a `list` of `list_item`s, not tabs. GTK's [GtkStackSwitcher](https://docs.gtk.org/gtk4/class.StackSwitcher.html)
+is a tab list because its pages can be switched freely; a form's steps can't. WAI-ARIA marks a wizard's place with
+[`aria-current="step"`](https://www.w3.org/TR/wai-aria-1.2/#aria-current), but neither
+[GTK's accessible states](https://docs.gtk.org/gtk4/enum.AccessibleState.html) nor AT-SPI have a current one, so the
+current step is `selected`. Later steps are `disabled`, steps with errors `invalid` and described "2 errors", and done
+steps described "Done".
+
 ## Reference
 
 The [zui reference](https://forinda.github.io/z-ui/) has every declaration; this is the outline.
@@ -204,6 +299,7 @@ pub fn Form(comptime T: type) type
 | `rules`, `checks`, `show` | as given to `init` |
 | `submitted` | a submit happened since `reset`: every error shows |
 | `submitting` | a submit gave true and `finish` wasn't called yet |
+| `current` | the current step's index (with steps) |
 
 **Functions**
 
@@ -226,8 +322,18 @@ pub fn Form(comptime T: type) type
 | `requires(path)` | a rule at `path` is `required` (for a label column's asterisk) |
 | `fieldsBuilt()` | this frame's fields (or the last frame's): path, label, control |
 | `F.fieldContent(f, label, control, options)` | a field's size for a layout, the message's line always there |
+| `F.step(id, title, paths, visible)` | a step holding `paths` (checked at compile time), shown while `visible` says so |
+| `currentStep()` | the current step, moved to the nearest visible one if its own is hidden |
+| `next(f)` | checks the current step; true when it had no errors (and moved on) |
+| `back(f)`, `go(f, id)` | move without checking; true when they moved |
+| `nextOnEnter(f)` | Enter pressed this frame means Next; true when it moved on |
+| `steps(f)` | the visible steps' progress (`zui.form.StepProgress`) |
 
-**Options** (`F.Options`): `rules` (`[]const F.PathRules`), `checks` (`[]const F.Check`), `show` (`.blur`).
+**Options** (`F.Options`): `rules` (`[]const F.PathRules`), `checks` (`[]const F.Check`), `show` (`.blur`), `steps`
+(`[]const F.Step`, at most `zui.form.max_steps`, 64).
+
+**Step indicator** (`w.stepIndicator(f, src, rect, form, options)`): options `style`, `key`, `label` (the list's
+name, "Steps").
 
 **Field options** (`zui.form.FieldOptions`): `key` (the row's identity; null: its indexes), `hint`, `label_rect` (the
 label beside the control, in a grid's label column).
@@ -243,5 +349,9 @@ label beside the control, in a grid's label column).
   value changed or is gone); it doesn't move with its row.
 - **Rules check text**: a number's rules see it written out (`{d}`); there are no typed rules on numbers yet.
 - **A field's id includes the form's address**: keep the form in one place (in your app's state) while it's used.
-- **Not yet:** forms in several steps (the next story), checks that wait for a server (E36), widgets chosen by a value's
-  type, and data whose shape is known only at run time (zod's `safeParse` on unknown data).
+- **Steps are skipped, not branched**: a step shows or doesn't; there are no paths that lead to different steps.
+- **At most 64 steps.** Every earlier step of the indicator is a Tab stop of its own, and the indicator is a row only
+  (no sidebar yet); a title too long for its share ends in an ellipsis.
+- **Not yet:** checks that wait for a server (E36; see [A check that asks a server](#a-check-that-asks-a-server)),
+  widgets chosen by a value's type, and data whose shape is known only at run time (zod's `safeParse` on unknown
+  data).
