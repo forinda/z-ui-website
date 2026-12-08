@@ -65,7 +65,7 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
 - **Application:** toolkit name, version, the id the registry sets.
 - **Component:** extents, position and size, the object at a point (the one on top), `Contains`, layer.
   `GrabFocus` focuses the node, as `Frame.focus` does (a spin button's inner field takes focus, not the button).
-- **Action** on what can be activated: "click" (buttons, radios, tabs, menu items, list and table rows, the
+- **Action** on what can be activated: "click" (buttons, toggle buttons, radios, tabs, menu items, list and table rows, the
   headers of columns that sort; not a table's header row), "toggle" (checkboxes, switches), "press" (comboboxes). `DoAction` clicks the node's centre through zui's own input,
   as a user would, so the widget does exactly what a click does. It answers false at once for a node that is
   disabled, clipped, off the window or covered by another node, and past 8 actions waiting in one turn. Requests
@@ -97,10 +97,12 @@ zui's roles follow WAI-ARIA, so each maps to AT-SPI as GTK 4 maps the ARIA role 
 | `button` | push button (role name "button") |
 | `checkbox` | check box |
 | `text_input` | text (single line as a state) |
+| `password_input` | password text: its text is a bullet per character, as GTK's password entry |
 | `tab_list`, `tab`, `tab_panel` | page tab list, page tab, panel |
 | `tree`, `treeitem` | tree, tree item |
 | `grid`, `row`, `gridcell` | table, table row, table cell |
 | `tooltip` | tool tip |
+| `radio_group`, `toggle_button` | grouping, toggle button (pressed while on) |
 | `scroll_view` (no ARIA role) | scroll pane |
 
 States come from the node's own (checked, selected, checkable, expanded, expandable, has popup, busy, invalid,
