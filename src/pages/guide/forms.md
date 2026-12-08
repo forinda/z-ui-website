@@ -64,7 +64,7 @@ for (form.values.links.items, 0..) |link, i| {
     try form.endField(f, row);
 }
 
-try w.formErrors(f, @src(), summary_rect, &form, .{}); // the list of problems
+try w.formErrors(f, @src(), summary_rect, &form, .{}); // optional: the list of problems at the top
 
 if (try w.button(f, @src(), send_rect, "Send", .{ .kind = .primary })) {
     if (try form.submit(f)) send(form.values); // later: form.finish()
@@ -196,6 +196,14 @@ error, those about the whole form or a field not shown first, then the fields' i
 field's line ("Email: Enter an email address…") is a link: a click or Enter focuses the field. The box is an `alert`,
 so a screen reader announces it as it appears. It lists every error after a submit, and the server's errors always;
 otherwise it's empty and draws nothing. `w.formErrorsContent(f, &form)` sizes it for a layout.
+
+The summary is optional: it's there only where you call `formErrors`. Errors inline under each field work on their
+own: the field shows its error, a screen reader hears it, and `submit` focuses the first field with one. The `signup`
+example has no summary.
+
+Without it, show errors that belong to no field on screen yourself, such as a server's "Couldn't sign up, try again
+later" at the empty path, or an error on a field that isn't built. `form.errors(f)` lists them with their paths (an
+empty path is about the whole form), so an info bar or a label above the buttons can show them.
 
 ## Forms in steps
 
