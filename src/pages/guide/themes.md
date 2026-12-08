@@ -213,8 +213,10 @@ options:
 const red: zui.Color = if (f.theme.scheme == .dark) .hex(0xf38ba8) else .hex(0xa00c2c);
 if (try w.button(f, @src(), rect, "Delete", .{ .kind = .primary, .style = .{ .colors = .{ .accent = red } } })) delete();
 
-// A sidebar in a tone of its own: the panel's style holds for every widget built in it.
-const side = try w.beginPanel(f, rect, .{ .title = "Files", .style = .{ .colors = .{ .surface = .hex(0x11111b) } } });
+// A sidebar in a deeper tone: the panel's style holds for every widget built in it. Chosen by scheme, as the red
+// above, so the theme's text still reads on it.
+const deep: zui.Color = if (f.theme.scheme == .dark) .hex(0x11111b) else .hex(0xdce0e8);
+const side = try w.beginPanel(f, rect, .{ .title = "Files", .style = .{ .colors = .{ .surface = deep } } });
 // ... the sidebar's widgets ...
 w.endPanel(f);
 ```

@@ -12,6 +12,10 @@ icons and 251 aliases). An app brings its own icons two ways: an [Iconify](https
 folder of SVG files turned into Zig when the app is built, or SVG loaded while it runs, such as an icon theme a user
 installed. Both give the same `zui.Icon`, drawn the same way. zui never fetches icons from the network.
 
+::: warning Not in a release yet
+Vector icons are on main, not in a release yet: follow main to use them.
+:::
+
 ## Drawing one
 
 ```zig
@@ -83,12 +87,15 @@ defer gear.deinit();
 The same rules apply as at build time: `currentColor` takes the theme's colour, other colours are kept (a
 multi-coloured file icon stays multi-coloured), and the icon scales from its viewBox. The bytes are untrusted:
 `media.svg`'s budgets cap what a file can make, a malformed file is `error.Malformed`, too big `error.TooLarge`, and
-one using what icons can't draw is `error.Unsupported`, with the reason in `why`. Nothing panics.
+one using what icons can't draw is `error.Unsupported`, with the reason in `why`. Nothing panics. The budgets cap the
+icon's SVG, not the set: `fromIconify` parses the whole JSON set on every call, so limit the size of a set you
+didn't make before you pass it in.
 
 ::: warning Licenses
 Each set has its own license: MIT, ISC, Apache-2.0, CC BY, some GPL. zui bundles only Lucide, whose notice is in
 the notices zui gives apps to ship (`licenses/lucide.txt`). A set you add is yours to credit: the generated file's
-header names its license.
+header names its license when the set gives one. A folder of SVGs has none in its header, and an Iconify set may
+give none ("no license given"): check the source.
 :::
 
 ## How it works

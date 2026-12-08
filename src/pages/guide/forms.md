@@ -252,8 +252,15 @@ switch (form.currentStep()) {
     },
 }
 if (try w.button(f, @src(), back_rect, "Back", .{})) _ = form.back(f);
-if (try w.button(f, @src(), next_rect, "Next", .{ .kind = .primary })) _ = try form.next(f);
-_ = try form.nextOnEnter(f); // after the step's widgets
+const progress = try form.steps(f); // the visible steps
+if (progress.len == 0 or progress[progress.len - 1].current) { // the last one shown
+    if (try w.button(f, @src(), next_rect, "Sign up", .{ .kind = .primary })) {
+        if (try form.submit(f)) send(form.values);
+    }
+} else {
+    if (try w.button(f, @src(), next_rect, "Next", .{ .kind = .primary })) _ = try form.next(f);
+    _ = try form.nextOnEnter(f); // after the step's widgets
+}
 ```
 
 - **`next(f)`** runs every check fresh, as `submit` does, but only errors at the current step's paths stop it. Those
@@ -285,6 +292,10 @@ Some steps need an answer from a server before moving on: a username taken, a pa
 yet ([E36](https://github.com/forinda/z-ui/issues/515)). Until then, ask before calling `next`, and when the answer
 comes, either call `next` or give the error with `setErrors`. A server's error at a step's path stops that step's
 Next, and it clears once the value changes.
+
+On such a step, don't call `nextOnEnter`: it calls `next` at once. Start the same request from Enter (a text field's
+`submitted`) as from the Next button, and while it's on its way, move on with neither. Keep the value you sent: when
+the answer comes and the field holds something else, don't move on with it; ask again for what it holds now.
 
 ### The step indicator
 

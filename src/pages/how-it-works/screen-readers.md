@@ -77,8 +77,8 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
   text, from the node's `range`. Setting `CurrentValue` moves a slider or number field: the widget reads the request
   in its next frame (`Frame.requestedValue`), clamps it and snaps it to its step. Progress bars and scrollbars are
   read-only.
-- **Text** (reading) on labels, text fields and text areas, documents, status messages and tooltips (other roles, a
-  button included, have none: their text is their name): `GetText`, the character count, the caret and
+- **Text** (reading) on labels, text fields and text areas, documents, status messages, alerts, tooltips and
+  comboboxes typed in (other roles, a button included, have none: their text is their name): `GetText`, the character count, the caret and
   selection (from the node's `caret`), and the character, word, sentence or line around an offset. Offsets count
   code points, as AT-SPI does, converted from zui's UTF-8 byte offsets. Offsets out of range are `InvalidArgs`,
   except `GetText`'s end: a negative end means the end of the text, and an end past it is clamped. A line too long

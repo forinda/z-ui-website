@@ -334,7 +334,7 @@ for (g.clicks) |c| switch (c.on) {
 - **Clicks.** A click on a number, the margin (the icon and bar columns) or a marker comes back as a `Click` with the
   line and what was hit. They are listed in the order of the frame's events: one pointer click a frame, plus Space or
   Enter on a focused marker. A click lands on the line that was under the pointer when it was made, even if the
-  same frame scrolls the area. What it does is the app's: the example selects the line in the area (through
+  same frame scrolls the area, as long as that line is still in view: one the frame scrolls out of view is dropped. What it does is the app's: the example selects the line in the area (through
   `TextAreaOptions.select`, which selects a range before the frame's input and scrolls it into view) and toggles a
   breakpoint. The pointer is a hand over what takes clicks. Click regions are cut to the gutter's rect: a gutter
   narrower than its columns, or a wrapped line's rows past its top or bottom, leave the text's clicks to the text.
