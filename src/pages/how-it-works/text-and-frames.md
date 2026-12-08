@@ -34,8 +34,8 @@ widget objects to keep in sync with the app's data.
   `ui.wake()` or `ui.post()` from another thread. It draws only the damaged area and is paced by the compositor.
 - **Widget state** (a text field's caret, a scroll offset) is kept across frames under stable IDs made from the code
   location. State a frame doesn't use is dropped.
-- **Layout:** a flexbox subset of rows and columns, with padding, gap, fixed, fit and grow sizes, and alignment.
-  Wrapped text sizes width first, then height.
+- **Layout:** a flexbox subset of rows and columns, with padding, gap, fixed, fit, grow (by weight) and percent
+  sizes, alignment, stretch and wrapping rows ([Layout](#layout)). Wrapped text sizes width first, then height.
 - **Theme:** dark and light presets whose colour tokens are tested for WCAG contrast, including a style for each
   kind of code token (keyword, string, comment...) for any code view to colour with.
 - **The semantic tree:** every widget says what it is (role, label, value, state, bounds). Tests, agents and, on Linux,
@@ -143,8 +143,52 @@ What zui leaves moving, and why:
 - **Scrolling** jumps already: zui has no smooth scrolling.
 - **The text caret** doesn't blink yet.
 
+## Layout
+
+`zui.layout` places boxes the way CSS flexbox does, for the parts that fit: build a tree of nodes in the frame's arena,
+`solve` it once, then draw each widget at `l.rect(node)`.
+
+```zig
+var l: zui.layout.Layout = .init(f.arena);
+const root = try l.node(.none, .{ .dir = .column, .width = .grow, .height = .grow, .padding = .all(8), .gap = 4 });
+// A toolbar whose buttons wrap onto more lines when the window is narrow.
+const bar = try l.node(root, .{ .width = .grow, .wrap = true, .gap = 4 });
+for (actions) |_| _ = try l.node(bar, .{ .width = .fixed(80), .height = .fixed(24) });
+// Two columns sharing the width 1:2, as tall as the rest of the window.
+const cols = try l.node(root, .{ .width = .grow, .height = .grow, .cross_align = .stretch });
+const side = try l.node(cols, .{ .width = .growBy(1) });
+const main = try l.node(cols, .{ .width = .growBy(2) });
+// A bar a quarter of its parent wide.
+_ = try l.node(root, .{ .width = .percent(25), .height = .fixed(4) });
+l.solve(.{ .x = 0, .y = 0, .w = f.width, .h = f.height });
+// Then draw each widget at its rect: l.rect(side), l.rect(main)...
+```
+
+- **Sizes**, per axis: `.fixed(px)`, `.fit` (its content and padding), `.grow` and `.growBy(weight)` (what the parent has
+  left, shared by weight, like `flex-grow`), `.percent(p)` (of the parent's size less its padding; a root's is of the
+  bounds). Each has a `min` and a `max`.
+- **Grow weights:** children grow from their fit size, the lowest size per weight first, until they even out; one that
+  reaches its `max` stops there and the rest is shared by the others, as CSS's loop for flexible lengths does. Weight 0
+  doesn't grow.
+- **Stretch:** `cross_align = .stretch` makes `fit` children as tall as the row (as wide as the column), within their
+  `min` and `max`. Fixed and percent sizes stay.
+- **Wrap:** a row with `wrap = true` breaks its children into lines by their fit sizes. Each line then grows and
+  shrinks on its own, is aligned on its own (`main_align`), and is as tall as its tallest child; lines go one under
+  another, `gap` apart. A wrapping row's narrowest is its widest child, so it can shrink in a parent that's too small
+  and wrap instead of overflowing.
+- **Text:** widths are solved first, then heights. Lines are broken and columns stretched in the width pass, so a label
+  is asked its height at the width it ends up with.
+- **Whole pixels:** `rect` rounds edges, not sizes, so neighbours share an edge: children tile their parent with no gap
+  or overlap, whatever the weights or the lines.
+- **Bad numbers** are safe: a NaN, negative or infinite weight or percent counts as 0, a percent over 100 as 100.
+
+How it works: Clay's passes. Per axis, fit sizes from the leaves up, then grow, shrink, percents and line breaks from
+the roots down; then positions. Nodes are stored parents first, so each pass is a loop over the list, forwards or
+backwards, with no recursion.
+
 ## Specs
 
+- [CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/) (wrap, `flex-grow`, `align-items: stretch`)
 - [CSS Easing Functions: cubic Bézier](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions),
   [critical damping](https://en.wikipedia.org/wiki/Damping#Critical_damping_(%CE%B6_=_1))
 - [UAX #29 Text Segmentation](https://www.unicode.org/reports/tr29/), [UAX #14 Line Breaking](https://www.unicode.org/reports/tr14/),
@@ -155,7 +199,9 @@ What zui leaves moving, and why:
 - Kerning and ligatures, but no complex-script shaping (Arabic joining, Indic reordering).
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
-- Layout has no wrapping of children onto a next line, and no percentages.
+- Layout: only rows wrap (a wrapping column would need heights before widths; the grid will cover two dimensions).
+  Wrapped lines are packed at the start, with no `align-content`. Shrinking takes from the largest child first, not by
+  weight. A percent of a `fit` parent is of the size its content gave it.
 - The app's timers, fds and posts are heard only in a frame built: a minimized window gets none from the compositor,
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
