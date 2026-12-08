@@ -534,7 +534,7 @@ A form field puts a label, a hint and an error message around a control
 const fld = try w.beginField(f, @src(), rect, "Email", .{
     .required = true,
     .hint = "We never share it.",
-    .@"error" = app.emailError(), // the app's check: a message or null
+    .@"error" = try zui.validate.messageOf(f, zui.validate.check(app.email.items, &email_rules)), // text or null
     .show = .when_touched,
     .submitted = app.submitted,
 });
@@ -570,8 +570,8 @@ How it works:
   marked, with its own outline and not a second one.
 - **Errors are announced.** The error's node is an `alert`: one that appears is sent as `ChildrenChanged` `add`, as an
   [info bar's](#info-bars) is, and the control's `invalid-entry` state changes with it.
-- **Validation is the app's.** zui checks nothing: the app passes what's wrong as a string, so any check (or a later
-  `zui.validate`) feeds the same option. zui decides when it shows: `.always`, or `.when_touched`, as the GNOME HIG
+- **Checking is separate.** The app passes what's wrong as a string: from [`zui.validate`](/guide/validation)'s
+  rules or any check of its own. zui decides when it shows: `.always`, or `.when_touched`, as the GNOME HIG
   and Material advise, not while someone types a first time but once the field was left or the form sent
   (`submitted`, the app's flag). After that the error follows what the app passes, so it goes as the value is fixed;
   `Ui.run` builds a frame that took input again before showing it, so the frame that shows the typing already shows
