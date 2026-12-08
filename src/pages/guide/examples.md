@@ -44,7 +44,7 @@ It shows:
 zig build form
 ```
 
-![The form example after Send: a box at the top reading "2 problems to fix" with two links, "Confirm password: Doesn't match the password." and "Link: This is required."; Name, Email, Password and Confirm password labels in a column beside their fields, two Link rows with Remove buttons, the second empty and marked "This is required." in red, an "Add a link" button, a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
+![The form example after Send: a box at the top reading "2 problems to fix" with two links, "Confirm password: Doesn't match the password." and "Link: This is required."; Name, Email, Password, Confirm password and Country labels in a column beside their fields (Country a combobox showing Kenya), two Link rows with Remove buttons, the second empty and marked "This is required." in red, an "Add a link" button, a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
 
 A form laid out by a [grid](/how-it-works/text-and-frames#grid): a column of labels as wide as the longest, a column
 of fields taking the rest, and a row of buttons spanning both. Widen the window and the fields stretch while the
@@ -58,6 +58,8 @@ labels keep their width. It shows:
   removed, each keyed by its own id;
 - errors shown once a field is left or the form sent, the error summary at the top, and Send focusing the first field
   to fix.
+- a [combobox](/how-it-works/widgets#comboboxes) for Country: typing filters the countries, Down and Enter or a
+  click pick one, and text naming no country goes when the field is left.
 
 
 ## signup

@@ -30,6 +30,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   blinking caret.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
+- **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
+  [Comboboxes](#comboboxes)).
 - **Workbench:** split panes with a draggable divider, tabs, panels, a status bar.
 - **Lists and trees:** any number of rows, only those in view built; a row of a tree is indented, with an arrow that
   opens and closes it.
@@ -524,6 +526,50 @@ How it works:
   `ChildrenChanged` `add` for it, which Orca presents for alerts. GtkInfoBar does the same (GTK sends no announcement
   for it either).
 
+## Comboboxes
+
+A combobox is a text field over a list of options that filters as you type
+([#427](https://github.com/forinda/z-ui/issues/427)): a country out of two hundred, a tag out of many. It follows
+WAI-ARIA's [editable combobox with list autocomplete](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/)
+and GTK 4's `GtkDropDown` with search. The `dropdown` stays for a short list picked without typing.
+
+```zig
+const countries = [_][]const u8{ "Ghana", "Kenya", "Rwanda", "Tanzania", "Uganda" };
+// One choice: the value is the field's text.
+const r = try w.combobox(f, @src(), rect, gpa, &app.country, &countries, .{ .label = "Country" });
+// Many: what's picked is a list of texts, shown as chips; the query is what's typed.
+const c = try w.multiSelectContent(f, app.visiting.items); // its height at a width, for layout
+const m = try w.multiSelect(f, @src(), rect2, gpa, &app.visiting, &app.query, &countries, .{ .label = "Visiting" });
+for (m.changes) |ch| app.log(ch.kind, ch.text); // .picked or .removed, the option's index or null
+```
+
+How it works:
+
+- **Filtering.** What's typed is matched against every option by `zui.text.fuzzy` (the palette's matcher, shared:
+  `fuzzy.rank`), best first, the matched letters in the accent. Typing opens the list; so does a press in the
+  closed field or on its chevron, or Alt+Down. With nothing matching, the list says "No matches".
+- **The focus stays in the field.** Down and Up move the active option (highlighted; none until you move), Page Up
+  and Page Down by a list's worth; Home, End, Left and Right stay in the text. Enter picks the active option, else an
+  option the text names (any case), else, with `allow_custom`, the text itself. Escape closes the list and keeps the
+  text; a second Escape clears it. Alt+Up closes; Tab picks nothing and moves on. A click on an option picks it.
+- **One choice.** A pick sets the text to the option's and closes the list. Without `allow_custom`, text that names
+  no option is cleared when the field is left, so the value is always an option or empty.
+- **Many.** `multiSelect` shows the picks as chips inside the field, wrapping onto more lines (the layout's flex wrap;
+  `multiSelectContent` gives the height for a width). Each chip's x removes it, and Backspace in the empty field
+  removes the last. The list stays open after a pick, its picked options checked; picking one again removes it.
+  Chips aren't focus stops: there is no chip pattern in WAI-ARIA or GTK to follow, and the keyboard reaches every
+  pick through the list and Backspace.
+- **What comes back.** `changes` lists every pick and removal of the frame, in the order they happened: a chip
+  removed by Backspace then an option picked by Enter come as both, in that order.
+- **For screen readers** the field is a combo box with a caret, so [AT-SPI](/how-it-works/screen-readers) gives it
+  editable text, and it has a popup, is expanded while the list shows and controls the list. Each option is a list
+  item named by its text (checkable and checked in a multi-select). AT-SPI has no active descendant, so the active
+  option is selected and takes the focus from the field, as Firefox and Chromium report `aria-activedescendant`: the
+  bridge sends it a focus event, and when the list hides (or nothing is active) the field gets it back. Each chip's x
+  is a "Remove Kenya" button a screen reader can press.
+- **In forms.** The values fit [zui.Form](/guide/forms) fields: a combobox edits text, a multi-select a list of texts
+  (`std.ArrayList(std.ArrayList(u8))`). The `form` example's Country is a combobox.
+
 ## Form fields
 
 A form field puts a label, a hint and an error message around a control
@@ -716,6 +762,9 @@ How it works:
 - Info bars: the buttons stay on the message's line, the message wrapping into what they leave (GTK moves them below
   on a narrow bar). No announcement API (GTK 4.14's `gtk_accessible_announce`): a bar is heard by its node appearing,
   so a message changed in place isn't announced again.
+- Comboboxes: options are text only (no icons or details beside them); chips aren't focus stops (a removal by the
+  keyboard goes through the list or Backspace); which options are picked is found by comparing texts each frame,
+  fine for hundreds; one click a frame is heard ([#534](https://github.com/forinda/z-ui/issues/534)).
 - Form fields: the hint and the error are one line each, cut with an ellipsis, and a hint isn't read while an error
   replaces it (a node has one `described_by`). Hovering a label hovers its control (a text field shows its I-beam
   there). A field without a hint grows by a line when an error comes.

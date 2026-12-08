@@ -82,8 +82,19 @@ The form owns its values: `init` copies the struct you give it, and `deinit` fre
 allocated with `form.gpa`, so give that allocator to `textInput`, and use it when you add or remove rows
 (`form.values.links.append(form.gpa, ...)`).
 
-A value can be text, a list of rows (structs), a nested struct, or a bool, an integer, a float, an enum, or an optional
-of one. Anything else (a slice, a pointer) doesn't build.
+A value can be text, a list of texts, a list of rows (structs), a nested struct, or a bool, an integer, a float, an
+enum, or an optional of one. Anything else (a slice, a pointer) doesn't build.
+
+A combobox edits text and a multi-select a list of texts (`std.ArrayList(std.ArrayList(u8))`), so either goes in a
+field as a text field does ([Comboboxes](/how-it-works/widgets#comboboxes)):
+
+```zig
+const fld = try form.field(f, "country", .{}, rect, "Country", .{});
+_ = try w.combobox(f, @src(), fld.control, form.gpa, fld.value, &countries, .{ .label = "Country" });
+try form.endField(f, fld);
+```
+
+Rules read a list of texts as its texts joined by ", ": `required` means one picked.
 
 `form.start` is a copy of where the values began. `changed()` compares the two deeply, so typing something and then
 deleting it again makes the form clean again. `reset(null)` puts the values back to the start; `reset(values)` starts
@@ -347,7 +358,8 @@ label beside the control, in a grid's label column).
   `Ui.run` builds at once after input. `errors`, `valid` and `submit` always run them fresh.
 - **Server errors follow the path they were given.** After a row above is removed, an error at `links[1]` goes (its
   value changed or is gone); it doesn't move with its row.
-- **Rules check text**: a number's rules see it written out (`{d}`); there are no typed rules on numbers yet.
+- **Rules check text**: a number's rules see it written out (`{d}`); there are no typed rules on numbers yet. A list
+  of texts is read joined, cut at 64 bytes; there's no rule on how many are picked yet.
 - **A field's id includes the form's address**: keep the form in one place (in your app's state) while it's used.
 - **Steps are skipped, not branched**: a step shows or doesn't; there are no paths that lead to different steps.
 - **At most 64 steps.** Every earlier step of the indicator is a Tab stop of its own, and the indicator is a row only
