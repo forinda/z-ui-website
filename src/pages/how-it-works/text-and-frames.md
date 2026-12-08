@@ -81,8 +81,8 @@ A widget that wants a number to glide rather than jump asks for it every frame w
 own, the value it should end at and how to get there:
 
 ```zig
-// The switch's knob: 0 off, 1 on, sliding over 150 ms and slowing at the end.
-const t = try f.animate(.of(id, @src(), 0), if (on) 1 else 0, .eased(150, .ease_out));
+// The switch's knob: 0 off, 1 on, sliding over 200 ms and slowing at the end.
+const t = try f.animate(.of(id, @src(), 0), if (on) 1 else 0, .eased(200, .ease_out_quad));
 knob.x = off_x + (on_x - off_x) * t;
 ```
 
@@ -90,7 +90,9 @@ The curves (`zui.animate.Curve`):
 
 - `.linear(ms)`: even speed.
 - `.eased(ms, bezier)`: along a cubic Bézier, as CSS's `cubic-bezier()`: `.ease`, `.ease_in`, `.ease_out`,
-  `.ease_in_out`, or control points of the app's own (`zui.animate.Bezier`; y may overshoot).
+  `.ease_in_out`, GNOME's `.ease_out_quad` and `.ease_out_cubic`, or control points of the app's own
+  (`zui.animate.Bezier`; y may overshoot). `zui.animate.transition` is the widgets' own: 200 ms of `.ease_out_quad`
+  ([Transitions](/how-it-works/widgets#transitions)).
 - `.spring(ms)` or `.springStiffness(k)`: a critically damped spring, the fastest way back with no overshoot from rest (one retargeted while
   moving keeps its speed and can pass a target just ahead), settled
   (within 0.1% of the distance) in `ms`, or with ω = √k.
@@ -105,7 +107,8 @@ How it works:
 - **Retargeting.** A new target starts a new move from where the value is now; a spring keeps its speed, so it turns
   around smoothly.
 - **The first frame snaps.** The first time a key is asked for, it gives its target: nothing slides in from zero
-  when a window opens.
+  when a window opens. `f.animateFrom(key, from, target, curve)` starts that first frame at `from` instead, for what
+  should fade or slide in as it appears.
 - **Idle stays idle.** While it moves, `animate` asks for another frame (`f.redraw`, paced by the compositor); once
   there, it asks for nothing more.
 - **Easing as browsers do.** x is solved for the curve's parameter by Newton's method, with bisection where the
@@ -115,7 +118,7 @@ How it works:
 
 Motion can make people dizzy or sick, so desktops have a setting to cut it down. zui follows it: when motion is
 reduced, `f.animate` gives the target at once and asks for no more frames. A move already under way when the
-setting changes ends on the next frame. Widgets built on `animate` (the switch's knob) follow with nothing more to do.
+setting changes ends on the next frame. Widgets built on `animate` (every [transition](/how-it-works/widgets#transitions)) follow with nothing more to do.
 
 Where the setting comes from:
 

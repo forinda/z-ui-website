@@ -338,6 +338,51 @@ Screen readers meet a `toolbar` holding only the buttons shown and the more butt
 it is open; the hidden actions are in its menu. Until icons come ([#418](https://github.com/forinda/z-ui/issues/418))
 the buttons show text: an action without a label shows its icon's name, in the menu too.
 
+## Transitions
+
+Widgets move as GNOME's do, briefly ([#413](https://github.com/forinda/z-ui/issues/413)):
+
+| What | How | Timing |
+|---|---|---|
+| Buttons, dropdowns, window controls, segments, toggle and toolbar buttons | the hover and press colour fades in and out | 200 ms ease-out-quad |
+| Checkbox | the fill and tick fade in over the outline, and back | 200 ms ease-out-quad |
+| Radio | the dot fades in, the ring takes the accent | 200 ms ease-out-quad |
+| Switch | the knob slides, the track fades to the accent | 200 ms ease-out-quad |
+| Tabs | the underline slides to the new tab | 200 ms ease-out-quad |
+| Segmented control | the accent fill slides to the new segment | 200 ms ease-out-quad |
+| Popups, menus, dropdown lists, the palette, tooltips | fade in, shadow and all | 200 ms ease-out-quad |
+| Toasts | each fades in as it comes | 300 ms ease-out-cubic |
+
+The timing is libadwaita's: its stylesheet gives buttons, checks and switches `$button_transition: background 200ms
+$ease-out-quad` ([`_common.scss`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/stylesheet/_common.scss)),
+and its toasts show over 300 ms of ease-out-cubic (`SHOW_DURATION` in
+[`adw-toast-overlay.c`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/adw-toast-overlay.c)). The curve
+is `zui.animate.transition`, for an app that wants to match:
+
+```zig
+// The kit's own timing, for an app's widget.
+const t = try f.animate(.of(id, @src(), 0), if (open) 1 else 0, zui.animate.transition);
+const color = theme.colors.control.mix(theme.colors.accent, t); // in linear light
+```
+
+How it works:
+
+- **Built on animated values.** Each transition is an [animated value](/how-it-works/text-and-frames#animated-values)
+  under a key of the widget's own: 0 to 1 for a colour or a fade, a place for a slide. What has just appeared starts
+  at 0 (`f.animateFrom(key, 0, 1, curve)`); anything else starts where it is.
+- **Colours mix in linear light** (`Color.mix`), as the renderer blends, so a fade looks even rather than dipping dark
+  half way.
+- **Fades are groups.** A popup fading in is drawn into an offscreen group put back at its opacity, shadow included;
+  once there it is drawn as before, with no group.
+- **Places glide, not pixels.** The tab underline and the segment fill glide through the tabs' places (1.4 is 40% of
+  the way from the second to the third), so a strip that moves or resizes takes them along at once.
+- **Input never waits.** A transition changes only what is drawn. A menu still fading in takes the click on its item;
+  a popup blocks what is beneath from its first frame.
+- **Idle stays idle.** Frames are asked for only while something moves; settled, a widget draws exactly as it did
+  before transitions, and the window asks for nothing.
+- **Reduced motion.** Under the desktop's reduced motion (or the app's `ui.reduced_motion`) everything is there at
+  once.
+
 ## Highlights
 
 - **Keyboard first.** Tab and Shift+Tab move focus; Space and Enter activate; arrows move sliders and tabs and move
@@ -365,6 +410,8 @@ the buttons show text: an action without a label shows its icon's name, in the m
 - Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still
   fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
   icon set comes ([#418](https://github.com/forinda/z-ui/issues/418)). Two actions with one shortcut both fire.
+- Things fade in, never out: a popup, menu, tooltip or toast is gone the frame it closes (GTK's popovers close at
+  once too). A list's disclosure chevron and the highlight in menus don't move.
 - Segmented controls and toggle groups share their width equally and show text, not icons. A badge attaches to the
   node described just before it: tabs, segments and list rows have no badge of their own yet, and a tooltip built
   after the badge replaces the description it added.
