@@ -97,6 +97,7 @@ zui's roles follow WAI-ARIA, so each maps to AT-SPI as GTK 4 maps the ARIA role 
 | `button` | push button (role name "button") |
 | `checkbox` | check box |
 | `text_input` | text (single line as a state) |
+| `password_input` | password text: its text is a bullet per character, as GTK's password entry |
 | `tab_list`, `tab`, `tab_panel` | page tab list, page tab, panel |
 | `tree`, `treeitem` | tree, tree item |
 | `grid`, `row`, `gridcell` | table, table row, table cell |

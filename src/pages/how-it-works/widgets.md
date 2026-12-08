@@ -26,7 +26,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
-- **Text field:** a single line, with selection, word moves, clipboard and input methods.
+- **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
+  blinking caret.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
 - **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
 - **Workbench:** split panes with a draggable divider, tabs, panels, a status bar.
@@ -194,6 +195,39 @@ compositor's `xdg_toplevel.close` and zui's close button both queue a `close` ev
 frame callback comes), the app still hears the close at once in a frame that isn't shown; its dialog shows when the
 window can draw again. A headless window's close at the end of the time it was given is not asked: the run ends.
 
+## Text fields
+
+The text field gained what people expect of one ([#421](https://github.com/forinda/z-ui/issues/421)):
+
+```zig
+// Undo: the app keeps the history beside the text, as with the text area.
+const r = try w.textInput(f, @src(), rect, gpa, &app.name, .{ .history = &app.name_history });
+// A password: bullets on screen and for screen readers.
+_ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true, .label = "Password" });
+```
+
+- **Undo and redo.** With a `TextHistory`, Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes, as in the text area:
+  typed letters are one edit up to a space, a caret move ends one, and a paste is an edit of its own. After changing
+  the text itself, the app calls `history.clear()`.
+- **Clicks.** A double click selects the word under the pointer (or the run of spaces and punctuation there), a
+  triple click the whole line, and a fourth starts over. Two presses count as one double click when they come within
+  the desktop's double-click time (`ui.system.double_click_ms`, else 400 ms) and 3 logical pixels of each other.
+  Shift+click moves the caret and keeps the selection's other end.
+- **Caret blink.** The caret blinks at the desktop's pace (`ui.system.caret_blink` and `caret_blink_ms` from the
+  Settings portal; GTK's 1200 ms when there is no desktop): on for half, off for half. Any input shows it at once and
+  starts the blink over. After 10 s without input it holds still, as GTK's `gtk-cursor-blink-timeout` does, so an idle
+  window asks for no frames. It holds still too when the desktop turns blinking off, the window isn't focused, or text
+  is selected. The blink asks for a frame only at each change (`f.redraw_in`), never every frame. GTK 4 blinks under
+  reduced motion too (it reads only `gtk-cursor-blink`), and so does zui: turning blinking off is its own setting.
+- **Password mode.** `.password = true` hides the text as GTK's password entry does: a bullet (•) is drawn for each
+  character; the semantic tree gets the bullets as the value and the role `password_input`, which screen readers see
+  as AT-SPI's password text, so the text itself never leaves the field. Copy and cut do nothing, there is no undo
+  (no history keeps the password), word moves and a double click take the whole text (they would show where the
+  words are), and an input method's composing isn't shown; what it commits still goes in. The field never starts a
+  drag, so the text can't be dragged out.
+- **Shortcuts.** A focused field keeps the keys it uses from [actions](/how-it-works/widgets#actions-and-shortcuts), Ctrl+Z and Ctrl+Y
+  among them, whether or not it has a history; a password field keeps the same keys.
+
 ## Actions and shortcuts
 
 An app's commands usually show in several places: a menu, a context menu, the command palette, a shortcut. An
@@ -309,7 +343,7 @@ has the track between it and an accent fill.
 
 ## Toolbars
 
-A toolbar is a row of [actions](#actions-and-shortcuts), with separators between groups and spacers pushing what
+A toolbar is a row of [actions](/how-it-works/widgets#actions-and-shortcuts), with separators between groups and spacers pushing what
 follows to the right:
 
 ```zig
@@ -477,7 +511,9 @@ How it works:
 
 ## Limits
 
-- The text field has no undo, password masking or caret blink, and lays out left to right. The text area lays out every
+- The text field lays out left to right. A drag after a double or triple click doesn't grow the selection by words. A
+  password field doesn't tell the input method it is one (it drops the composing instead), has no "show text" button,
+  and the caret's blink timeout is GTK's 10 s, not the desktop's. The text area lays out every
   paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
   large file. Its arrow keys move through
   right-to-left text in memory order, not on screen.
