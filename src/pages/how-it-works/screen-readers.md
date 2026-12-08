@@ -109,7 +109,9 @@ zui's roles follow WAI-ARIA, so each maps to AT-SPI as GTK 4 maps the ARIA role 
 States come from the node's own (checked, selected, checkable, expanded, expandable, has popup, busy, invalid,
 read-only...) and from its role (focusable, editable, selectable). A tab shown and a row selected say selected; a
 menu item that can show a check says checkable whether it's checked or not; a submenu owner, a menu bar title and a
-dropdown say they have a popup.
+dropdown say they have a popup. A combobox typed in (one with a caret: `w.combobox`) is also editable single-line
+text with AT-SPI's Text interface, as Firefox and Chromium give an editable combobox; its active option takes the
+focus state, since AT-SPI has no active descendant.
 
 ## Relations
 
