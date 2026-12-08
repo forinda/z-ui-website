@@ -250,10 +250,13 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   a read-only area or a disabled field. The caret moves to the click point first, so a middle click inside the field's
   own selection pastes beside it, not over it (GTK pastes over it).
 - **The text at each event.** The field takes all of a frame's events before its caller sees them, so a caller that
-  acts on the field's keys in order (a combobox's Backspace, a find bar's replace) asks for `Options.texts`:
+  acts on the field's keys in order (a find bar's replace) asks for `Options.texts`:
   `Result.texts[0]` is the text before the frame and `texts[n + 1]` the text after event `n`, so `texts[n]` is what
   event `n` met. They are copies in the frame's arena, one shared by the events that left the text as it was. Off by
   default (empty).
+- **Keys of the caller's own.** A caller that edits the text on some keys itself (a combobox's Escape, its picks)
+  passes `Options.on_key`: the hook gets each key before the field acts on it, with the text as it is at that moment,
+  and says whether it took the key. Its edits and the field's typing then happen in event order.
 - **Shortcuts.** A focused field keeps the keys it uses from [actions](/how-it-works/widgets#actions-and-shortcuts), Ctrl+Z and Ctrl+Y
   among them, whether or not it has a history; a password field keeps the same keys, and a text area keeps Ctrl+Page Up and
   Ctrl+Page Down, which move its caret (a one-line field leaves them to the app, for switching tabs).
@@ -862,7 +865,9 @@ How it works:
 - **What comes back.** `changes` lists every pick and removal of the frame, in the order they happened: a chip
   removed by Backspace then an option picked by Enter come as both, in that order. Removals by Backspace and by a
   chip's x are taken in event order too: a Backspace removes a chip only if the query was empty at that very key,
-  so of two Backspaces in one frame, the first emptying the query, the second takes a chip.
+  so of two Backspaces in one frame, the first emptying the query, the second takes a chip. Escape's clear and a
+  pick happen in key order with typing too: Escape then Backspace removes a chip, and text typed after a pick or an
+  Escape stays.
 - **For screen readers** the field is a combo box with a caret, so [AT-SPI](/how-it-works/screen-readers) gives it
   editable text, and it has a popup, is expanded while the list shows and controls the list. It is the widget's first
   node (a multi-select's chip buttons come after it), so a [form field](#form-fields) labels and marks the field, not a
