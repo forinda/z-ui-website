@@ -114,6 +114,104 @@ for the same flags.
 
 Without `connectDesktop`, a session bus or a portal, and off Linux, `keepAwake` holds nothing.
 
+## Notifications
+
+An app tells the user something outside its window (a build finished, a download failed) with `f.notify`, and hears
+which button they clicked in a later frame:
+
+```zig
+try f.notify(.{
+    .id = "build-done",
+    .title = "Build finished",
+    .body = "3 warnings",
+    .icon = "dialog-information", // an icon theme name; none is the app's
+    .priority = .normal, // low, normal, high, urgent
+    .default_action = "show", // a click on the notification itself
+    .buttons = &.{.{ .label = "Open log", .action = "open-log" }},
+});
+
+for (f.notification_actions) |*a| {
+    if (std.mem.eql(u8, a.id(), "build-done") and std.mem.eql(u8, a.name(), "open-log")) openLog();
+}
+
+try f.withdraw("build-done"); // gone from the screen; its actions no longer heard
+```
+
+The id is the app's: sending the same id again replaces the notification, and `withdraw` takes it away. Each action
+comes once, in the next frame `run` builds (the action wakes the loop), with the id it was picked on. A notification
+is checked before anything is sent (`InvalidNotification`): ids, action names and labels up to 64 bytes, a title up
+to 256, a body up to 4096, at most 3 buttons (what GNOME shows), and no button named `default`. Without
+`connectDesktop`, a session bus, or off Linux, `notify` and `withdraw` return `NoPortal`.
+
+**Which service.** A sandboxed app (Flatpak, seen by `/.flatpak-info`) goes through
+`org.freedesktop.portal.Notification`: `AddNotification(id, {title, body, icon: ("themed", [name]), priority,
+default-action, buttons})`, `RemoveNotification(id)` and the `ActionInvoked(id, action, parameter)` signal. An app on
+the host talks to the notification server itself, `org.freedesktop.Notifications`, because the portal doesn't work
+for it: the portal knows an app by its app id, a host process has none unless it runs in an `app-<id>-….scope` or
+registers one, and on GNOME a notification with an empty app id is dropped. The portal still answers success (its
+GNOME backend replies before gnome-shell does); gnome-shell then refuses the backend with `InvalidApp`. Checked by
+hand on GNOME 50 with xdg-desktop-portal 1.21.
+
+**How it works on the host.** `Notify(app_name, replaces_id, icon, title, body, actions, {urgency}, -1)` returns the
+server's number for the notification, which zui keeps beside the app's id: sending the id again passes it as
+`replaces_id`, `withdraw` calls `CloseNotification` with it. One withdrawn before its number came is closed when it
+does. The default action is the action key `default`; buttons are `[action, label]` pairs. Priority becomes the
+urgency hint (low 0, normal 1, high and urgent 2). The body is escaped (`&`, `<`, `>`), since servers read it as
+markup. `ActionInvoked(number, action)` becomes an action for the app's id; `NotificationClosed` forgets the
+number, so the same id later makes a new notification.
+
+**Whose signals count.** The match rule (sent before the first notification) asks the bus for the signals of
+whichever connection owns the service's name, but anyone on the bus can send us a signal directly. Signals are taken
+only from the unique name that answered our last notification, and only for a notification we sent and haven't
+withdrawn; the rest are ignored. (On GNOME the fdo name is owned by a small relay process that sends the signals on
+to the caller; gnome-shell's own broadcasts come from another name and don't match.)
+
+## Single instance
+
+An editor opens files into the window already running rather than starting a second copy. `ui.singleInstance`, called
+before the window opens, says which launch this is:
+
+```zig
+var ui = zui.Ui.init(gpa);
+defer ui.deinit();
+// The command line's files (args[1..]): relative paths, or URIs.
+if (try ui.singleInstance(init.environ_map, "io.github.me.Editor", files) == .handed_off) return;
+// The first instance: open the window and run.
+
+// In build: what later launches asked, each once.
+for (f.activations) |a| switch (a.kind) {
+    .activate => {}, // launched again with no files: the window comes to the front
+    .open => for (a.files) |path| try app.open(path), // "/abs/path", or an https/mailto URI
+    .action => try app.run(a.action, a.parameter),
+};
+```
+
+**How it works.** `singleInstance` connects to the session bus as `connectDesktop` does (it is the same connection,
+`Ui.desktop`) and asks the bus for the app id with `RequestName(id, DO_NOT_QUEUE)`. The app id is a reverse DNS
+name, which is also a valid D-Bus name.
+
+- **The name is ours:** the app is the `first` instance. It exports `org.freedesktop.Application` at the path the
+  [Desktop Entry spec](https://specifications.freedesktop.org/desktop-entry-spec/latest/dbus.html) makes from the
+  id (a leading `/`, dots as slashes, dashes as underscores: `/io/github/me/Editor`): `Activate(platform_data)`,
+  `Open(uris, platform_data)`, `ActivateAction(name, parameter, platform_data)`, plus `Introspect` and `Peer`.
+  A call is answered at once and kept for the next frame `run` builds (it wakes the loop), as `f.activations`.
+- **The name is taken:** the arguments become `file://` URIs (made absolute from this launch's working directory and
+  percent-encoded, as RFC 8089 says; an argument with `://` passes as it is) and go to the owner's `Open`, at most 64
+  a call, or `Activate` when there are none. The answer is `handed_off`: the app exits without opening a window.
+- **Anything else** (no session bus, an id that isn't one, a running instance that doesn't answer within 2 s):
+  `first`, logged at info. The app runs as an instance of its own.
+
+**Coming to the front.** The launcher (the dash, a file manager) gives a new process an xdg-activation token in
+`XDG_ACTIVATION_TOKEN`. The second launch passes it on as the `activation-token` platform data, and `run` hands it
+to the window (`xdg_activation_v1.activate` with the window's surface), so the compositor may raise and focus it.
+
+**Trust.** Any app on the session bus can call the exported object, so every call is checked before the app sees
+it: the exact signature (`InvalidArgs` otherwise), at most 64 URIs of at most 4096 bytes, `file:` URIs on this host
+only (decoded to paths), other links only with the schemes `openUri` allows (`http`, `https`, `mailto`; the rest
+are left out), action names of GAction's characters up to 64 bytes, a string parameter up to 4096 bytes, a token of
+printable ASCII up to 256 bytes (dropped otherwise). At most 16 calls wait between frames; more get
+`LimitsExceeded`. A refused call leaves nothing behind.
+
 ## Specs
 
 - [D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html): type system, marshalling,
@@ -121,7 +219,12 @@ Without `connectDesktop`, a session bus or a portal, and off Linux, `keepAwake` 
 - [OpenURI portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) and
   [Request](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Request.html)
 - [Inhibit portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)
+- [Notification portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Notification.html)
+  and the [Desktop Notifications specification](https://specifications.freedesktop.org/notification-spec/latest/)
 - [RFC 3986 § 3.1](https://www.rfc-editor.org/rfc/rfc3986#section-3.1): URI schemes
+- [Desktop Entry specification, D-Bus activation](https://specifications.freedesktop.org/desktop-entry-spec/latest/dbus.html):
+  `org.freedesktop.Application` and its object path; [RFC 8089](https://www.rfc-editor.org/rfc/rfc8089): file URIs
+- [xdg-activation-v1](https://wayland.app/protocols/xdg-activation-v1): activation tokens
 
 ## Limits
 
@@ -134,7 +237,16 @@ Without `connectDesktop`, a session bus or a portal, and off Linux, `keepAwake` 
 - Keeping awake: the portal only. A desktop whose portal has no Inhibit (wlroots' `xdg-desktop-portal-wlr`) holds
   nothing; Wayland's `idle-inhibit-unstable-v1` on the window would cover idle there while the window shows. A new
   reason with the same flags isn't sent.
+- Notifications: a themed icon name only (no image bytes or files); no action targets, sounds, categories or other
+  version 2 portal keys; the activation token a click carries isn't used, so the window isn't raised. The body is
+  escaped as markup for every server, so one without `body-markup` may show `&amp;`. At most 32 live notifications
+  have their actions heard (the oldest is forgotten past that), and 32 actions wait between frames. A Snap talks to
+  the notification server, like a host app.
+- Single instance: Linux only. The activation token is only the launcher's (`XDG_ACTIVATION_TOKEN`); a second launch
+  from a terminal has none, so the running window may not come to the front.
+  An action's parameter is kept only when it is one string. A running instance that hangs makes a second launch
+  wait 2 s, then run on its own.
 - No introspection data (`Introspectable`) from the client itself; the [AT-SPI bridge](/how-it-works/screen-readers)
-  answers a minimal one for its objects.
+  and the single-instance object answer a minimal one for their objects.
 
 API: [zui reference](https://forinda.github.io/z-ui/).

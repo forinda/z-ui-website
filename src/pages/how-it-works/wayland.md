@@ -19,7 +19,9 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
   app can tell its user what's wrong.
 - **A window:** an `xdg_toplevel` with a title, resizing, closing, and the compositor's ping. Its title bar is the
   compositor's when it offers one (xdg-decoration), zui's otherwise; moving, resizing, minimizing, maximizing and the
-  window menu are asked of the compositor, which says what it supports.
+  window menu are asked of the compositor, which says what it supports. The app can set size limits
+  (`set_min_size`, `set_max_size`), go fullscreen, and pick the size where the compositor leaves it to the app (an
+  initial size, the size after unmaximizing): [Window size and state](/guide/settings#window-size-and-state).
 - **Pixels:** shared-memory buffers, double buffered. Only the damaged area is sent, and frames are paced by the
   compositor's frame callbacks.
 - **HiDPI:** fractional scaling where the compositor supports it, with an integer scale as the fallback. Widgets work
