@@ -29,10 +29,12 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
   blinking caret.
 - **Text area:** several lines, wrapped at its width, for messages and notes.
-- **Popups:** placed next to an anchor and flipped to fit; Escape or a click outside closes them.
+- **Popups:** placed next to an anchor and flipped to fit; fitting on neither side, shrunk to the roomier side, never
+  over the anchor. Escape or a click outside closes them.
 - **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
   [Comboboxes](#comboboxes)).
-- **Workbench:** split panes with a draggable divider, tabs, panels, a status bar.
+- **Workbench:** split panes with a draggable divider, tabs (scrolling, closable and reorderable: see [Tabs](#tabs)),
+  panels, a status bar.
 - **Lists and trees:** any number of rows, only those in view built; a row of a tree is indented, with an arrow that
   opens and closes it.
 
@@ -138,6 +140,12 @@ when its item is pointed at, leaving the keyboard with its menu, or with Right o
 it; Left or Escape closes just the submenu. In a menu bar, pointing
 at another title or pressing Left and Right moves to the next menu. `contextMenu` returns a pick: `.item`, and
 `.sub` for a choice in a submenu.
+
+A menu taller than the room beside its anchor scrolls, as GTK 4's `GtkPopoverMenu` does (its items in a scrolled
+window, so a scrollbar rather than GTK 3's scroll arrows): the wheel scrolls it, a thin overlay scrollbar shows how far
+along it is, and the highlighted item is kept in view when the menu opens (a dropdown opens on its choice) and as
+Up, Down, Home and End move it. Every menu does this, being one piece: context menus, dropdowns, the menu bar's
+menus, submenus and a toolbar's more menu. The combobox's list and the palette already scroll (they are lists).
 
 From the keyboard, F10, or Alt pressed and released alone, puts the keyboard on the menu bar's first title; Left and
 Right move along, Down or Enter opens the menu, Escape goes back. A `&` in a title marks its letter: `"&File"` shows
@@ -526,6 +534,42 @@ How it works:
   `ChildrenChanged` `add` for it, which Orca presents for alerts. GtkInfoBar does the same (GTK sends no announcement
   for it either).
 
+## Tabs
+
+`w.tabs` is a strip of tabs, one chosen: a click, or Left, Right, Home and End while it has the keys. `w.tabBar` is
+the same strip saying what was closed and moved, for documents an app opens and closes
+([#432](https://github.com/forinda/z-ui/issues/432)):
+
+```zig
+const r = try w.tabBar(f, @src(), strip, app.names(), &app.doc, .{ .label = "Documents", .closable = true, .reorder = true });
+if (r.moved) |m| app.move(m.from, m.to); // `app.doc` already follows the moved tab
+// r.closed: the tabs asked closed, in order. Remove them highest first, so the indexes left still hold:
+for (app.highestFirst(r.closed)) |k| {
+    app.doc = w.tabAfterClose(app.doc, k, app.count());
+    app.remove(k);
+}
+```
+
+- **Overflow.** Tabs wider than the strip scroll, as libadwaita's `AdwTabBar` does, rather than GtkNotebook's arrow
+  buttons: nothing takes room from the tabs, and the close buttons follow `AdwTabBar` too. The wheel scrolls the
+  strip (up and down as well as sideways), and the chosen tab glides into view when it changes, its underline going
+  along. Tabs scrolled out of view stay in the semantic tree, marked clipped.
+- **Closing.** With `closable`, each tab has a close button (Lucide's x), drawn on the chosen tab and on the one under
+  the pointer. A click on it, a middle click on the tab, or Ctrl+W while the strip has the keys asks to close.
+  The strip closes nothing itself: `closed` lists the tabs asked, each once, in the order asked, and the app removes
+  them, perhaps after asking to save. `tabAfterClose` gives the tab to choose next: the one after the closed one,
+  sliding into its place, or the one before when it was the last, as `AdwTabView` does.
+- **Moving.** With `reorder`, a tab dragged along the strip moves there, a line in the accent marking where it lands
+  (the drag logic is the list's). Ctrl+Shift+Page Up and Page Down move the chosen tab, as GTK's notebook does.
+  `moved` is `{from, to}`, as a list's rows; `selected` follows, so the same tab stays chosen.
+- **In one frame.** A click and a close in the same frame both come back, in the order they came: a click on a tab
+  then Ctrl+W closes the tab just clicked. A frame has moves or closes, not both: the first kind wins. Out of memory
+  leaves `selected` as it was.
+- **For screen readers** the strip is a tab list of tabs, as before; each close button is a "Close README.md"
+  button inside its tab, there whether drawn or not, and the tabs' order is the app's, so it follows a move.
+
+The `widgets` example's Preview has a strip of document tabs that close and move.
+
 ## Comboboxes
 
 A combobox is a text field over a list of options that filters as you type
@@ -736,7 +780,13 @@ How it works:
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
-- Sliders and progress bars are horizontal only. Tabs are clipped, not scrolled.
+- Sliders and progress bars are horizontal only.
+- Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
+  wheel while dragging); no list of every tab for a crowded strip (AdwTabBar has none either; AdwTabOverview is a
+  separate view); a close and a move landing in one frame keep only the first kind; one click a frame is heard
+  ([#534](https://github.com/forinda/z-ui/issues/534)).
+- A menu's scrollbar overlays its items' right ends, as GTK's overlay scrollbars do, and can't be clicked on its track
+  to jump.
 - Spinners and indeterminate bars run off the frame clock, not from when they appeared: one may come in mid-turn, and
   every spinner turns together. A region marked busy must be described before the spinner or bar.
 - Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still

@@ -90,7 +90,8 @@ zig build widgets
 Every widget in one window: a menu bar (**File › About…** opens a dialog, **View** toggles the theme and wrapping), a
 sidebar of controls in a tone of its own (a style on its panel) (buttons, one with a tooltip, a red **Clear** button
 (a destructive one, by a style) disabled until there are presses to clear, a checkbox, a switch, radios, a slider driving a
-progress bar) beside tabs over a panel, an **Insert…** button opening a popup menu, a **Working** button showing a
+progress bar) beside tabs over a panel, a strip of document tabs that scroll, close (their x, a middle click,
+Ctrl+W) and move (drag them, or Ctrl+Shift+Page Up/Down), an **Insert…** button opening a popup menu, a **Working** button showing a
 spinner and a bar of unknown length beside a ring that follows the volume, a right-click menu in the panel, and a
 status bar. The
 **Files** tab holds a small file tree to open and close with clicks or the arrow keys, the **Notes** tab a text
