@@ -538,8 +538,8 @@ How it works:
 - Spinners and indeterminate bars run off the frame clock, not from when they appeared: one may come in mid-turn, and
   every spinner turns together. A region marked busy must be described before the spinner or bar.
 - Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still
-  fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
-  icon set comes ([#418](https://github.com/forinda/z-ui/issues/418)). Two actions with one shortcut both fire.
+  fire while a modal dialog is open (the app knows it is); action icons are a name only, not drawn yet, though
+  [vector icons](/guide/icons) exist. Two actions with one shortcut both fire.
 - Things fade in, never out: a popup, menu, tooltip or toast is gone the frame it closes (GTK's popovers close at
   once too). A list's disclosure chevron and the highlight in menus don't move.
 - Segmented controls and toggle groups share their width equally and show text, not icons. A badge attaches to the
