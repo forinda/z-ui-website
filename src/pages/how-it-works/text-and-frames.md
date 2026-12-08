@@ -30,8 +30,8 @@ widget objects to keep in sync with the app's data.
 
 - **A frame** gives the build function the window's size and scale, the input events since the last frame, a
   per-frame arena (freed in one go) and the draw list.
-- **The loop** builds a frame only when something changed: input, a resize, a timer, or `ui.wake()` from another
-  thread. It draws only the damaged area and is paced by the compositor.
+- **The loop** builds a frame only when something changed: input, a resize, a timer, one of the app's fds, or
+  `ui.wake()` or `ui.post()` from another thread. It draws only the damaged area and is paced by the compositor.
 - **Widget state** (a text field's caret, a scroll offset) is kept across frames under stable IDs made from the code
   location. State a frame doesn't use is dropped.
 - **Layout:** a flexbox subset of rows and columns, with padding, gap, fixed, fit and grow sizes, and alignment.
@@ -42,6 +42,38 @@ widget objects to keep in sync with the app's data.
   [screen readers](/how-it-works/screen-readers) read it.
 - **Headless:** the same app runs in a window with no screen. Frames go to memory, input is injected and time is
   stepped, which is how the tests run.
+
+## Timers, fds and results
+
+An app has its own things to wait for besides input: a timer, a pipe from a build, a socket to a language server, a
+search running on another thread. `ui.sources` holds them, and the loop sleeps until the soonest is due or ready, so
+an idle app still uses no CPU. Each is heard once, in the next frame built, like an event:
+
+```zig
+// Before ui.run, or from a frame through f.sources.?
+const tick = try ui.sources.addTimer(1000, true); // every second
+try ui.sources.watchFd(child_stdout, .{ .readable = true });
+
+// From a worker thread: a kind of the app's own and a 64-bit value
+// (a count, an index, a pointer to a result it allocated).
+try ui.post(.{ .kind = search_done, .value = matches });
+
+// In build:
+for (f.timers) |t| if (t == tick) app.seconds += 1;
+for (f.fds) |r| try app.readOutput(r.fd, r.ready); // read it now
+for (f.posts) |p| if (p.kind == search_done) app.matches = p.value;
+```
+
+- **Timers** run on the frame clock (`f.time_ms`), so in a headless window the test steps time and they fire at
+  exactly their beats. A repeating timer keeps its beat; firings missed while the app was busy are one.
+- **Fds** are polled without blocking each turn, and the window's `wait` sleeps on them beside the compositor's
+  socket ([poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)). One that is ready is not polled again until a
+  frame has heard it, so read it (or write it) in that frame. A hangup, an error or the fd closed while watched is
+  heard once (`ready.hangup`, `.failed`, `.closed`) and ends the watch. Unwatch before closing an fd.
+- **Posts** go into a fixed queue: a worker never allocates and never blocks for long, and `ui.post` wakes the loop.
+  A full queue is an error the worker sees (`QueueFull`), not a lost result.
+- The frame that hears any of them is built a second time without them before it is shown, as for input, so what it
+  changed shows at once.
 
 ## Animated values
 
@@ -121,6 +153,9 @@ What zui leaves moving, and why:
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
 - Layout has no wrapping of children onto a next line, and no percentages.
+- The app's timers, fds and posts are heard only in a frame built: a minimized window gets none from the compositor,
+  so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
+  and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
   starts it at rest.
 
