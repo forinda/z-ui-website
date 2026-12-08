@@ -30,7 +30,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   [Preferences and the about dialog](#preferences-and-the-about-dialog)).
 - **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
   blinking caret.
-- **Text area:** several lines, wrapped at its width, for messages and notes.
+- **Text area:** several lines, wrapped at its width, for messages and notes; styled spans, and a gutter of line numbers and markers beside it.
 - **Popups:** placed next to an anchor and flipped to fit; fitting on neither side, shrunk to the roomier side, never
   over the anchor. Escape or a click outside closes them.
 - **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
@@ -291,6 +291,50 @@ _ = try w.textArea(f, @src(), rect, gpa, &app.code, .{ .read_only = true, .spans
   kept inside its line.
 - **Damage.** A span changed on one line changes only that line's draw commands, so only that line is drawn again.
 - **Input methods.** While a preedit is shown at the caret, spans after it move past it.
+
+## Gutters
+
+A gutter numbers a text area's lines and carries the app's markers beside them
+([#454](https://github.com/forinda/z-ui/issues/454)): breakpoints, bookmarks, a version control's change bars. zui
+knows nothing of debuggers or diffs: the app says which line has what, and hears the clicks.
+
+```zig
+const opts: w.GutterOptions = .{ .label = "Breakpoints", .markers = &.{
+    .{ .line = 2, .mark = .{ .icon = zui.icons.lucide.circle }, .color = f.theme.colors.invalid, .label = "Breakpoint on line 3" },
+    .{ .line = 5, .mark = .{ .bar = .added }, .color = green },
+} };
+const gw = w.gutterWidth(f, line_count, opts);
+const area = try w.textArea(f, @src(), text_rect, gpa, &app.code, .{ .select = app.selection });
+const g = try w.gutter(f, @src(), gutter_rect, area.visible, opts);
+for (g.clicks) |c| switch (c.on) {
+    .number => app.selectLine(c.line), // passed back as `.select` next build
+    .margin, .marker => app.toggleBreakpoint(c.line),
+};
+```
+
+- **What the area reports.** `TextAreaResult.visible` lists the lines with a row in view, top to bottom. A line is a
+  logical line, the text split at `\n`, however many rows it wraps into: each has its `index`, its bytes, the window
+  y of its first row and its `rows`. With them come `count` (the text's lines), `current` (the caret's line), the row
+  height, the baseline, the scroll and the clip. It is worked out after the frame's typing and scrolling, from the same
+  layout the area draws, so a gutter built after it in the same frame matches what is on screen. Lines carry their
+  index rather than being counted, so folded lines can later be left out.
+- **Numbers** sit on a line's first row, as editors number wrapped lines, right-aligned in a column as wide as the
+  last line's number (`w.gutterWidth`, `w.gutterContent` for a layout). They are drawn at the text's size on the
+  text's baseline, so they line up whatever face draws them: `GutterOptions.faces` for a mono face's tabular digits,
+  else the theme's. The caret's line is in the text colour, the rest muted.
+- **Markers**: an icon on the line's first row, in a column left of the numbers, or a change bar right of them, over
+  every row of the line (`added`, `changed`); a `deleted` bar is a wedge on the line's top edge, where lines were taken
+  out. Colours are the caller's, else the text colour for icons and the accent, the warning and the error colour for
+  bars.
+- **Clicks.** A click on a number, the margin (the icon and bar columns) or a marker comes back as a `Click` with the
+  line and what was hit. They are listed in the order of the frame's events: one pointer click a frame, plus Space or
+  Enter on a focused marker. A click lands on the line that was under the pointer when it was made, even if the
+  same frame scrolls the area. What it does is the app's: the example selects the line in the area (through
+  `TextAreaOptions.select`, which selects a range before the frame's input and scrolls it into view) and toggles a
+  breakpoint. The pointer is a hand over what takes clicks.
+- **Screen readers.** Numbers are presentational, as in GTK's source view: the text area says which line the caret is
+  on. A marker with a `label` ("Breakpoint on line 12") is a button; all of them are one Tab stop (a focus group named
+  by `GutterOptions.label`), Up and Down between them. A marker without a label is decoration and takes no clicks.
 
 ## Actions and shortcuts
 
@@ -888,6 +932,8 @@ How it works:
 - Text area spans are visual only: screen readers don't get them as text attributes. Underlines take the primary
   font's metrics, and a wave starts at its piece's left edge, so it shifts as a span grows. A disabled area draws
   span colours as given.
+- The wheel over a gutter doesn't scroll its text area. A click on a gutter line that the same frame scrolls out of
+  view is dropped. One icon and one bar per line take clicks; more of a kind on a line are drawn only.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
