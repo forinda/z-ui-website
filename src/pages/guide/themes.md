@@ -151,12 +151,13 @@ the desktop's dark or light style and its accent colour as they change; set `ui.
 own theme. The rest is in `ui.system` (and `f.system` in a frame), every field optional because a desktop may not
 say: contrast, reduced motion (`reduceMotion()`: the portal's setting or GNOME's animations switch; animations
 follow it, see [Reduced motion](/how-it-works/text-and-frames#reduced-motion)), caret blink and its time, and the
-double-click time, which zui's title bar already uses.
+double-click time, which zui's title bar already uses. A value the portal doesn't define (a contrast or reduced
+motion other than 0 or 1) counts as no preference, as the portal says; an accent the desktop unsets leaves the theme.
 
 A desktop accent is any colour the user picked, so it may not read well on the theme. When any pair it takes part in
 (the accent on the background, surfaces, controls and selections, and text on the accent) falls under its minimum,
-zui mixes it toward white on a dark theme or black on a light one, in steps of 1/64, until all of them pass. The hue
-stays the same: GNOME's orange #ed5b00 becomes #f07c33 on dark and #983b00 on light.
+zui mixes it toward white on a dark theme or black on a light one, in steps of 1/64, until all of them pass; if none
+does it tries the other way, and if that fails too the theme keeps its own accent. The hue stays the same: GNOME's orange #ed5b00 becomes #f07c33 on dark and #983b00 on light.
 
 Nothing happens without a session bus or a portal (logged at info under `portal`), and off Linux. Values from the
 bus are checked before use, and changes count only from the portal that answered.

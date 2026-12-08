@@ -75,7 +75,7 @@ the portal, which may be showing an app chooser for as long as the user likes.
 sent. The app that handles a scheme is whatever registered for it, and some run code from the link itself
 (`javascript:`, `data:`, an IDE's or a game launcher's own scheme). A link in a document or a message is someone
 else's text, so it gets the schemes that only show a page, write a mail or open a file. A link with a space, a control
-character or bytes that aren't UTF-8 is refused too. A `file:` link opens as the file it names.
+character or bytes that aren't UTF-8 is refused too. A `file:` link opens as the file it names, written `file:///path`, `file://localhost/path` or `file:/path`.
 
 **How it works.** The first open adds a match rule for the portal's `org.freedesktop.portal.Request.Response`
 signal, sent before the call so the bus has it in place first. `OpenURI(parent_window, uri, options)` returns a
@@ -143,7 +143,7 @@ if (build_started) try f.withdraw("build-done"); // gone from the screen; its ac
 The id is the app's: sending the same id again replaces the notification, and `withdraw` takes it away. Each action
 comes once, in the next frame `run` builds (the action wakes the loop), with the id it was picked on. A notification
 is checked before anything is sent (`InvalidNotification`): ids, action names and labels up to 64 bytes, a title up
-to 256, a body up to 4096, at most 3 buttons (what GNOME shows), and no button named `default`. Without
+to 256, a body up to 4096, at most 3 buttons (what GNOME shows), no button named `default`, and no action starting with `app.` (the portal sends those to the app's exported actions, which zui doesn't have, not to `ActionInvoked`). Without
 `connectDesktop`, a session bus, or off Linux, `notify` and `withdraw` return `NoPortal`.
 
 **Which service.** A sandboxed app (Flatpak, seen by `/.flatpak-info`) goes through
@@ -199,7 +199,7 @@ name, which is also a valid D-Bus name.
   `Open(uris, platform_data)`, `ActivateAction(name, parameter, platform_data)`, plus `Introspect` and `Peer`.
   A call is answered at once and kept for the next frame `run` builds (it wakes the loop), as `f.activations`.
 - **The name is taken:** the arguments become `file://` URIs (made absolute from this launch's working directory and
-  percent-encoded, as RFC 8089 says; an argument with `://` passes as it is) and go to the owner's `Open`, at most 64
+  percent-encoded, as RFC 8089 says; an argument that is a link `openUri` allows, `http`, `https`, `mailto` or `file`, passes as it is, and anything else, `/tmp/a://b` included, is a path) and go to the owner's `Open`, at most 64
   a call, or `Activate` when there are none. The answer is `handed_off`: the app exits without opening a window.
 - **Anything else** (no session bus, an id that isn't one, a running instance that doesn't answer within 2 s):
   `first`, logged at info. The app runs as an instance of its own.

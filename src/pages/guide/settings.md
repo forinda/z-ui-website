@@ -55,7 +55,8 @@ reads an integer too. Setting a key replaces what it held, of any type; `remove`
 
 ### The file
 
-The file is `key = value` lines, a subset of [TOML](https://toml.io/en/v1.0.0): any TOML reader reads it and a person
+The file is `key = value` lines, a subset of [TOML](https://toml.io/en/v1.0.0): any TOML reader reads it (keys are TOML's dotted keys, so
+each part is nonempty and a key can't also hold others: `window` and `window.width` can't both be set, `InvalidKey`) and a person
 can fix it in a text editor, which JSON's punctuation and lack of comments make harder.
 
 ```text
