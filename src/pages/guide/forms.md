@@ -98,7 +98,9 @@ Rules read a list of texts as its texts joined by ", ": `required` means one pic
 
 `form.start` is a copy of where the values began. `changed()` compares the two deeply, so typing something and then
 deleting it again makes the form clean again. `reset(null)` puts the values back to the start; `reset(values)` starts
-again at new values (after a save, say). Both forget touched and edited state, the submit, and server errors.
+again at new values (after a save, say). Both forget touched and edited state, the submit, and server errors, and
+clear the controls' own state too (a number field's text, a caret): the fields' widgets are new, so a control inside
+the form that had the focus loses it.
 
 ## Paths
 
@@ -150,8 +152,10 @@ try form.setErrors(&.{
 ```
 
 `setErrors` replaces the server's errors with copies of these. Each one goes when its path's value changes: the form
-keeps a hash of the value at the time. A path that leads nowhere (a field the struct doesn't have) stays until the
-next `setErrors` or `reset`; one about the whole form goes when anything changes.
+keeps a hash of the value at the time. Given before `finish`, the errors are about the values the submit sent (the
+form keeps a copy of them, `sent`, until `finish`): an error at a value edited since the send is dropped at once, so a
+fix typed while the answer was on its way isn't marked wrong. A path that leads nowhere (a field the struct doesn't
+have) stays until the next `setErrors` or `reset`; one about the whole form goes when anything changes.
 
 ## Which error a field shows
 
@@ -159,7 +163,9 @@ Every error is kept (`form.errors(f)`), and a field shows its path's first, by s
 
 1. the server's (`setErrors`);
 2. the rules, then the checks;
-3. the control's own: a number field holding text that isn't a number says "This value isn't valid.".
+3. the control's own: a number field holding text that isn't a number says "This value isn't valid.". It counts only
+   while the value at the field's path is the one the field was built with, so a row removed after its fields were
+   built takes its control's error with it.
 
 An error about the whole form, and one at a path no field shows (a hidden field), count against `valid()` and
 `submit` just the same, and appear in the summary.
@@ -187,15 +193,17 @@ touched state to the row that takes its place.
 `submit(f)` checks everything, the fields not built included, and shows every error. With errors, it focuses the first
 field built with one (in the order they were built this frame, or the last frame's if none were built yet) and gives
 false. Without, it gives true, and the form is `submitting` until you call `finish()`: a second submit before then (a
-double click, or two in one frame) gives false. If the server refuses, call `setErrors` and `finish`.
+double click, or two in one frame) gives false. If the server refuses, call `setErrors`, then `finish`.
 
 ## The error summary
 
 `w.formErrors(f, @src(), rect, &form, .{})` lists the problems in a box headed "2 problems to fix": each path's first
 error, those about the whole form or a field not shown first, then the fields' in the order they were built. A
-field's line ("Email: Enter an email address…") is a link: a click or Enter focuses the field. The box is an `alert`,
-so a screen reader announces it as it appears. It lists every error after a submit, and the server's errors always;
-otherwise it's empty and draws nothing. `w.formErrorsContent(f, &form)` sizes it for a layout.
+field's line names it by its label ("Email: Enter an email address…"); a field in a list's rows adds its row's
+number, from 1 ("Link 2: This is required."), and a row inside a row both numbers, joined by a dot ("Qty 3.2: …").
+Each line is a link: a click or Enter focuses the field. The box is an `alert`, so a screen reader announces it as it
+appears. It lists every error after a submit, and the server's errors always; otherwise it's empty and draws nothing.
+`w.formErrorsContent(f, &form)` sizes it for a layout.
 
 The summary is optional: it's there only where you call `formErrors`. Errors inline under each field work on their
 own: the field shows its error, a screen reader hears it, and `submit` focuses the first field with one. The `signup`
@@ -318,6 +326,7 @@ pub fn Form(comptime T: type) type
 | `rules`, `checks`, `show` | as given to `init` |
 | `submitted` | a submit happened since `reset`: every error shows |
 | `submitting` | a submit gave true and `finish` wasn't called yet |
+| `sent` | a copy of the values that submit sent, while `submitting` |
 | `current` | the current step's index (with steps) |
 
 **Functions**
@@ -328,8 +337,8 @@ pub fn Form(comptime T: type) type
 | `F.init(gpa, values, options)` | a form starting at a copy of `values` |
 | `deinit()` | frees the values |
 | `changed()` | the values differ from the start, deeply |
-| `reset(values?)` | back to the start, or a new start; forgets touched, edited, submitted and server errors |
-| `setErrors(list)` | the server's errors, replacing the last ones |
+| `reset(values?)` | back to the start, or a new start; forgets touched, edited, submitted, server errors and the controls' own state |
+| `setErrors(list)` | the server's errors, replacing the last ones; before `finish`, about the values sent |
 | `errors(f)` | every error, by source, in the frame's arena |
 | `valid(f)` | no errors at all |
 | `errorFor(f, path, indexes)` | the error a field at `path` would show, or null |

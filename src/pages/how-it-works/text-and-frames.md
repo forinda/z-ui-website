@@ -166,7 +166,7 @@ l.solve(.{ .x = 0, .y = 0, .w = f.width, .h = f.height });
 
 - **Sizes**, per axis: `.fixed(px)`, `.fit` (its content and padding), `.grow` and `.growBy(weight)` (what the parent has
   left, shared by weight, like `flex-grow`), `.percent(p)` (of the parent's size less its padding; a root's is of the
-  bounds). Each has a `min` and a `max`.
+  bounds; never smaller than its children need, unless its `min` is set lower). Each has a `min` and a `max`.
 - **Grow weights:** children grow from their fit size, the lowest size per weight first, until they even out; one that
   reaches its `max` stops there and the rest is shared by the others, as CSS's loop for flexible lengths does. Weight 0
   doesn't grow.
