@@ -21,8 +21,9 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 ## What there is
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
-- **Controls:** button, icon button, checkbox, switch, radio, slider, progress bar, segmented control, toggle button
-  and toggle group, badge, toolbar.
+- **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
+  group, badge, toolbar.
+- **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
 - **Text field:** a single line, with selection, word moves, clipboard and input methods.
@@ -380,6 +381,44 @@ How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/a
   and previous header (wrapping), Home and End to the first and last: the pattern's optional keys.
 - **One chevron.** A list's tree rows draw the same chevron, pointing right or down (theirs doesn't turn yet).
 
+## Progress and spinners
+
+Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
+([#414](https://github.com/forinda/z-ui/issues/414)):
+
+```zig
+try w.progress(f, bar, done / total, .{ .label = "Indexing" }); // 0 to 1
+try w.progressRing(f, ring, done / total, .{ .label = "Upload" });
+// Unknown length: the results panel is busy while they load.
+try w.progress(f, bar, null, .{ .label = "Searching", .busy = results_id });
+try w.spinner(f, square, .{ .label = "Loading", .busy = results_id });
+```
+
+How it works:
+
+- **The spinner is libadwaita's.** An arc grows, shrinks and turns over a faint track (15% of the text colour), one
+  turn every 1.2 s, its ends eased as `AdwSpinner` eases them
+  ([`adw-spinner-paintable.c`](https://gitlab.gnome.org/GNOME/libadwaita/-/blob/main/src/adw-spinner-paintable.c)).
+  The line is an eighth of its size wide; it is as big as fits in its rectangle, at most 64 logical pixels. The ring is
+  drawn the same way, its arc in the accent over a track in the control colour.
+- **The bar of unknown length** moves a block a fifth of its width back and forth, one pass a second, eased at the
+  ends, like GTK's progress bar in activity mode.
+- **Frames only while they show.** A spinner asks for a frame on a 33 ms grid (about 30 a second): a few-dozen-pixel
+  arc moves at most a few pixels a step, smooth to the eye at half the frames of 60 Hz, and every spinner on the grid
+  wakes the window once. The bar's block travels its whole width each second, so it asks for every screen frame. Off
+  the window, or clipped away (scrolled out of a list), neither asks for anything, and once they aren't built the
+  window idles.
+- **Reduced motion.** The bar's block stays still in the middle. The spinner becomes a still hourglass, as GTK 4's
+  `GtkSpinner` does
+  ([gtk!10003](https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/10003)). libadwaita's `AdwSpinner` keeps spinning
+  whatever the setting (its animation ignores `gtk-enable-animations`); zui follows GTK so reduced motion shows a
+  still state.
+- **For screen readers** ([progressbar](https://www.w3.org/TR/wai-aria-1.2/#progressbar)): the bar and the ring are a
+  `progressbar` with a range of 0 to 100 and a value ("42%"); an indeterminate bar is a `progressbar` with no value,
+  and a spinner a `progressbar` with no value that is busy, as GTK's and libadwaita's spinners are. With `busy`, the
+  region the work is for (its node described before: a panel holding the spinner) is marked busy
+  ([aria-busy](https://www.w3.org/TR/wai-aria-1.2/#aria-busy)) while the work's length is unknown.
+
 ## Transitions
 
 Widgets move as GNOME's do, briefly ([#413](https://github.com/forinda/z-ui/issues/413)):
@@ -449,7 +488,9 @@ How it works:
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
-- Sliders are horizontal only. Tabs are clipped, not scrolled.
+- Sliders and progress bars are horizontal only. Tabs are clipped, not scrolled.
+- Spinners and indeterminate bars run off the frame clock, not from when they appeared: one may come in mid-turn, and
+  every spinner turns together. A region marked busy must be described before the spinner or bar.
 - Actions: a shortcut is one key with modifiers, no sequences (Ctrl+K Ctrl+S); a held key fires once; shortcuts still
   fire while a modal dialog is open (the app knows it is); action icons are a name only, drawn by nothing until the
   icon set comes ([#418](https://github.com/forinda/z-ui/issues/418)). Two actions with one shortcut both fire.
