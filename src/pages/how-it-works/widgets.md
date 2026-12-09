@@ -22,7 +22,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
-  group, badge, toolbar, color picker and color button ([color pickers](#color-pickers)).
+  group, badge, toolbar, color picker and color button ([color pickers](#color-pickers)), calendar, date field
+  and time field ([date and time pickers](#date-and-time-pickers)).
 - **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
@@ -86,8 +87,8 @@ field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alo
 `asfx` (word starts and runs of letters count for more).
 
 - **Number field:** a text field holding a number. Typing sets it, kept within its minimum and maximum; Up and Down,
-  and the wheel while it has the focus, step it. Text that isn't a number stays as typed, outlined in the theme's
-  `invalid` color, and the value waits until it's fixed. Off the keyboard the text shows the value with its decimals.
+  and the wheel while it has the focus, step it. Text that isn't a number stays as typed, marked invalid by a 2 px
+  edge in the theme's `invalid` color and the alert icon (not by colour alone), and the value waits until it's fixed. Off the keyboard the text shows the value with its decimals.
   The number field and toasts come in zui 0.3.0, like tables.
 
 ```zig
@@ -626,6 +627,63 @@ It is a 64 × 64 image of exact samples, worked out each frame in the frame's ar
 levels of the exact colour; the thumb, the preview and the value are exact. Thumbs are a ring in the text colour with
 one in the surface colour inside, so they show on any colour.
 
+## Date and time pickers
+
+A calendar picks a `w.Date` (a day of the Gregorian calendar, years 1 to 9999, no time zone), inline or in a popup
+from a date field; a time field edits a `w.Time`, hours and minutes:
+
+```zig
+_ = try w.calendar(f, @src(), rect, &app.day, .{ .today = app.today, .min = app.opens });
+_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due", .today = app.today });
+_ = try w.timeField(f, @src(), rect, &app.at, .{ .label = "Due time" });
+```
+
+The calendar shows one month: a header with Previous Year, Previous Month, the month's name, Next Month and Next Year,
+then the weekdays and six weeks; days of the months around it are empty cells. `w.calendarContent` sizes it for a
+[layout](/how-it-works/text-and-frames#layout): seven columns 36 logical pixels wide and rows 32 high. Weeks start on
+Monday, as ISO 8601 says; `.first_weekday` starts them on another day.
+
+It follows WAI-ARIA's [date picker dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/):
+the days are a [grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) with one Tab stop, the day the keyboard is on.
+
+| Key | Moves to |
+|---|---|
+| Right, Left | the next or previous day |
+| Down, Up | the same day next or last week |
+| Home, End | the first or last day of the week |
+| Page Down, Page Up | the same day next or last month, cut to the month's length (31 January → 28 February) |
+| Shift+Page Down, Shift+Page Up | the same day next or last year |
+| Enter, Space | picks the day |
+
+The month shown follows the keyboard's day. Moving picks nothing; only Enter, Space or a click does, so a calendar
+in a popup can be left with Escape and nothing changed. Keys and clicks of one frame go in the order they came: Right
+then Enter picks the next day.
+
+`.min` and `.max` bound what can be picked: days outside are dimmed and disabled, the keyboard stops at the ends, and
+the header's buttons are disabled when all of their month lies outside. Today isn't known to zui, which keeps no
+clock or time zone: the app passes it as `.today`, and its day gets a ring in the text and surface colours (seen on
+the chosen day's accent fill too) and the description "Today". Reading it from the system is
+[#572](https://github.com/forinda/z-ui/issues/572).
+
+For screen readers the calendar is a grid named by its month ("December 2026"): a row of column headers ("Monday",
+drawn "Mo"), then rows of cells named in full ("Wednesday 9 December 2026"), the picked one selected, those out of
+range disabled. Over AT-SPI a cell's action is a click, which picks it.
+
+A date field holds the date as text in ISO 8601's form, `YYYY-MM-DD` (its placeholder). Enter, or leaving the field,
+takes what is typed: `w.parseDate` accepts one- or two-digit months and days (`2026-1-5`) and spaces around, refuses
+signs, other separators and days the month lacks (`2027-02-29`). A date in range becomes the value, an empty field no
+date; anything else stays, marked invalid by a 2 px edge and the alert icon, and the value doesn't change.
+`w.formatDate` writes a date back.
+
+The button at the field's end, named "Choose Date", says the date in words as its description ("No date" when
+empty). A click, Space or Enter opens the calendar in a popup dialog named by `.label` ("Date" when there is none),
+on the field's date, that day focused. Tab and Shift+Tab stay inside it and wrap. Picking a day closes it and puts
+the date in the field at once; Escape or a press outside closes it with nothing changed. The focus goes back to the
+button, unless the press landed on another control.
+
+A time field is a group of two [number fields](#what-there-is), Hours (0 to 23) and Minutes (0 to 59), with a colon
+between: typed numbers are clamped, Up and Down step.
+
 ## Toolbars
 
 A toolbar is a row of [actions](/how-it-works/widgets#actions-and-shortcuts), with separators between groups and spacers pushing what
@@ -1139,6 +1197,10 @@ How it works:
   `PickColor`), no OKLCH or HSL fields, no undo inside an open popup but Escape, and the swatches are the app's: the user can't add or keep any. The area is
   sampled 64 × 64, so between samples it is within 3 levels of the exact colour. Swatches sit in one row; those past
   its width aren't shown.
+- Date and time pickers: English names, ISO text, weeks from Monday and 24 hours only, until locales
+  ([E31](https://github.com/forinda/z-ui/issues/439)); the arrows aren't swapped for right-to-left text
+  ([#440](https://github.com/forinda/z-ui/issues/440)). No seconds, time zones, ranges of days, week numbers or
+  per-day rules; hours and minutes clamp rather than wrap. Today comes from the app.
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
   wheel while dragging); no list of every tab for a crowded strip (AdwTabBar has none either; AdwTabOverview is a
   separate view); a close and a move landing in one frame keep only the first kind; one click a frame is heard
