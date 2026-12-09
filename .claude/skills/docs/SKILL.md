@@ -19,10 +19,9 @@ description: Write the website pull request that documents a z-ui or swala chang
 
    ```text
    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-   Claude-Session: https://claude.ai/code/session_<id>
    ```
 
-   with the current session's URL (when the session gives its own attribution lines, those win).
+   or the attribution lines the session gives, which win.
 7. The PR says "Documents forinda/z-ui#P"; the code PR says "Docs: forinda/z-ui-website#M". Edit a body with
    `gh api -X PATCH repos/OWNER/REPO/pulls/P -F body=@file` (`gh pr edit` fails here). PR bodies end with
    "🤖 Generated with [Claude Code](https://claude.com/claude-code)" and the session URL.
