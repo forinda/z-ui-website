@@ -377,7 +377,7 @@ both "m" (CLDR's English), so give the long words in a description. The words ar
 [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) and [RFC 9557](https://www.rfc-editor.org/rfc/rfc9557)
 ([#580](https://github.com/forinda/z-ui/issues/580)). It is for files, JSON, APIs and export, not for people: a
 screen reader reads `2026-12-09` as digits and dashes, so ISO text is never the only text a person is shown, and
-dates typed by people get a parser of their own ([#588](https://github.com/forinda/z-ui/issues/588)).
+dates typed by people get a parser of their own ([Typing dates](#typing-dates)).
 
 ```zig
 const iso = zui.time.iso;
@@ -608,6 +608,65 @@ In tests, a headless window's `wall_ns` is the wall clock when its clock is 0, a
 (`advance`): 0 by default, 1 January 1970 UTC, a day no test's calendar shows unless it asks. Its `zone_env` is the
 environment `ui.run` reads the zone from: none by default, so tests are in UTC on any machine.
 
+## Typing dates
+
+People type dates the way they say them: "tomorrow", "next fri 3pm", "12 dec", "in 2 weeks". GOV.UK found errors
+dropped once month names were accepted, and COGA asks forms to take more than one format.
+`zui.time.natural` reads such text against a reference day
+([#588](https://github.com/forinda/z-ui/issues/588)):
+
+```zig
+const natural = zui.time.natural;
+
+const r = try natural.parse("next fri", .{ .today = f.today() });
+// r.date: the Friday of next week; r.written says nothing was typed but the weekday
+const here = (zui.time.ZonedDateTime{ .instant = f.now(), .zone = f.zone() }).local();
+const t = try natural.parse("12 dec 3pm", .{ .today = here.date, .now = here.time, .allow_time = true });
+// t.time: 15:00, t.grain: .minute
+```
+
+A `Reading` holds the `date`, a `time` when one was typed (and `allow_time` is set; otherwise text with a time is
+refused), its `grain`, which fields were `written` and which were filled in, and `other`, a numeric date's other
+reading. What it fails with: `Empty`, `Unreadable`, `TooLong` (past `max_text`, 64 bytes) and `OutOfRange`.
+
+What it reads, in any case, spaces between words or not (`3pm`, `3 pm`):
+
+| Kind | Examples |
+|---|---|
+| Day words | today, tod, now, tomorrow, tom, yesterday, the day after tomorrow, the day before yesterday |
+| Weekdays | friday, fri, this fri, next friday, last fri, on thursday |
+| Offsets | in 3 days, in a week, in twelve days, +3d, 3d, 2w, 1mo, 1y, 3 days ago, two weeks ago |
+| Periods | next week, last week, next month, next year, end of month (eom), end of week, end of year, mid january |
+| Month names | 12 dec, dec 12, 12 December 2027, december 12th, 2027, 12th of december, dec 2027, Friday 11 December 2026 |
+| Nth weekdays | 3rd friday jan, 2nd tue of march 2027 |
+| Ordinals | the 27th, on the 9th, friday the 13th (which must be a Friday) |
+| Numeric dates | 13/02, 13/02/2027, 13.2.2027, 13-2-27, 2027/2/1 |
+| ISO 8601 | 2026-12-09, 20261209, 2026-12-09T09:30 |
+| Times | 3pm, 3:30 pm, 15:00, at 10, noon, midnight, before or after the date: next fri 3pm, 3pm next fri |
+
+There is no agreed meaning for some of it, so these are zui's rules:
+
+- **"next Friday"** is next week's Friday, as Todoist and chrono read it: said Monday to Thursday, the Friday of
+  next week; said Friday to Sunday, the coming one. "this Friday" is this week's and "last Friday" last week's, weeks
+  starting on `first_weekday`.
+- **What wasn't written** is filled in by `prefer`: `.future` (the default) takes the next one, `.past` the last one,
+  `.nearest` the nearer. A bare weekday is never today: on a Wednesday, "wednesday" is next week's. "12 dec" said on
+  12 December is today.
+- **Numeric dates are day first** and read only when they can't be misread: `13/02` is 13 February, and so is
+  `02/13`. `1/2/2027` reads both ways: the reading is 1 February and `other` is 2 January, for a "Did you mean…?".
+  An app that knows its order sets `numeric` (`.dmy`, `.mdy`, `.ymd`), and then only that order is read.
+- **Two-digit years** are windowed by `prefer`: `.past` reads the last 100 years (`74` is 1974 in 2026, a birth
+  date), `.future` 20 years back to 79 ahead (`05` is 2105), `.nearest` 50 back to 49 ahead.
+- **"end of month"** is its last day; "next month" and "next week" their first.
+- **A weekday before a date** must be that date's: "Saturday 12 December 2026" is read, "Friday 12 December 2026"
+  refused; before a numeric date it picks the reading (`sat 1/2/2027` is 2 January).
+- **A time alone** is today's, or tomorrow's once it has passed and `prefer` is `.future`. Times are to the minute:
+  ISO seconds are dropped.
+
+Because none of this is universal, a reading is shown back before it is kept: the date field below does. The text
+is untrusted: at most 64 bytes, read in one pass with a few tokens of lookahead (no regular expressions: chrono's
+CVE-2021-23371 was one hanging), nothing allocated, and any bytes give a reading or an error.
+
 ## The date picker
 
 The [date and time pickers](/how-it-works/widgets#date-and-time-pickers) hold these values: `w.calendar` and
@@ -622,12 +681,27 @@ _ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due" });
 _ = try w.timeField(f, @src(), rect2, &app.at, .{});
 ```
 
+The date field reads what is typed with `zui.time.natural`, against `.today` (else `f.today()`), its `.prefer`
+and `.numeric`, and says what it read, in words, as it is typed: "Friday 18 December 2026" is its description. Built
+in a field with the field given as `.field`, that reading is the field's message line, a refusal its error, and a
+numeric date that reads two ways gets a link to the other reading:
+
+```zig
+var fld = try w.beginField(f, @src(), rect, "Due", .{ .hint = w.date_field_hint });
+_ = try w.dateField(f, @src(), fld.control, &app.due, .{ .label = "Due", .field = &fld });
+try w.endField(f, fld);
+```
+
+A birth date wants `.prefer = .past`. The value is kept on Enter or when the field is left; until then, text that
+isn't a date yet changes nothing said, and is never an error. Without a hint the field has no message line, and the
+reading is the description alone.
+
 Without `.today` the calendar rings the frame's `f.today()` and, while it is shown, asks a frame at the next local
 midnight, or a minute on if that is sooner, so the ring moves overnight, after a suspend too; an app that knows better (another zone, a fixed day in a screenshot) passes
 its own.
 
 The picker keeps to years 1 to 9999, so a year fits its four digits: the calendar's month and year steps stop there,
-and `w.parseDate` takes only such years. A time field shows hours and minutes and keeps the value's seconds and
+and a typed date outside them is refused. A time field shows hours and minutes and keeps the value's seconds and
 nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `true` or `false` is the app's.
 
 ## Limits
@@ -663,7 +737,11 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
   last unit ("1 hour and 30 minutes"), no digit grouping ("1000 hours"); English's plurals only
   ([#441](https://github.com/forinda/z-ui/issues/441)).
 - **More text is coming.** Date rules in `zui.validate`
-  ([#583](https://github.com/forinda/z-ui/issues/583)) and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
-  date field reads text with its own lenient parser (`2026-1-5`).
+  ([#583](https://github.com/forinda/z-ui/issues/583)) are still to come.
+- **Typed dates are English, and a date with an optional time.** No ranges ("3 to 5 dec"), recurrence ("every
+  monday"), durations as values, zones, seconds, or dates found inside a sentence; hours and minutes aren't offsets
+  ("in 2 hours"), a month alone ("december") isn't a date, and a weekday before a date is only checked, not searched
+  for ("friday the 13th" is the next 13th, refused unless it is a Friday). A numeric date's other reading shares the field's
+  one message line, so a narrow field cuts it.
 - **No year of months side by side** (Python's `prcal`) and no weekends or working days, which depend on the
   country (E31).
