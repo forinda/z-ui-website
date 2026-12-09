@@ -367,11 +367,16 @@ A day after noon is noon the next day, however many hours that is; 24 hours is 2
 const noon = try T.ZonedDateTime.fromLocal(.{ .date = .{ .year = 2026, .month = 3, .day = 28 }, .time = .{ .hour = 12 } }, &paris, .reject);
 const day = try noon.add(.{ .days = 1 }, .constrain);    // 2026-03-29T12:00:00+02:00[Europe/Paris]: 23 hours later
 const hours = try noon.add(.{ .hours = 24 }, .constrain); // 2026-03-29T13:00:00+02:00[Europe/Paris]
+noon.until(day, .day);                                    // P1D
 noon.until(day, .hour);                                   // PT23H
 ```
 
-A wall time the days land on that falls in a gap or overlap is taken as `compatible`. `until` and `since` count
-exact time in hours and smaller. `startOfDay` is the day's first instant: midnight, or where a gap that swallows
+A wall time the days land on that falls in a gap or overlap is taken as `compatible`. `until` and `since` count the
+same way back, as Temporal's: with a `largest` of a day or more, whole years, months, weeks and days on the wall
+clock (as `PlainDate.until` counts the dates, to the last day whose wall time doesn't pass the end), then the exact
+time left in hours and smaller; with an hour or less, exact time. 02:30 on 28 February to 03:00 on 29 March is a
+month, 23 hours and 30 minutes: 02:30 on 29 March is in the gap, `compatible` makes it 03:30, past the end. Adding
+what `until` gave always lands back on the end. Days are counted on the first value's zone. `startOfDay` is the day's first instant: midnight, or where a gap that swallows
 midnight ends (Santiago on 6 September 2026 starts at 01:00).
 
 ### Text
@@ -414,8 +419,7 @@ nanoseconds.
   locales ([E31](https://github.com/forinda/z-ui/issues/439)).
 - **No clock yet, and no system zone:** today comes from the app; the local zone and the time now are
   [#572](https://github.com/forinda/z-ui/issues/572). There is no list of zone names: an app reads the file it wants.
-- **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; `ZonedDateTime.until` counts hours
-  and smaller, not days and months on the wall clock; a wall time with two transitions within two days of it sees
+- **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; no rounding in `until`; a wall time with two transitions within two days of it sees
   only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,
   which RFC 9557 text can't read back; leap seconds ignored. Windows and macOS zones come with those systems
   ([#584](https://github.com/forinda/z-ui/issues/584), [#585](https://github.com/forinda/z-ui/issues/585)).
