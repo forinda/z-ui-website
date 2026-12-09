@@ -597,17 +597,23 @@ it picks, as GTK's and Qt's pickers do; with `.alpha`, an opacity strip over a c
 field; and, with `.swatches`, the app's colours one click each. `w.colorPickerContent` sizes it for a
 [layout](/how-it-works/text-and-frames#layout): 240 logical pixels wide, an area 150 high and its rows.
 
-Every part works from the keyboard. Tab goes area, hue, opacity, field, swatches. The area is one
-[slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) for screen readers, its value saturation ("saturation
-40%, brightness 80%"): Left and Right move saturation, Up, Down and Page Up/Down brightness, Home and End to
-saturation's ends. The hue strip is a slider from 0 to 359 degrees whose arrows wrap around; the opacity strip one in
-percent. A screen reader setting a value sets that part. The field takes `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`,
-`rgb(r, g, b)` and `rgba(r, g, b, a)` (spaces and case aside) on Enter or when left; text that is no colour stays,
-marked invalid, and the colour doesn't change. `w.parseColor` and `w.formatColor` are the same parser and formatter.
-The swatches are a [focus group](#focus-groups): a radio group, one Tab stop, the arrows choose.
+Every part works from the keyboard. Tab goes area, hue, opacity, field, swatches. For screen readers the area is two
+[sliders](https://www.w3.org/WAI/ARIA/apg/patterns/slider/), Saturation and Brightness, over the same place with one
+Tab stop, as React Aria's `ColorArea` does: Left and Right move saturation and put the focus on it, Up, Down and Page
+Up/Down move brightness and put the focus there, Home and End go to saturation's ends. Both read "saturation 40%,
+brightness 80%", each with its own range. The hue strip is a slider from 0 to 359 degrees whose arrows wrap around;
+the opacity strip one in percent. A screen reader setting a value sets that part. The field takes `#rgb`, `#rgba`,
+`#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` and `rgba(r, g, b, a)` (spaces and case aside) on Enter or when left; text that
+is no colour stays, marked invalid by a 2 px edge and the alert icon (not by colour alone), and the colour doesn't
+change, until the area, a strip or a swatch sets it. `w.parseColor` and `w.formatColor` are the same parser and
+formatter. The swatches are a [focus group](#focus-groups): a radio group, one Tab stop, the arrows choose. Each is a
+`w.ColorSwatch`, named by its `name` ("Red"), else its hex; the chosen one is ringed in the text and surface colours,
+so the mark shows on white and on black. The picker is named by `.label`, "Color" when there is none.
 
-A color button is a button with `has_popup`. A click, Space or Enter opens the picker in a popup
-under it with the area focused; Escape or a press outside closes it and gives the focus back.
+A color button is a button with `has_popup`; its colour is its description ("#3584e4"). A click, Space or Enter
+opens the picker in a popup under it with saturation focused. The popup is a dialog: Tab and Shift+Tab stay inside it
+and wrap. Escape closes it and puts back the colour it opened with; a press outside closes it and keeps the changes.
+The focus goes back to the button, unless that press landed on another control, which keeps it.
 
 The picker keeps hue, saturation and value in widget state and takes them anew from the colour only when the app
 changed it. A gray has no hue, so without that, dragging to the area's left edge, or its bottom, would lose the hue
@@ -1130,7 +1136,7 @@ How it works:
   longer grow with the window.
 - Sliders and progress bars are horizontal only.
 - Color pickers: no eyedropper yet ([#569](https://github.com/forinda/z-ui/issues/569), the Screenshot portal's
-  `PickColor`), no OKLCH or HSL fields, and the swatches are the app's: the user can't add or keep any. The area is
+  `PickColor`), no OKLCH or HSL fields, no undo inside an open popup but Escape, and the swatches are the app's: the user can't add or keep any. The area is
   sampled 64 × 64, so between samples it is within 3 levels of the exact colour. Swatches sit in one row; those past
   its width aren't shown.
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
