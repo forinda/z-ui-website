@@ -36,6 +36,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
   ([primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)). It is the
   clipboard's own code over the protocol's own objects: the same background reads, the same 64 MiB cap and UTF-8
   cleaning, the same non-blocking writes to the app pasting.
+- **Drag and drop:** files and text dropped from other apps, and the app's own drags out to them: files, text and
+  images ([Dragging out](#dragging-out)).
 - **Input methods:** `text-input-v3`, for composing text (CJK, emoji pickers) at the caret.
 
 Messages from the compositor are untrusted input: every one is bounds-checked, and a malformed one is an error, never
@@ -87,6 +89,56 @@ How it works:
 - The headless window keeps the same formats in memory (`setClipboardData`, `clipboardAs`), so apps test their copy
   and paste without a display.
 
+## Dragging out
+
+An app's drag can leave the window and land in another app: files in a file manager, text in an editor, an image in
+a paint program. Nothing new to call: a drag source whose kind other apps know goes out when the pointer leaves the
+window.
+
+```zig
+const zui = @import("zui");
+
+const id = f.id(@src(), 0);
+const i = try f.interact(id, row_rect, .{ .click = true });
+// Files as a text/uri-list of file:// URIs, percent-encoded.
+const uris = try zui.drag.fileUris(f.arena, &.{"/home/me/notes.txt"});
+_ = try f.dragSource(id, i, .{
+    .kind = "text/uri-list",
+    .data = uris,
+    .actions = .{ .copy = true, .move = true }, // what the other app may do
+    .icon = thumbnail, // a zui.Bitmap under the pointer; null for the cursor alone
+});
+// A later frame says how it ended, once.
+if (f.dragEnded(id)) |outcome| switch (outcome) {
+    .move => try app.removeFromList("/home/me/notes.txt"), // the other app moved it
+    .copy, .cancelled => {},
+};
+```
+
+How it works:
+
+- **What goes out.** Kinds every desktop app knows: `text/uri-list` (files), plain text, `text/html`, `image/png` and
+  `image/jpeg` (`zui.drag.exportable`). An app's own kinds (`zui/tab`, a list's rows) stay in the app, as before. The
+  drag starts in the app as it always did; the frame whose pointer is outside the window hands it to the platform, once.
+- **On Wayland** zui makes a `wl_data_source` of the drag's own, offers its kind, says the actions it allows
+  (`set_actions`), and calls
+  [`wl_data_device.start_drag`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_data_device) with
+  the serial of the button press that began it, and an icon surface when the app gave a bitmap. From then on the
+  compositor has the pointer. The app it lands on reads the data as it would a paste: zui writes it into the pipe the
+  compositor hands over, without blocking.
+- **The result.** The source hears what the other app and the user chose (`action`), then `dnd_finished` (copied or
+  moved) or `cancelled` (refused, dropped where nothing takes it). It becomes a `drag_end` event, and the frame that
+  hears it has `f.dragEnded(id)` for the widget that started the drag. After a move, deleting the original is the
+  app's job.
+- **Back over the window** the compositor shows zui its own drag as an offer, like another app's. While a drag out
+  goes, zui knows it is its own: the app's targets see the drag with its payload as before, and the platform accepts
+  it for them. A drop on a target is an in-app drop, with nothing read through a pipe (the app has the data) and no
+  `dragEnded` for the source.
+- **Escape** cancels it: zui destroys the source, and the source hears nothing more.
+- **Headless.** The headless window keeps the drag out (`outgoing`: its formats, actions and icon size) and a test
+  ends it as the other app would (`finishDrag(.copy)`, `.move`, `.cancelled`), so apps test their drags out without a
+  display.
+
 ## Specs
 
 - [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell),
@@ -106,6 +158,9 @@ How it works:
 - Clipboard: images are copied uncompressed (4 bytes a pixel), and each app pasting gets its own copy of the data while
   it reads (at most 4 at once). HTML is passed as it comes, in whatever encoding the other app wrote it. The primary
   selection stays text only.
+- Dragging out: one format per drag (its kind); the icon is drawn at buffer scale 1 with its top left corner at the
+  pointer; it needs `wl_data_device_manager` version 3 (without it, or before any button press, the drag stays in the
+  window, logged at info). Drops from other apps ask for copy only.
 - Dead keys accent ASCII letters only. Compose sequences start with the Compose key.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
