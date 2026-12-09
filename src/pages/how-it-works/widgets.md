@@ -23,7 +23,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
   group, badge, toolbar, color picker and color button ([color pickers](#color-pickers)), calendar, date field
-  and time field ([date and time pickers](#date-and-time-pickers)).
+  and time field ([date and time pickers](#date-and-time-pickers)), time label ([time labels](#time-labels)).
 - **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
@@ -712,6 +712,27 @@ each ("09:30"), with a colon between: typed numbers are clamped, Up and Down ste
 1 to 12 and an AM/PM part follows the minutes (Tab: hours, minutes, AM/PM): Up, Down, Space or a click flips it, A
 and P set it. The value stays 24-hour: 12 AM is 0, 12 PM is 12. The group's description reads the time ("09:30",
 "9:30 AM"); `w.timeFieldContent` sizes it, AM/PM included.
+
+## Time labels
+
+`w.timeLabel` says when something happened, relative to now: "5 minutes ago" for a feed (`.kind = .ago`) or
+"Yesterday at 14:05" for a file list (`.kind = .calendar`), from [`zui.time.relative`](/guide/dates-and-times#relative-time)
+at the frame's wall clock and zone:
+
+```zig
+try w.timeLabel(f, @src(), rect, file.modified, .{ .kind = .calendar, .key = i });
+```
+
+The text is the node's name, as drawn: a name that differs from what is shown breaks find, braille and WCAG's Label
+in Name. The absolute date and time in words ("Wednesday 9 December 2026 at 14:05") is its description and a tooltip,
+so the actual timestamp is always within reach; AT-SPI has no `<time>` element. The node is a plain label, never a
+status or an alert: a time moving on isn't news.
+
+Every change of a label's text is an AT-SPI event, so the text changes only where `relative` says it does, and a
+frame is asked for (`redraw_in`) only at the earliest change among all the labels a frame builds: a list of 1,000
+asks one frame. The frame clock stops while the machine sleeps, so a label waits at most a minute
+([#594](https://github.com/forinda/z-ui/issues/594) will wake at the wall clock's time instead); a frame that changes
+nothing damages nothing and sends nothing. `w.timeLabelContent` sizes one for layout.
 
 ## Toolbars
 

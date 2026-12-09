@@ -268,6 +268,55 @@ order into the app for good, which is why styles and fields come first; patterns
 arrive. A pattern is untrusted: at most 256 bytes, and a letter zui doesn't know (eras, quarters, weeks), too many of
 one or a field the value lacks is `error.InvalidPattern`.
 
+## Relative time
+
+"5 minutes ago" is two problems: wording a count of a unit, and choosing the unit. `zui.time.relative` does both,
+and chooses days by the calendar, not by the time that has passed: a file saved at 23:50 and seen at 00:10 is "20
+minutes ago" and "Yesterday at 23:50", never "a day ago"; something 24 hours ahead is "tomorrow", not "in 23 hours"
+([#586](https://github.com/forinda/z-ui/issues/586)).
+
+```zig
+const r = try zui.time.relative.ago(w, post.at, f.now(), f.zone(), .{});      // 5 minutes ago
+_ = try zui.time.relative.calendar(w, file.modified, f.now(), f.zone(), .{}); // Yesterday at 14:05
+try zui.time.relative.phrase(w, -1, .day, .long, &zui.time.english);         // yesterday
+```
+
+**`ago`** is for an activity feed: "now" under a minute, then minutes, then hours, both rounded (one minute from 60
+to 89 seconds, hours from 59 and a half minutes) and never seconds; once 23 and a half hours have passed, calendar
+days ("yesterday", "3 days ago") up to 6, then the date ("3 Dec", with the year only when it isn't this one). Ahead
+it says "in 5 minutes", "in 3 hours", "tomorrow", then the date: a future day past tomorrow is clearer as a date
+([Primer](https://primer.style/product/components/relative-time/guidelines)). `.width = .short` writes "5 min. ago".
+
+**`calendar`** is for a list of files, and changes at most once a day: the time for today ("14:05"), "Yesterday at
+14:05" and "Tomorrow at 09:00", the weekday within six days ("Monday"), then "3 Dec" this year and "3 Dec 2024"
+before. `.grain = .day` leaves the times out ("Today", "Yesterday").
+
+| Seen at 12:00 on Wednesday 9 December 2026 | `ago` | `calendar` |
+|---|---|---|
+| 11:59:30 | now | 11:59 |
+| 11:55 | 5 minutes ago | 11:55 |
+| 09:00 | 3 hours ago | 09:00 |
+| Tuesday 8 December, 09:00 | yesterday | Yesterday at 09:00 |
+| Monday 7 December | 2 days ago | Monday |
+| Wednesday 2 December | 2 Dec | 2 Dec |
+| 3 December 2024 | 3 Dec 2024 | 3 Dec 2024 |
+| Thursday 10 December, 09:00 | in 21 hours | Tomorrow at 09:00 |
+| Friday 11 December | 11 Dec | 11 Dec |
+
+**When the text changes.** Both return a `Relative` whose `next` is the instant the text next changes, exactly: the
+nanosecond before, the text is the same. Days end at the zone's local midnight, across daylight saving changes
+(Temporal's start of day); a date in another year never changes (`null`). Ask a frame for the earliest `next` of all
+the labels a frame draws, and a list of 10,000 asks one; the [time label](/how-it-works/widgets#time-labels) does
+that for you.
+
+**`phrase`** only words a count, as `Intl.RelativeTimeFormat` does: -1, 0 and +1 by name where English has one
+("yesterday", "now", "next week"), else "in 2 hours", "5 min. ago". The words are `Names.relative`, CLDR's English,
+so they come with the rest of a language's names.
+
+**Show the date too.** "3 days ago" asks the reader to work out the day. Give the absolute date and time within
+reach, as the time label's tooltip and description do: screen readers read the visible text as the name, and the
+date in words as its description.
+
 ## ISO 8601 text
 
 `zui.time.iso` reads ISO 8601 text strictly, as Temporal does: the forms of
@@ -553,9 +602,11 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
 - **Formatting is English, by a fixed set of fields.** No other languages, no matching of any field set to the
   nearest pattern, no eras, quarters, week numbers, day periods ("in the afternoon") or zone names; the desktop's
   12- or 24-hour setting isn't read yet ([#577](https://github.com/forinda/z-ui/issues/577)).
+- **Relative time is English, to the minute.** No seconds, no "about" or "almost" (CLDR has no words for them),
+  no narrow forms ("5m" reads as five metres), plurals English's one and other only
+  ([#441](https://github.com/forinda/z-ui/issues/441)).
 - **More text is coming.** Date rules in `zui.validate`
-  ([#583](https://github.com/forinda/z-ui/issues/583)), relative labels ("yesterday at 14:05",
-  [#586](https://github.com/forinda/z-ui/issues/586)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
+  ([#583](https://github.com/forinda/z-ui/issues/583)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
   and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
   date field reads text with its own lenient parser (`2026-1-5`).
 - **No year of months side by side** (Python's `prcal`) and no weekends or working days, which depend on the
