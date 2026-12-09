@@ -1,111 +1,352 @@
-/* The site's look: Zig's orange (#f7a41d, ziglang.org) on warm greys, Inter for text, JetBrains Mono for headings and
-   code (the two fonts zui bundles). theme-docs reads these variables; the three selectors match its own light/dark
-   switch. The greys replace the theme's teal-tinted ones.
-   Contrast (WCAG AA wants 4.5:1 for text): #f7a41d on white is 2.0:1, so light mode's links and accent text use a
-   darker orange, #a3480a: 5.9:1 on --bg, 5.4:1 on --surface, 5.3:1 on --accent-soft. Dark mode uses the brand orange
-   itself: 9.2:1 on --bg, 8.6:1 on --surface, 7.2:1 on --accent-soft. Text: --fg 16.9:1 / 15.8:1, --muted 6.7:1 /
-   7.0:1 on --bg (light / dark). */
+/* The site's look (the why: /guide/brand). Zig's amber on cool graphite: the accent says "Zig", and the blue-grey
+   neutrals sit opposite it on the colour wheel, so the amber is the one warm thing on a page. Inter for text and
+   JetBrains Mono for headings and code: the two fonts zui bundles and draws with its own font engine.
+
+   Colours are OKLCH: lightness is set per role, so dark mode is a remap, not an inversion. theme-docs reads these
+   variables; the three selectors match its own light/dark switch.
+   Contrast (WCAG AA wants 4.5:1 for text), light / dark:
+   - --fg on --bg 16.4 / 15.5, on --surface 15.4 / 14.3; --muted on --bg 6.4 / 7.7, on --surface 6.0 / 7.2.
+   - --accent (links, accent text) on --bg 5.9 / 9.7, on --surface 5.6 / 8.9, on --accent-soft 5.3 / 7.0. Light mode
+     can't use the amber for text (1.9:1 on --bg): it uses a burnt orange of the same family.
+   - --brand (the amber, for fills and edges only): --on-brand on it 8.5 / 9.3.
+   - Status text (--ok, --warn, --info, --bad) on --bg at least 5.5 / 7.5, on --surface 5.2 / 7.0. */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
 
 :root {
   --sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --bg: #fcfcfb;
-  --surface: #f4f3f1;
-  --fg: #1c1a17;
-  --muted: #5f5a53;
-  --rule: #e6e3df;
-  --code-bg: #f4f3f1;
-  --accent: #a3480a;
-  --accent-soft: rgba(247, 164, 29, 0.14);
-  --line-highlight: rgba(247, 164, 29, 0.1);
+  --radius: 6px; /* controls, inline code, callouts: crisp, like a desktop toolkit */
+  --radius-lg: 10px; /* code blocks, tables, windows */
+
+  --bg: oklch(0.99 0.003 255); /* #fafcfe */
+  --surface: oklch(0.968 0.006 255); /* #f2f5f8 */
+  --fg: oklch(0.23 0.016 255); /* #181d24 */
+  --muted: oklch(0.48 0.018 255); /* #575e68 */
+  --rule: oklch(0.905 0.008 255); /* #dce0e5 */
+  --code-bg: var(--surface);
+  --shiki-bg: var(--surface);
+  --accent: oklch(0.51 0.14 48); /* #a34700 */
+  --accent-soft: oklch(0.955 0.035 78); /* #fdeed7 */
+  --brand: oklch(0.79 0.165 70); /* #fda51d, Zig's amber */
+  --on-brand: oklch(0.23 0.016 255);
+  --line-highlight: oklch(0.79 0.165 70 / 0.14);
+  --ok: oklch(0.5 0.13 150); /* #137738 */
+  --warn: oklch(0.52 0.12 60); /* #9a5505 */
+  --info: oklch(0.5 0.15 260); /* #2a5fb7 */
+  --bad: oklch(0.53 0.19 27); /* #c22826 */
+  --ok-soft: oklch(0.5 0.13 150 / 0.1);
+  --bad-soft: oklch(0.53 0.19 27 / 0.08);
+  --grid: oklch(0.23 0.016 255 / 0.06); /* the pixel-grid motif */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #121110;
-    --surface: #1a1917;
-    --fg: #ecebe8;
-    --muted: #a29d96;
-    --rule: #2e2b27;
-    --code-bg: #1a1917;
-    --accent: #f7a41d;
-    --accent-soft: rgba(247, 164, 29, 0.14);
-    --line-highlight: rgba(247, 164, 29, 0.12);
+    --bg: oklch(0.19 0.012 255); /* #101419 */
+    --surface: oklch(0.225 0.014 255); /* #171c22 */
+    --fg: oklch(0.94 0.006 255); /* #e8ebef */
+    --muted: oklch(0.73 0.014 255); /* #a2a8b1 */
+    --rule: oklch(0.32 0.014 255); /* #2e333a */
+    --accent: oklch(0.8 0.15 72); /* #f8ac3d */
+    --accent-soft: oklch(0.31 0.055 65); /* #432a0f */
+    --on-brand: oklch(0.19 0.012 255);
+    --line-highlight: oklch(0.8 0.15 72 / 0.12);
+    --ok: oklch(0.8 0.15 150); /* #6ed889 */
+    --warn: oklch(0.84 0.14 80); /* #fac053 */
+    --info: oklch(0.8 0.1 260); /* #98bffe */
+    --bad: oklch(0.74 0.15 27); /* #fb8276 */
+    --ok-soft: oklch(0.8 0.15 150 / 0.12);
+    --bad-soft: oklch(0.74 0.15 27 / 0.12);
+    --grid: oklch(0.94 0.006 255 / 0.05);
   }
 }
 :root[data-theme='dark'] {
-  --bg: #121110;
-  --surface: #1a1917;
-  --fg: #ecebe8;
-  --muted: #a29d96;
-  --rule: #2e2b27;
-  --code-bg: #1a1917;
-  --accent: #f7a41d;
-  --accent-soft: rgba(247, 164, 29, 0.14);
-  --line-highlight: rgba(247, 164, 29, 0.12);
+  --bg: oklch(0.19 0.012 255);
+  --surface: oklch(0.225 0.014 255);
+  --fg: oklch(0.94 0.006 255);
+  --muted: oklch(0.73 0.014 255);
+  --rule: oklch(0.32 0.014 255);
+  --accent: oklch(0.8 0.15 72);
+  --accent-soft: oklch(0.31 0.055 65);
+  --on-brand: oklch(0.19 0.012 255);
+  --line-highlight: oklch(0.8 0.15 72 / 0.12);
+  --ok: oklch(0.8 0.15 150);
+  --warn: oklch(0.84 0.14 80);
+  --info: oklch(0.8 0.1 260);
+  --bad: oklch(0.74 0.15 27);
+  --ok-soft: oklch(0.8 0.15 150 / 0.12);
+  --bad-soft: oklch(0.74 0.15 27 / 0.12);
+  --grid: oklch(0.94 0.006 255 / 0.05);
 }
 
+/* Type. Headings in JetBrains Mono, tighter as they grow; body Inter at 16/1.7. Three heading sizes on a docs page:
+   40, 24 and 18. */
+body {
+  line-height: 1.7;
+  font-synthesis: none;
+}
 h1,
 h2,
 h3,
 h4,
 .site-header .brand {
   font-family: var(--mono);
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.content h1 {
+  font-size: clamp(30px, 4.4vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.content h2 {
+  font-size: 24px;
+  line-height: 1.25;
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.content h3 {
+  font-size: 18px;
+  letter-spacing: -0.015em;
+}
+.content h4 {
+  font-family: var(--sans);
+  letter-spacing: 0;
+}
+/* The permalink shows where it can be used: on hover of its heading, or keyboard focus. */
+.header-anchor {
+  margin-left: 6px;
+  color: var(--muted);
+  text-decoration: none;
+  opacity: 0;
+}
+:is(h1, h2, h3, h4):hover .header-anchor,
+.header-anchor:focus-visible {
+  opacity: 1;
+}
+.header-anchor:hover {
+  color: var(--accent);
+}
+.content a:not(.header-anchor) {
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+}
+.content a:not(.header-anchor):hover {
+  text-decoration-color: currentColor;
+}
+.crumb {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+::selection {
+  background: oklch(0.79 0.165 70 / 0.35);
+}
+
+/* Header: the brand in mono, the current section underlined in amber. */
+.site-header {
+  background: color-mix(in oklab, var(--bg) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+}
+.site-header .brand {
+  font-size: 19px;
+  gap: 9px;
+}
+.site-header .top-nav a {
+  position: relative;
+  font-weight: 500;
+}
+.site-header .top-nav a[aria-current] {
+  color: var(--fg);
+}
+.site-header .top-nav a[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -20px;
+  height: 2px;
+  background: var(--brand);
+}
+.theme-toggle,
+.search-button {
+  border-radius: var(--radius);
+}
+
+/* Sidebar: a quiet list; the page you're on gets the amber edge. */
+.sidebar .group-icon {
+  background: transparent;
+  color: var(--muted);
+}
+.sidebar a[aria-current='page'] {
+  border-left-color: var(--brand);
+}
+
+/* Code: inline code in a hairline box; blocks as a panel. */
+:not(pre) > code {
+  font-size: 0.86em;
+  padding: 0.12em 0.36em;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+pre,
+.shiki {
+  border-radius: var(--radius-lg);
+}
+pre code {
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.copy {
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+/* Callouts. theme-docs colours each kind with fixed hex values in callout.tscl's scoped style (tip green, warning
+   amber, danger red, all on the accent tint), so a site can't retint them by token: these rules win on specificity
+   instead (theme-docs gap: callout kinds should read --ok, --warn and --bad). */
+aside.callout.callout {
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--info);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: color-mix(in oklab, var(--info) 7%, var(--bg));
+}
+aside.callout.callout.tip {
+  border-left-color: var(--ok);
+  background: color-mix(in oklab, var(--ok) 7%, var(--bg));
+}
+aside.callout.callout.warning {
+  border-left-color: var(--brand);
+  background: color-mix(in oklab, var(--brand) 10%, var(--bg));
+}
+aside.callout.callout.danger {
+  border-left-color: var(--bad);
+  background: color-mix(in oklab, var(--bad) 7%, var(--bg));
+}
+aside.callout .callout-title {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Tables: a heavier rule under the header row, numbers tabular. (No frame: theme-docs makes tables display: block so
+   wide ones scroll, and a frame would then stop where the columns do.) */
+.content table {
+  font-variant-numeric: tabular-nums;
+}
+.content th {
+  border-bottom: 2px solid var(--rule);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Previous / next: the title in mono, the frame turns amber on hover. */
+.pager a {
+  border-radius: var(--radius-lg);
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--fg);
+}
+.pager a:hover {
+  border-color: var(--brand);
+}
+.pager small {
+  font-family: var(--sans);
 }
 
 /* Status labels in the Features tables (src/pages/design/features.md): Done, Partial, Planned, Not planned yet. Each
-   is at least 5:1 on its tint in light and dark. */
+   in its status colour on a tint of itself, with a dot (a ring for Not planned yet), so it isn't colour alone. */
 .status {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
-  border-radius: 4px;
-  padding: 1px 6px;
+  border-radius: 999px;
+  padding: 1px 8px 1px 7px;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.6;
+  color: var(--s, var(--muted));
+  background: color-mix(in oklab, var(--s, var(--muted)) 12%, transparent);
+}
+.status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .status.done {
-  color: #166534;
-  background: rgba(34, 197, 94, 0.14);
+  --s: var(--ok);
 }
 .status.partial {
-  color: #a3480a;
-  background: rgba(245, 158, 11, 0.16);
+  --s: var(--warn);
 }
 .status.planned {
-  color: #1d4ed8;
-  background: rgba(59, 130, 246, 0.14);
+  --s: var(--info);
 }
-.status.not-planned {
-  color: var(--muted);
-  background: rgba(107, 114, 128, 0.14);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .status.done {
-    color: #4ade80;
-  }
-  :root:not([data-theme='light']) .status.partial {
-    color: #fbbf24;
-  }
-  :root:not([data-theme='light']) .status.planned {
-    color: #93c5fd;
-  }
-}
-:root[data-theme='dark'] .status.done {
-  color: #4ade80;
-}
-:root[data-theme='dark'] .status.partial {
-  color: #fbbf24;
-}
-:root[data-theme='dark'] .status.planned {
-  color: #93c5fd;
+.status.not-planned::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
-/* The home page's bolt-z mark (src/pages/index.md, the same path as public/logo-mark.svg), in the accent colour so it
-   follows light and dark: the dark orange on light, Zig's orange on dark. */
-.hero-mark {
-  display: block;
+/* Footer (src/parts/footer.tscl): the brand and its line, three link columns, then the licenses. */
+.site-footer.zfoot {
+  text-align: left;
+  padding-top: 48px;
+  background: var(--surface);
+}
+.zfoot-grid,
+.zfoot-legal {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.zfoot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  padding-bottom: 32px;
+}
+.zfoot-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--fg);
+  font: 700 18px var(--mono);
+  letter-spacing: -0.025em;
+  text-decoration: none;
+}
+.zfoot-brand p {
+  max-width: 40ch;
+  margin: 12px 0 0;
+}
+.zfoot nav p {
+  margin: 0 0 10px;
+  color: var(--fg);
+  font-weight: 600;
+}
+.zfoot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zfoot nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.zfoot nav a:hover {
   color: var(--accent);
-  margin: 8px 0 16px;
+}
+.zfoot-legal {
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+}
+@media (max-width: 699px) {
+  .zfoot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zfoot-brand {
+    grid-column: 1 / -1;
+  }
 }
