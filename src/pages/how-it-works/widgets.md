@@ -23,7 +23,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
   group, badge, toolbar, color picker and color button ([color pickers](#color-pickers)), calendar, date field
-  and time field ([date and time pickers](#date-and-time-pickers)).
+  and time field ([date and time pickers](#date-and-time-pickers)), time label ([time labels](#time-labels)).
 - **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
@@ -629,12 +629,13 @@ one in the surface colour inside, so they show on any colour.
 
 ## Date and time pickers
 
-A calendar picks a `w.Date` (a day of the Gregorian calendar, years 1 to 9999, no time zone), inline or in a popup
-from a date field; a time field edits a `w.Time`, hours and minutes:
+A calendar picks a [`zui.time.PlainDate`](/guide/dates-and-times) (a day of the calendar with no time zone; the
+picker keeps to years 1 to 9999), inline or in a popup from a date field; a time field edits a `zui.time.PlainTime`,
+hours and minutes (its seconds kept):
 
 ```zig
-_ = try w.calendar(f, @src(), rect, &app.day, .{ .today = app.today, .min = app.opens });
-_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due", .today = app.today });
+_ = try w.calendar(f, @src(), rect, &app.day, .{ .min = app.opens });
+_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due" });
 _ = try w.timeField(f, @src(), rect, &app.at, .{ .label = "Time", .hour12 = true });
 ```
 
@@ -679,10 +680,12 @@ in a popup can be left with Escape and nothing changed. Keys and clicks of one f
 then Enter picks the next day.
 
 `.min` and `.max` bound what can be picked: days outside are dimmed and disabled, the keyboard stops at the ends, and
-the header's buttons are disabled when all of their month lies outside. Today isn't known to zui, which keeps no
-clock or time zone: the app passes it as `.today`, and its day gets a ring in the text and surface colours (seen on
-the chosen day's accent fill too) and the description "Today". Reading it from the system is
-[#572](https://github.com/forinda/z-ui/issues/572).
+the header's buttons are disabled when all of their month lies outside. Today's day gets a ring in the text and
+surface colours (seen on the chosen day's accent fill too) and the description "Today", and a calendar with no value
+opens on its month. It is the frame's (`f.today()`: the system's clock in the zone `ui.run` read, else
+UTC; [Now and today](/guide/dates-and-times#now-and-today)), and a shown calendar asks a frame at the next local
+midnight on the wall clock (`f.redrawAt`), so the ring moves overnight, after a suspend, and when the clock or the zone
+is changed; `.today` gives the app's own instead.
 
 For screen readers the calendar is a grid named by its month ("December 2026"): a row of column headers ("Monday",
 drawn "Mo"), then rows of cells named in full ("Wednesday 9 December 2026"), the picked one selected, those out of
@@ -691,13 +694,21 @@ days) have none. The month's name is also a status node, a new one for each mont
 button is announced; the title button is expandable, expanded while the years show, and the year grid is a grid
 ("Years 2020–2039") of cells named by their year.
 
-A date field holds the date as text in ISO 8601's form, `YYYY-MM-DD` (its placeholder). Enter, or leaving the field,
-takes what is typed: `w.parseDate` accepts one- or two-digit months and days (`2026-1-5`), ISO's basic form
-(`20261209`) and spaces around, refuses signs, other separators and days the month lacks (`2027-02-29`). A date in
-range becomes the value, an empty field no date; anything else stays, marked invalid by a 2 px edge and the alert
-icon, and the value doesn't change. The field's description tells the format ("YYYY-MM-DD"), or why the text was
-refused: "Not a date in YYYY-MM-DD", "Before 2026-12-03", "After 2027-12-31". `w.formatDate` writes a date back;
-`w.dateFieldContent` sizes the field for a layout.
+A date field reads what is typed with `zui.time.natural` ([Typing dates](/guide/dates-and-times#typing-dates)):
+"tomorrow", "next fri", "12 dec", "13/02/2027", ISO 8601. What it reads as is said in words, as Drupal's Freeform
+Date does: "Friday 18 December 2026" is the field's description and, built in a field given as `.field`, the field's
+message line (when the field has one: give it `w.date_field_hint`, GOV.UK's "For example, 27 March 2027, tomorrow or
+next Friday"). While typing, the description changes only when the text reads as a new date: a half-typed `13/02/20`
+(the year 2020, before the first day allowed) is neither said nor an error, so a screen reader hears the date once,
+not a phrase per key. Enter, or leaving the field, takes it: a date in range becomes the value (shown back as
+`YYYY-MM-DD`), an empty field no date; anything else stays, marked invalid by a 2 px edge and the alert icon, the
+value unchanged, and the description and the field's error say why: "Not a date: try 27 March 2027 or tomorrow",
+"Must be on or after 3 December 2026". A numeric date that reads two ways is read day first, the description says
+both ("Monday 1 February 2027, or Saturday 2 January 2027"), and the other reading is a button drawn as a link after
+the date shown short on the message line ("1 Feb 2027 Did you mean 2 Jan 2027?"), named as drawn and described in
+full; a Tab stop after the calendar button. A click, Enter or Space takes it and puts the focus back on the text,
+which shows the date. It stays offered after the date is taken, until the focus leaves the field; a disabled field
+offers none. `w.dateFieldContent` sizes the field for a layout.
 
 The button at the field's end, named "Choose Date" (tooltip "Choose Date (Alt+Down)"), says the date in words as its
 description ("No date" when empty). A click, Space or Enter on it, or Alt+Down in the field, opens the calendar in a popup dialog named by `.label` ("Date" when there is none),
@@ -710,6 +721,34 @@ each ("09:30"), with a colon between: typed numbers are clamped, Up and Down ste
 1 to 12 and an AM/PM part follows the minutes (Tab: hours, minutes, AM/PM): Up, Down, Space or a click flips it, A
 and P set it. The value stays 24-hour: 12 AM is 0, 12 PM is 12. The group's description reads the time ("09:30",
 "9:30 AM"); `w.timeFieldContent` sizes it, AM/PM included.
+
+## Time labels
+
+`w.timeLabel` says when something happened, relative to now: "5 minutes ago" for a feed (`.kind = .ago`) or
+"Yesterday at 14:05" for a file list (`.kind = .calendar`), from [`zui.time.relative`](/guide/dates-and-times#relative-time)
+at the frame's wall clock and zone:
+
+```zig
+try w.timeLabel(f, @src(), rect, file.modified, .{ .kind = .calendar, .key = i });
+```
+
+The text is the node's name, as drawn: a name that differs from what is shown breaks find, braille and WCAG's Label
+in Name. The absolute date and time in words ("Wednesday 9 December 2026 at 14:05") is its description and a tooltip,
+so the actual timestamp is always within reach; AT-SPI has no `<time>` element. The node is a plain label, never a
+status or an alert: a time moving on isn't news. The words are always long ("5 minutes ago"): speech reads "5 min."
+and "3 hr." badly.
+
+A label isn't a Tab stop, so the tooltip shows on hover only. Where the time stands alone ("Last synced 5 minutes
+ago"), `.focusable = true` makes it one: focused by the keyboard it shows the tooltip (Escape hides it) and a screen
+reader reads the absolute time with it. In a list, where every label a Tab stop would be noise, put the absolute time
+in the focused row's own description. A tooltip with no widget under it (a label, a picture) shows only where its
+rect is visible and no popup or dialog lies over the pointer.
+
+Every change of a label's text is an AT-SPI event, so the text changes only where `relative` says it does, and a
+frame is asked for (`f.redrawAt`, on the wall clock: it comes after a suspend, and at once when the clock is set) only
+at the earliest change among all the labels a frame builds: a list of 1,000 asks one frame; a label scrolled or
+clipped out of view asks none (scrolled back, it is built again). `w.timeLabelContent` sizes one for layout by its text now, so a `fit`
+column follows the text ("9 minutes ago" to "10 minutes ago"); give a column of them a fixed or growing width.
 
 ## Toolbars
 
@@ -1227,8 +1266,9 @@ How it works:
 - Date and time pickers: English names, ISO text and weeks from Monday until locales
   ([E31](https://github.com/forinda/z-ui/issues/439)); the arrows aren't swapped for right-to-left text
   ([#440](https://github.com/forinda/z-ui/issues/440)). 12 or 24 hours is the app's choice (the desktop's clock
-  format is [#572](https://github.com/forinda/z-ui/issues/572)). No seconds, time zones, ranges of days, week numbers or
-  per-day rules; hours and minutes clamp rather than wrap. Today comes from the app.
+  format is [#577](https://github.com/forinda/z-ui/issues/577)). No seconds, time zones, ranges of days, week numbers or
+  per-day rules; hours and minutes clamp rather than wrap. Today is the system's on Linux, UTC elsewhere until
+  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
   wheel while dragging); no list of every tab for a crowded strip (AdwTabBar has none either; AdwTabOverview is a
   separate view); a close and a move landing in one frame keep only the first kind; one click a frame is heard
