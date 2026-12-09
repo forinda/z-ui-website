@@ -30,15 +30,151 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 - **Pointer:** motion, buttons, scrolling (wheel and touchpad), and cursor shapes.
 - **Keyboard:** zui reads the compositor's XKB keymap itself, with layouts, Caps Lock, key repeat, dead keys and the
   Compose key.
-- **Clipboard:** copy and paste of text. Pasting reads in the background, so a slow app never freezes the window.
+- **Clipboard:** copy and paste, in several formats at once: HTML with its plain text, images as PNG
+  ([Clipboard formats](#clipboard-formats)). Pasting reads in the background, so a slow app never freezes the window.
 - **Primary selection:** text selected in a field is offered to other apps, and a middle click pastes theirs
   ([primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)). It is the
   clipboard's own code over the protocol's own objects: the same background reads, the same 64 MiB cap and UTF-8
   cleaning, the same non-blocking writes to the app pasting.
+- **Drag and drop:** files and text dropped from other apps, and the app's own drags out to them: files, text and
+  images ([Dragging out](#dragging-out)).
 - **Input methods:** `text-input-v3`, for composing text (CJK, emoji pickers) at the caret.
+- **Several windows:** `Window.openWindow` makes another `xdg_toplevel` on the same connection, with the first
+  window's app id; events are routed to the window they belong to ([Several windows](/how-it-works/text-and-frames#several-windows)).
 
 Messages from the compositor are untrusted input: every one is bounds-checked, and a malformed one is an error, never
 a crash. The tests run against a fake compositor on a thread, so they need no display.
+
+## Clipboard formats
+
+A copy can hold the same thing in several formats, each a MIME type, so every app pasting it takes the richest one it
+understands: a web page's selection as HTML for a word processor and as plain text for a terminal. A paste names the
+types it takes, best first, and gets the first one the clipboard has.
+
+```zig
+const zui = @import("zui");
+
+// Copy rich text with its plain text beside it.
+_ = try f.copyData(&.{
+    .{ .mime = zui.clipboard.html, .data = "<b>bold</b> words" },
+    .{ .mime = zui.clipboard.text, .data = "bold words" },
+});
+
+// Paste the best there is: HTML, else plain text.
+if (try f.pasteData(&.{ zui.clipboard.html, zui.clipboard.text })) |got| {
+    // got.mime: which one it was; got.data: its bytes, in the frame's arena.
+}
+
+// Images: a bitmap is copied as a PNG; a pasted PNG (else JPEG) comes back decoded.
+_ = try f.copyImage(bitmap);
+if (try f.pasteImage()) |image| { // image.width, image.height, image.pixels
+}
+```
+
+How it works:
+
+- **Copying** keeps the formats in memory and offers every type on a `wl_data_source`
+  ([wl_data_device](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_data_device)). When an app
+  pastes, the compositor hands zui a pipe and the type it wants, and zui writes that format into it without blocking.
+  Plain text goes by its three Linux names (`text/plain;charset=utf-8`, `UTF8_STRING`, `text/plain`), and any one of
+  them stands for all three, when copying and when asking.
+- **Pasting** reads the types another app offers as they are announced, picks the first of the paste's types it has,
+  and reads that one through a pipe in the background. `pasteData` returns null until it is in; a `paste` event then
+  says to ask again. One read goes at a time: a second type asked for waits for the first, so two widgets asking for
+  different types take turns instead of undoing each other's reads.
+- **Untrusted.** Types from other apps are kept only if they are printable ASCII of at most 255 bytes, and only 1 KiB
+  of them per offer (plain text and file lists are always known). A paste is cut at 64 MiB. A pasted image is decoded
+  by zui's own PNG and JPEG decoders, and refused (logged at info) past 16 Mi pixels before its
+  pixels are allocated, or when it doesn't decode.
+- **HTML is data.** zui offers and reads it as bytes; it doesn't parse or render it.
+- **Images** are copied as PNG files written by zui's own encoder, uncompressed: large, but every app reads them.
+- The headless window keeps the same formats in memory (`setClipboardData`, `clipboardAs`), so apps test their copy
+  and paste without a display.
+
+## Dragging out
+
+An app's drag can leave the window and land in another app: files in a file manager, text in an editor, an image in
+a paint program. Nothing new to call: a drag source whose kind other apps know goes out when the pointer leaves the
+window.
+
+```zig
+const zui = @import("zui");
+
+const id = f.id(@src(), 0);
+const i = try f.interact(id, row_rect, .{ .click = true });
+// Files as a text/uri-list of file:// URIs, percent-encoded.
+const uris = try zui.drag.fileUris(f.arena, &.{"/home/me/notes.txt"});
+_ = try f.dragSource(id, i, .{
+    .kind = "text/uri-list",
+    .data = uris,
+    .actions = .{ .copy = true, .move = true }, // what the other app may do
+    .icon = thumbnail, // a zui.Bitmap under the pointer; null for the cursor alone
+});
+// A later frame says how it ended, once.
+if (f.dragEnded(id)) |outcome| switch (outcome) {
+    .move => try app.removeFromList("/home/me/notes.txt"), // the other app moved it
+    .copy, .cancelled => {},
+};
+```
+
+How it works:
+
+- **What goes out.** Kinds every desktop app knows: `text/uri-list` (files), plain text, `text/html`, `image/png` and
+  `image/jpeg` (`zui.drag.exportable`). An app's own kinds (`zui/tab`, a list's rows) stay in the app, as before. The
+  drag starts in the app as it always did; the frame whose pointer is outside the window hands it to the platform, once.
+- **On Wayland** zui makes a `wl_data_source` of the drag's own, offers its kind, says the actions it allows
+  (`set_actions`), and calls
+  [`wl_data_device.start_drag`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_data_device) with
+  the serial of the button press that began it, and an icon surface when the app gave a bitmap. From then on the
+  compositor has the pointer. The app it lands on reads the data as it would a paste: zui writes it into the pipe the
+  compositor hands over, without blocking.
+- **The result.** The source hears what the other app and the user chose (`action`), then `dnd_finished` (copied or
+  moved) or `cancelled` (refused, dropped where nothing takes it). It becomes a `drag_end` event, and the frame that
+  hears it has `f.dragEnded(id)` for the widget that started the drag. After a move, deleting the original is the
+  app's job.
+- **Back over the window** the compositor shows zui its own drag as an offer, like another app's. While a drag out
+  goes, zui knows it is its own: the app's targets see the drag with its payload as before, and the platform accepts
+  it for them. A drop on a target is an in-app drop, with nothing read through a pipe (the app has the data) and no
+  `dragEnded` for the source.
+- **Escape** cancels it: zui destroys the source, and the source hears nothing more.
+- **Headless.** The headless window keeps the drag out (`outgoing`: its formats, actions and icon size) and a test
+  ends it as the other app would (`finishDrag(.copy)`, `.move`, `.cancelled`), so apps test their drags out without a
+  display.
+
+## Popups
+
+Menus, dropdowns, the command palette, comboboxes and tooltips go on surfaces of their own where the compositor allows
+it, so a menu near the window's edge opens past it instead of being cut off. Nothing changes for apps: the same
+`w.beginPopup`/`w.endPopup`, menus and tooltips, the same frame.
+
+How it works:
+
+- **One frame, several surfaces.** A popup is still a layer of the window's frame (`f.pushPopup`, which
+  `beginPopup` and `tooltip` call). Where the window has popups of its own (`f.popup_native`), `f.end` keeps that
+  layer's commands out of the window's draw list (`f.native_layers`) but keeps its input regions, in the window's
+  pixels. After the frame is shown, `run` asks the window for the popups the frame built and draws each layer on its
+  surface, moved by whole pixels from the window's coordinates to the surface's, only what changed.
+- **Placement is the compositor's.** Each popup is an
+  [`xdg_popup`](https://wayland.app/protocols/xdg-shell#xdg_popup) made with an `xdg_positioner`: the anchor rect (the
+  button, the menu row), the side as anchor and gravity (below: the anchor's bottom left corner, growing down and
+  right), the gap as offset, and constraint adjustments that do what zui's in-window placement does (flip to the other
+  side, slide along, shrink), against the screen instead of the window. The compositor's answer
+  (`xdg_popup.configure`) is where the popup is; the next frame builds it there (`f.popupPlace`). An anchor or size
+  that changes moves it with `xdg_popup.reposition`. The shadow is drawn on the surface, outside the box placed
+  (`set_window_geometry`).
+- **Grabs.** Menus, dropdowns and the palette take an explicit grab with the serial of the last press (key or
+  button) that opened them: the compositor gives them the keyboard, and a press outside the app sends `popup_done`,
+  which closes the popup as a press outside it would. Tooltips take no grab. A popup opened from code, with no press
+  before it, takes none either (the compositor would refuse it).
+- **Submenus** are popups opened from the menu's popup, made once the menu shows, and destroyed before it.
+- **Input** on a popup's surface reaches the window's frame at the popup's place there, so widgets, hover, clicks,
+  focus and keys work as before. Crossing from the window onto its popup is a motion, not a leave and an enter: a
+  press held on a menu button carries on into the menu. Keys under a grab come from the popup's surface and go to
+  the window's focused widget.
+- **Screen readers** see the menus in the window's tree, where they were: their nodes are the window's, with bounds
+  in its coordinates.
+- **The fallback.** Without `xdg_wm_base` version 3 (`reposition`) or a seat, and on the headless window, popups stay
+  layers inside the window, as before. Tests cover both.
 
 ## Specs
 
@@ -52,10 +188,22 @@ a crash. The tests run against a fake compositor on a thread, so they need no di
 ## Limits
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
-- One window, one seat, one pointer and one keyboard. No touch or tablet input yet.
+- One seat, one pointer and one keyboard, shared by the app's windows. No touch or tablet input yet.
+- Several windows: a drag out's end goes to the window with the keyboard focus (normally the one it started from);
+  closing the first window ends the connection, and every window with it.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
   window.
+- Clipboard: images are copied uncompressed (4 bytes a pixel), and each app pasting gets its own copy of the data while
+  it reads (at most 4 at once). HTML is passed as it comes, in whatever encoding the other app wrote it. The primary
+  selection stays text only.
+- Dragging out: one format per drag (its kind); the icon is drawn at buffer scale 1 with its top left corner at the
+  pointer; it needs `wl_data_device_manager` version 3 (without it, or before any button press, the drag stays in the
+  window, logged at info). Drops from other apps ask for copy only.
+- Popups: drawn at their window's scale; until the compositor has placed a new popup (one round trip) its input
+  regions sit where it would go in the window; an input method's preedit doesn't reach a text field while a grabbing
+  popup holds the keyboard; a drag from another app over a popup lands at the wrong place. Checked on GNOME (Mutter);
+  not yet by hand on KDE.
 - Dead keys accent ASCII letters only. Compose sequences start with the Compose key.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
