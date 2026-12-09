@@ -19,6 +19,8 @@ error, never a crash.
   It matches HarfBuzz glyph for glyph on 36 fonts, and can be turned off per font.
 - **Scripts:** text is cut into runs of one script, each shaped and kerned with that script's features
   ([below](#scripts)).
+- **Marks and positioning:** GPOS places combining marks on their letters and on each other, and joins cursive
+  glyphs ([below](#marks-and-positioning)).
 - **System fonts:** zui scans the XDG font directories, reads family and style names, and resolves a font setting
   (families in order of preference) to a list of faces. The list of fonts is cached between runs
   ([below](#finding-system-fonts)).
@@ -187,6 +189,44 @@ while (it.next()) |r| std.debug.print("{d}..{d} {t}\n", .{ r.start, r.end, r.scr
 This is where scripts with their own shapers come in: Arabic joining and Indic reordering
 ([E25](https://github.com/forinda/z-ui/issues/400)) work on one run of one script.
 
+## Marks and positioning
+
+A combining mark is a glyph of its own: `x` then U+0301 is two glyphs, the acute drawn by itself at the pen. The font
+says where it goes: GPOS puts an anchor on each letter ("marks of class *top* go here") and one on each mark ("my
+attachment point is here"), and the mark is moved so the two meet
+([gpos.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/gpos.zig)). After GSUB, each run of one script and
+font goes through the GPOS lookups of its `mark`, `mkmk`, `curs`, `dist`, `abvm` and `blwm` features (and the
+script's required one), in the lookup list's order, each across the run:
+
+- **Mark to base:** the mark's anchor on the anchor of the letter before the marks, for the mark's class.
+- **Mark to mark:** a mark on the mark before it, a tilde over a circumflex in `x̂̃`; the font's mark filtering set or
+  attachment class says which marks it looks past.
+- **Mark to ligature:** a mark on a ligature, on its last component.
+- **Cursive attachment:** one glyph's exit anchor joined to the next one's entry anchor, the pen moved to the join
+  and the glyph raised or lowered to meet it, as Arabic and Nastaliq fonts join their letters.
+- **Single and pair adjustment:** a glyph moved or its advance changed, alone or next to another.
+- **Contexts:** any of these chosen by the glyphs around, matched as GSUB's contexts are (the same code).
+
+Each glyph ends with an advance and an offset from its pen: a shaped run's glyphs keep their pen `x` and `advance`
+and gain `dx` and `dy`, where the glyph is drawn from it. Marks (GDEF class 3) take no advance, as HarfBuzz does, so
+the next letter starts after the base. A mark hangs from its base and a cursive glyph from its neighbour; once the
+lookups are done each is resolved into an offset from its own pen, the base first, so a base moved by one lookup
+takes its marks along.
+
+```text
+x, U+0301    [ x ]´        the acute at the pen, after the x (no advance)
+after GPOS   [ x́ ]         moved by the x's top anchor less the acute's own
+```
+
+Carets and selections use the pen alone. A mark is part of its letter's grapheme cluster, so it never takes a caret
+place of its own: in `x́y` the caret goes before the x, after the accent and after the y. Drawing and the renderer's
+dirty rectangles use where the glyph is drawn, so a raised mark is repainted where it is.
+
+A lookup is tried only at glyphs it can start at: its subtables' coverage tables are sorted, so their first and last
+glyphs give a range, and a glyph outside it isn't tried; a lookup whose range misses every glyph in the run isn't
+walked at all. Latin text without marks walks none of a font's mark lookups. Untrusted fonts are bounded: nested
+lookups six deep, a mark's search for its base 64 marks back, attachment chains 64 long, and the work per run.
+
 ## Specs
 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
@@ -203,7 +243,12 @@ This is where scripts with their own shapers come in: Arabic joining and Indic r
   looked up from the font setting yet; the app names them in `Face.styles`, else they are made up. A made-up bold
   widens across only (thin horizontal bars stay thin) and keeps the regular advance, so it is a little tight in
   proportional text.
-- Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
+- Ligatures, kerning and mark positioning, but not full shaping. There is no Arabic joining or Indic reordering yet.
+- No Unicode normalization: `e` then U+0301 is `é` only where the font's GSUB composes it (Inter does), else an e
+  with a positioned acute. HarfBuzz composes it whenever the font has `é`.
+- A mark on a ligature goes on its last component (which component each mark followed isn't kept). Device tables and
+  font variations don't adjust positions. Fonts without GDEF glyph classes have no marks (HarfBuzz makes them up from
+  Unicode). Kerning reads the `kern` features' pairs only: kerning by context isn't applied.
 - Each script's default language system only: there is no way yet to say the text's language (Turkish, Serbian),
   which picks a script's other language systems. Brackets pair up to 32 deep; deeper, the outermost are forgotten.
 - `text.width` and `text.draw` (no shaped run) kern with Latin's features and don't cut text by script.
