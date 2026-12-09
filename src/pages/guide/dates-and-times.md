@@ -268,13 +268,116 @@ order into the app for good, which is why styles and fields come first; patterns
 arrive. A pattern is untrusted: at most 256 bytes, and a letter zui doesn't know (eras, quarters, weeks), too many of
 one or a field the value lacks is `error.InvalidPattern`.
 
+## Relative time
+
+"5 minutes ago" is two problems: wording a count of a unit, and choosing the unit. `zui.time.relative` does both,
+and chooses days by the calendar, not by the time that has passed: a file saved at 23:50 and seen at 00:10 is "20
+minutes ago" and "Yesterday at 23:50", never "a day ago"; something 24 hours ahead is "tomorrow", not "in 23 hours"
+([#586](https://github.com/forinda/z-ui/issues/586)).
+
+```zig
+const r = try zui.time.relative.ago(w, post.at, f.now(), f.zone(), .{});      // 5 minutes ago
+_ = try zui.time.relative.calendar(w, file.modified, f.now(), f.zone(), .{}); // Yesterday at 14:05
+try zui.time.relative.phrase(w, -1, .day, .long, &zui.time.english);         // yesterday
+```
+
+**`ago`** is for an activity feed: "now" under a minute, then minutes, then hours, both rounded (one minute from 60
+to 89 seconds, hours from 59 and a half minutes) and never seconds; once 23 and a half hours have passed, calendar
+days ("yesterday", "3 days ago") up to 6, then the date ("3 Dec", with the year only when it isn't this one). Ahead
+it says "in 5 minutes", "in 3 hours", "tomorrow", then the date: a future day past tomorrow is clearer as a date
+([Primer](https://primer.style/product/components/relative-time/guidelines)). `.width = .short` writes "5 min. ago",
+for text people read on screen: speech reads it badly, so the time label keeps to the long words.
+
+**`calendar`** is for a list of files, and changes at most once a day: the time for today ("14:05"), "Yesterday at
+14:05" and "Tomorrow at 09:00", the weekday within six days ("Monday"), then "3 Dec" this year and "3 Dec 2024"
+before. `.grain = .day` leaves the times out ("Today", "Yesterday").
+
+| Seen at 12:00 on Wednesday 9 December 2026 | `ago` | `calendar` |
+|---|---|---|
+| 11:59:30 | now | 11:59 |
+| 11:55 | 5 minutes ago | 11:55 |
+| 09:00 | 3 hours ago | 09:00 |
+| Tuesday 8 December, 09:00 | yesterday | Yesterday at 09:00 |
+| Monday 7 December | 2 days ago | Monday |
+| Wednesday 2 December | 2 Dec | 2 Dec |
+| 3 December 2024 | 3 Dec 2024 | 3 Dec 2024 |
+| Thursday 10 December, 09:00 | in 21 hours | Tomorrow at 09:00 |
+| Friday 11 December | 11 Dec | 11 Dec |
+
+**When the text changes.** Both return a `Relative` whose `next` is the instant the text next changes, exactly: the
+nanosecond before, the text is the same. Days end at the zone's local midnight, across daylight saving changes
+(Temporal's start of day); a date in another year never changes (`null`). Ask a frame for the earliest `next` of all
+the labels a frame draws, and a list of 10,000 asks one; the [time label](/how-it-works/widgets#time-labels) does
+that for you.
+
+**`phrase`** only words a count, as `Intl.RelativeTimeFormat` does: -1, 0 and +1 by name where English has one
+("yesterday", "now", "next week"), else "in 2 hours", "5 min. ago". The words are `Names.relative`, CLDR's English,
+so they come with the rest of a language's names.
+
+**Show the date too.** "3 days ago" asks the reader to work out the day. Give the absolute date and time within
+reach, as the time label's tooltip and description do: screen readers read the visible text as the name, and the
+date in words as its description.
+
+## Ranges and durations
+
+Two dates or times are written with what they share written once
+([#587](https://github.com/forinda/z-ui/issues/587)), by CLDR's interval rule: the greatest field that differs (year,
+month, day, AM or PM, then the time) and every field below it are written for each end, the rest once.
+
+```zig
+try zui.time.formatRange(w, start, end, .{}, .dash);                     // 3 – 5 Jan 2026
+try zui.time.formatRange(w, start, end, .{}, .to);                       // 3 to 5 Jan 2026
+try zui.time.formatDuration(w, .{ .hours = 1, .minutes = 30 }, .long, &zui.time.english); // 1 hour, 30 minutes
+```
+
+`formatRange` takes the same options as `format`, for two values of one type:
+
+| From | To | Options | Text |
+|---|---|---|---|
+| 3 Jan 2026 | 5 Jan 2026 | medium | 3 – 5 Jan 2026 |
+| 3 Jan 2026 | 5 Feb 2026 | medium | 3 Jan – 5 Feb 2026 |
+| 30 Dec 2025 | 5 Jan 2026 | medium | 30 Dec 2025 – 5 Jan 2026 |
+| 3 Jan 2026 | 3 Jan 2026 | medium | 3 Jan 2026 |
+| 3 Jan 2026 | 5 Jan 2026 | full | Saturday 3 January – Monday 5 January 2026 |
+| 3 Jan 2026 | 5 Jan 2026 | short | 03/01/2026 – 05/01/2026 |
+| 09:00 | 11:30 | short | 09:00 – 11:30 |
+| 09:00 | 11:30 | short, 12-hour | 9:00 – 11:30 AM |
+| 09:00 | 13:30 | short, 12-hour | 9:00 AM – 1:30 PM |
+| 3 Jan 2026, 09:00 | 3 Jan 2026, 11:30 | medium, short | 3 Jan 2026, 09:00 – 11:30 |
+| 10 Nov 2026, 00:00 | 12 Nov 2026, 00:00 | medium date only | 10 – 11 Nov 2026 |
+
+Two values equal at the precision shown are written once: 09:00:05 to 09:00:40 at `.short` is "09:00". The hours,
+minutes and seconds go together, so "09:00 – 09:30", never "09:00 – 30"; a numeric date is written whole at both
+ends, and a weekday keeps its month, as in ICU's English. An end at midnight shown without its time is taken as
+exclusive and counts as the day before, as Android does: an event from 10 November 00:00 to 12 November 00:00 is "10
+– 11 Nov". `omit_current_year` leaves the year out only when both ends are in it. The ends are written as given.
+
+**Dash or "to".** `.dash` joins the ends with an en dash between spaces, for text that is drawn (the GNOME HIG's
+ranges). Screen readers may read a dash as "hyphen", or as nothing, so give `.to` in a node's description: "3 to 5
+Jan 2026", as Atlassian and GOV.UK ("10am to 11am") write ranges.
+
+**Durations** are written as `Intl.DurationFormat` writes them in English, units that are zero left out of the words:
+
+| Style | 1 hour 30 minutes | 1 day 1 hour 30 minutes | minus 1 hour 30 minutes |
+|---|---|---|---|
+| `long` | 1 hour, 30 minutes | 1 day, 1 hour, 30 minutes | -1 hour, 30 minutes |
+| `short` | 1 hr, 30 min | 1 day, 1 hr, 30 min | -1 hr, 30 min |
+| `narrow` | 1h 30m | 1d 1h 30m | -1h 30m |
+| `digital` | 1:30:00 | 1 day, 1:30:00 | -1:30:00 |
+
+Nothing is balanced: 90 minutes is "90 minutes" and "0:90:00". A duration of nothing is "0 seconds" ("0:00:00"),
+where `Intl.DurationFormat` writes nothing. Nanoseconds are written as milliseconds, microseconds and nanoseconds in
+words, and as seconds' fraction in `digital` ("0:05:03.12"). A duration whose fields don't share a sign is
+`error.MixedSigns`. The narrow style is for tight spaces people read: "5m" is read aloud as five metres, and months and minutes are
+both "m" (CLDR's English), so give the long words in a description. The words are `Names.range`.
+
 ## ISO 8601 text
 
 `zui.time.iso` reads ISO 8601 text strictly, as Temporal does: the forms of
 [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) and [RFC 9557](https://www.rfc-editor.org/rfc/rfc9557)
 ([#580](https://github.com/forinda/z-ui/issues/580)). It is for files, JSON, APIs and export, not for people: a
 screen reader reads `2026-12-09` as digits and dashes, so ISO text is never the only text a person is shown, and
-dates typed by people get a parser of their own ([#588](https://github.com/forinda/z-ui/issues/588)).
+dates typed by people get a parser of their own ([Typing dates](#typing-dates)).
 
 ```zig
 const iso = zui.time.iso;
@@ -311,6 +414,9 @@ month (`1214`, `2021-12` need `T1214`, `T2021-12`).
 The text is untrusted: at most `max_text` (1024) bytes, each read once, nothing allocated; truncated and mutated
 text, 10,000-digit fields and huge durations give a value or an error, never a panic. Written values read back:
 `parseDate` of a date's `{f}` is the date, over the whole range, and so for durations and offsets.
+
+A form field holding ISO text is checked with [`zui.validate`'s date rules](/guide/validation#dates-and-times)
+(`.date(min, max)`, `.time`, `.dateTime`), which read it with these parsers and say what's wrong in words.
 
 ## Times of day
 
@@ -461,14 +567,16 @@ read once by `ui.run`, from the environment the window was opened with (`Window.
 ([#572](https://github.com/forinda/z-ui/issues/572)); frames then have the time and the day:
 
 ```zig
-// Nothing to call: ui.run reads the zone. To read another environment, or
-// again after a change, before or during the run:
+// Nothing to call: ui.run reads the zone, and follows it. To read another
+// environment, before or during the run:
 try ui.loadLocalZone(&env);
 
 f.now();               // an Instant: the wall clock when the frame is built
 f.zone();              // the local Zone ("Europe/Paris"), or UTC
 f.today();             // a PlainDate: today on the wall, in that zone
 f.nextLocalMidnight(); // the instant tomorrow starts, for a label that names the day
+f.redrawAt(instant);   // a frame at that time on the wall clock
+f.zone_changed;        // the zone or the clock changed since this window's last frame
 ```
 
 `zui.time.loadLocal(gpa, env, .{})` is the same without a `Ui`. On Linux it reads the zone as the C library does:
@@ -489,21 +597,104 @@ can't be read (a dangling link, a directory, not TZif) gives UTC, logged at info
 
 `nextLocalMidnight` is the first instant of the day after `today`: 00:00, or where the clocks skip midnight (a zone
 whose daylight time starts at 00:00 or 23:30) the end of the gap, Temporal's `startOfDay`; `Instant.max` at the end of
-the range. Ask a frame for it, and a label that says "Today" changes overnight. `redraw_in` runs on the frame clock,
-which stops while the machine sleeps and doesn't see the clock being set, so wait at most a minute (a frame that
-changes nothing damages nothing), and ask nothing past the range:
+the range. Ask a frame for it with `redrawAt`, and a label that says "Today" changes overnight; ask nothing past the
+range, or for a time already gone (it would come at once, every frame):
 
 ```zig
 const next = f.nextLocalMidnight();
-if (next.ns > f.now().ns and next.ns < zui.time.Instant.max.ns) {
-    const left_ms = @divFloor(next.ns - f.now().ns, std.time.ns_per_ms) + 1;
-    f.redraw_in = @intCast(@min(left_ms, 60 * 1000));
-}
+if (next.ns > f.now().ns and next.ns < zui.time.Instant.max.ns) f.redrawAt(next);
 ```
+
+`redrawAt` waits on the wall clock, unlike `redraw_in`, whose frame clock stops while the machine sleeps and doesn't
+see the clock being set. On Linux it is a `CLOCK_REALTIME` timer armed for that instant with
+`TFD_TIMER_CANCEL_ON_SET` ([timerfd_create(2)](https://man7.org/linux/man-pages/man2/timerfd_create.2.html)): after a
+suspend it fires as soon as the machine wakes past that time, and with no wakeups before it. The soonest time a frame
+asks for wins, as with `redraw_in`.
+
+The zone and the clock are followed while the app runs
+([#594](https://github.com/forinda/z-ui/issues/594)):
+
+- **The zone.** When it comes from `/etc/localtime` (`TZ` unset), `ui.run` listens to systemd's
+  [timedate1](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.timedate1.html) on the system
+  bus, as GNOME Clocks does: when its `Timezone` changes (Settings, `timedatectl set-timezone`, an automatic zone on
+  travel), the zone is read again from `/etc/localtime`. Only timedated's own signal counts, and its value isn't used;
+  others' and malformed ones are logged at info. `/etc/localtime` is also checked every 5 minutes (its link, size and
+  times), which catches what timedated doesn't announce: no system bus (no systemd, a container), a bus without
+  timedated, a link moved by hand. A zone set by `TZ` doesn't change while the app runs, so
+  it isn't followed.
+- **The clock.** When the wall clock is set (NTP stepping it, the user changing the time) while a frame waits on
+  `redrawAt`, every window is built again at once. A clock set while no frame waits on a wall time isn't heard
+  (`CLOCK_REALTIME` timers are told only while armed); the next frame simply has the new time.
+
+Either way the next frame of every window has `f.zone_changed` set, and its `now`, `zone` and `today` are the new
+ones: work out again what you kept from them (a list's "Today" header, a cached agenda). The date picker and
+`w.timeLabel` do this themselves.
 
 In tests, a headless window's `wall_ns` is the wall clock when its clock is 0, and it moves with the clock
 (`advance`): 0 by default, 1 January 1970 UTC, a day no test's calendar shows unless it asks. Its `zone_env` is the
-environment `ui.run` reads the zone from: none by default, so tests are in UTC on any machine.
+environment `ui.run` reads the zone from: none by default, so tests are in UTC on any machine. `setWall(ns)` sets
+the wall clock with no awake time passing, as a resume or the user would: a frame waiting on `redrawAt` comes at
+once, and hears `zone_changed` if it was waiting when the clock was set. A headless window never connects to the
+system bus; `ui.zone_options` points the zone at a tree of your own.
+
+## Typing dates
+
+People type dates the way they say them: "tomorrow", "next fri 3pm", "12 dec", "in 2 weeks". GOV.UK found errors
+dropped once month names were accepted, and COGA asks forms to take more than one format.
+`zui.time.natural` reads such text against a reference day
+([#588](https://github.com/forinda/z-ui/issues/588)):
+
+```zig
+const natural = zui.time.natural;
+
+const r = try natural.parse("next fri", .{ .today = f.today() });
+// r.date: the Friday of next week; r.written says nothing was typed but the weekday
+const here = (zui.time.ZonedDateTime{ .instant = f.now(), .zone = f.zone() }).local();
+const t = try natural.parse("12 dec 3pm", .{ .today = here.date, .now = here.time, .allow_time = true });
+// t.time: 15:00, t.grain: .minute
+```
+
+A `Reading` holds the `date`, a `time` when one was typed (and `allow_time` is set; otherwise text with a time is
+refused), its `grain`, which fields were `written` and which were filled in, and `other`, a numeric date's other
+reading. What it fails with: `Empty`, `Unreadable`, `TooLong` (past `max_text`, 64 bytes) and `OutOfRange`.
+
+What it reads, in any case, spaces between words or not (`3pm`, `3 pm`):
+
+| Kind | Examples |
+|---|---|
+| Day words | today, tod, now, tomorrow, tom, yesterday, the day after tomorrow, the day before yesterday |
+| Weekdays | friday, fri, this fri, next friday, last fri, on thursday |
+| Offsets | in 3 days, in a week, in twelve days, +3d, 3d, 2w, 1mo, 1y, 3 days ago, two weeks ago |
+| Periods | next week, last week, next month, next year, end of month (eom), end of week, end of year, mid january |
+| Month names | 12 dec, dec 12, 12 December 2027, december 12th, 2027, 12th of december, dec 2027, Friday 11 December 2026 |
+| Nth weekdays | 3rd friday jan, 2nd tue of march 2027 |
+| Ordinals | the 27th, on the 9th, friday the 13th (which must be a Friday) |
+| Numeric dates | 13/02, 13/02/2027, 13.2.2027, 13-2-27, 2027/2/1 |
+| ISO 8601 | 2026-12-09, 20261209, 2026-12-09T09:30 |
+| Times | 3pm, 3:30 pm, 15:00, at 10, noon, midnight, before or after the date: next fri 3pm, 3pm next fri |
+
+There is no agreed meaning for some of it, so these are zui's rules:
+
+- **"next Friday"** is next week's Friday, as Todoist and chrono read it: said Monday to Thursday, the Friday of
+  next week; said Friday to Sunday, the coming one. "this Friday" is this week's and "last Friday" last week's, weeks
+  starting on `first_weekday`.
+- **What wasn't written** is filled in by `prefer`: `.future` (the default) takes the next one, `.past` the last one,
+  `.nearest` the nearer. A bare weekday is never today: on a Wednesday, "wednesday" is next week's. "12 dec" said on
+  12 December is today.
+- **Numeric dates are day first** and read only when they can't be misread: `13/02` is 13 February, and so is
+  `02/13`. `1/2/2027` reads both ways: the reading is 1 February and `other` is 2 January, for a "Did you mean…?".
+  An app that knows its order sets `numeric` (`.dmy`, `.mdy`, `.ymd`), and then only that order is read.
+- **Two-digit years** are windowed by `prefer`: `.past` reads the last 100 years (`74` is 1974 in 2026, a birth
+  date), `.future` 20 years back to 79 ahead (`05` is 2105), `.nearest` 50 back to 49 ahead.
+- **"end of month"** is its last day; "next month" and "next week" their first.
+- **A weekday before a date** must be that date's: "Saturday 12 December 2026" is read, "Friday 12 December 2026"
+  refused; before a numeric date it picks the reading (`sat 1/2/2027` is 2 January).
+- **A time alone** is today's, or tomorrow's once it has passed and `prefer` is `.future`. Times are to the minute:
+  ISO seconds are dropped.
+
+Because none of this is universal, a reading is shown back before it is kept: the date field below does. The text
+is untrusted: at most 64 bytes, read in one pass with a few tokens of lookahead (no regular expressions: chrono's
+CVE-2021-23371 was one hanging), nothing allocated, and any bytes give a reading or an error.
 
 ## The date picker
 
@@ -519,24 +710,40 @@ _ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due" });
 _ = try w.timeField(f, @src(), rect2, &app.at, .{});
 ```
 
+The date field reads what is typed with `zui.time.natural`, against `.today` (else `f.today()`), its `.prefer`
+and `.numeric`, and says what it read, in words, as it is typed: "Friday 18 December 2026" is its description. Built
+in a field with the field given as `.field`, that reading is the field's message line, a refusal its error, and a
+numeric date that reads two ways gets a link to the other reading:
+
+```zig
+var fld = try w.beginField(f, @src(), rect, "Due", .{ .hint = w.date_field_hint });
+_ = try w.dateField(f, @src(), fld.control, &app.due, .{ .label = "Due", .field = &fld });
+try w.endField(f, fld);
+```
+
+A birth date wants `.prefer = .past`. The value is kept on Enter or when the field is left; until then, text that
+isn't a date yet changes nothing said, and is never an error. Without a hint the field has no message line, and the
+reading is the description alone.
+
 Without `.today` the calendar rings the frame's `f.today()` and, while it is shown, asks a frame at the next local
 midnight, or a minute on if that is sooner, so the ring moves overnight, after a suspend too; an app that knows better (another zone, a fixed day in a screenshot) passes
 its own.
 
 The picker keeps to years 1 to 9999, so a year fits its four digits: the calendar's month and year steps stop there,
-and `w.parseDate` takes only such years. A time field shows hours and minutes and keeps the value's seconds and
+and a typed date outside them is refused. A time field shows hours and minutes and keeps the value's seconds and
 nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `true` or `false` is the app's.
 
 ## Limits
 
 - **The ISO calendar only, in English.** No other calendars; names of months and days in other languages come with
   locales ([E31](https://github.com/forinda/z-ui/issues/439)).
-- **The system's zone on Linux only, read once.** Windows and macOS give UTC until
-  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585). A zone
-  changed while the app runs isn't followed until `loadLocalZone` is called again (timedate1's `PropertiesChanged`
-  isn't heard, nor /etc/localtime watched: [#594](https://github.com/forinda/z-ui/issues/594)). A shown calendar
-  asks a frame every minute rather than waking at midnight and on a clock change
-  ([#594](https://github.com/forinda/z-ui/issues/594)). There is no list of zone names: an app reads the file it wants.
+- **The system's zone and clock on Linux only.** Windows and macOS give UTC, followed by nothing, until
+  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585). A change
+  timedated doesn't announce is seen up to 5 minutes late (the frame clock's minutes: not while asleep).
+  Connecting to the system bus may hold the first frame back up to half a second when the bus is slow; after that
+  nothing waits on it. The zone isn't followed in a headless window or when `TZ` is set, nor a clock set while no
+  frame waits on `redrawAt` (the next frame sees the new time, but not `zone_changed`). There is no list of zone names: an app reads the file it
+  wants.
 - **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; no rounding in `until`; a wall time with two transitions within two days of it sees
   only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,
   which RFC 9557 text can't read back; leap seconds ignored. Windows and macOS zones come with those systems
@@ -553,10 +760,16 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
 - **Formatting is English, by a fixed set of fields.** No other languages, no matching of any field set to the
   nearest pattern, no eras, quarters, week numbers, day periods ("in the afternoon") or zone names; the desktop's
   12- or 24-hour setting isn't read yet ([#577](https://github.com/forinda/z-ui/issues/577)).
-- **More text is coming.** Date rules in `zui.validate`
-  ([#583](https://github.com/forinda/z-ui/issues/583)), relative labels ("yesterday at 14:05",
-  [#586](https://github.com/forinda/z-ui/issues/586)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
-  and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
-  date field reads text with its own lenient parser (`2026-1-5`).
+- **Relative time is English, to the minute.** No seconds, no "about" or "almost" (CLDR has no words for them),
+  no narrow forms ("5m" reads as five metres), plurals English's one and other only
+  ([#441](https://github.com/forinda/z-ui/issues/441)).
+- **Ranges and durations are English.** No parts of a range (`formatRangeToParts`), no "and" before a duration's
+  last unit ("1 hour and 30 minutes"), no digit grouping ("1000 hours"); English's plurals only
+  ([#441](https://github.com/forinda/z-ui/issues/441)).
+- **Typed dates are English, and a date with an optional time.** No ranges ("3 to 5 dec"), recurrence ("every
+  monday"), durations as values, zones, seconds, or dates found inside a sentence; hours and minutes aren't offsets
+  ("in 2 hours"), a month alone ("december") isn't a date, and a weekday before a date is only checked, not searched
+  for ("friday the 13th" is the next 13th, refused unless it is a Friday). A numeric date's other reading shares the field's
+  one message line, so a narrow field cuts it.
 - **No year of months side by side** (Python's `prcal`) and no weekends or working days, which depend on the
   country (E31).
