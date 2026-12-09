@@ -378,7 +378,9 @@ midnight ends (Santiago on 6 September 2026 starts at 01:00).
 
 `{f}` writes RFC 9557 text, the wall time, the offset and the zone: `2026-03-29T03:30:00+02:00[Europe/Paris]`.
 `ZonedDateTime.parse(text, &zone)` reads it back in a zone the app gives, which the annotation must name (case
-aside). An offset in the text must be the zone's at that wall time (Temporal's `offset: "reject"`), and picks between
+aside). Offsets are written rounded to the minute, as Temporal does (Paris's 1891 local mean time, +00:09:21, is
+`+00:09`). An offset in the text must be the zone's at that wall time (Temporal's `offset: "reject"`; one without
+seconds matched to the minute), and picks between
 the two instants of an overlap; `Z` is that instant whatever the wall time; without either the wall time is taken
 as `compatible`; a date alone is its day's start. An annotation naming another zone, or an offset the zone doesn't
 have then, is `error.ZoneMismatch`.
@@ -414,8 +416,8 @@ nanoseconds.
   [#572](https://github.com/forinda/z-ui/issues/572). There is no list of zone names: an app reads the file it wants.
 - **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; `ZonedDateTime.until` counts hours
   and smaller, not days and months on the wall clock; a wall time with two transitions within two days of it sees
-  only the offsets a day either side; offsets are written with their seconds where they have them (Temporal rounds
-  to the minute); leap seconds ignored. Windows and macOS zones come with those systems
+  only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,
+  which RFC 9557 text can't read back; leap seconds ignored. Windows and macOS zones come with those systems
   ([#584](https://github.com/forinda/z-ui/issues/584), [#585](https://github.com/forinda/z-ui/issues/585)).
 - **Durations aren't balanced, rounded or totalled.** P1M stays a month, 90 minutes stay 90 minutes; there is no
   Temporal `round`, `total` or `relativeTo`, so two durations can't be compared.
