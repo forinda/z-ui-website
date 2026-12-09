@@ -1,6 +1,7 @@
 /* The home page (src/layouts/home.tscl). Tokens from docs.css. The one loud thing is the hero's loupe: the product's
    own pixels, magnified on the 8px grid that runs behind the hero; everything else stays quiet. */
 
+/* theme-docs fixes the home page at 760px; remove once it's a token: https://github.com/forinda/clarusjs/issues/915 (item 3) */
 .content.home {
   max-width: none;
   padding: 0;

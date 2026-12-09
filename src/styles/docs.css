@@ -204,7 +204,7 @@ pre code {
 
 /* Callouts. theme-docs colours each kind with fixed hex values in callout.tscl's scoped style (tip green, warning
    amber, danger red, all on the accent tint), so a site can't retint them by token: these rules win on specificity
-   instead (theme-docs gap: callout kinds should read --ok, --warn and --bad). */
+   instead. Remove when callout kinds read tokens: https://github.com/forinda/clarusjs/issues/1167 */
 aside.callout.callout {
   border: 1px solid var(--rule);
   border-left: 3px solid var(--info);
@@ -230,7 +230,7 @@ aside.callout .callout-title {
 }
 
 /* Tables: a heavier rule under the header row, numbers tabular. (No frame: theme-docs makes tables display: block so
-   wide ones scroll, and a frame would then stop where the columns do.) */
+   wide ones scroll, and a frame would then stop where the columns do: https://github.com/forinda/clarusjs/issues/1169) */
 .content table {
   font-variant-numeric: tabular-nums;
 }

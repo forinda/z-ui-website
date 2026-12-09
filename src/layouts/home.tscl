@@ -14,6 +14,7 @@
 @input url: string = ''
 @input description: string = ''
 @import type { Heading } from '@clarusjs/theme-docs/nav.ts'
+{{-- Unused here, but index.md passes it, and leaving it out fails the check: https://github.com/forinda/clarusjs/issues/1172 --}}
 @input headings: Heading[] = []
 
 <docsTheme [config]="theme" [title]="title" [path]="path" [url]="url" [description]="description" [headings]="headings">
