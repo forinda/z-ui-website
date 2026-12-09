@@ -457,11 +457,13 @@ when it differs from the reader's ("09:00 UK time"); `format` does the first ([F
 ## Now and today
 
 `Instant.now(io)` reads the system's real-time clock (`std.Io.Clock.real`, on every system). The system's zone is
-read once, when the app asks, with `ui.loadLocalZone(env)`, as `connectDesktop` is
+read once by `ui.run`, from the environment the window was opened with (`Window.openFromEnv`'s `TZ` and `TZDIR`)
 ([#572](https://github.com/forinda/z-ui/issues/572)); frames then have the time and the day:
 
 ```zig
-try ui.loadLocalZone(&env); // before ui.run; without it, frames are in UTC
+// Nothing to call: ui.run reads the zone. To read another environment, or
+// again after a change, before or during the run:
+try ui.loadLocalZone(&env);
 
 f.now();               // an Instant: the wall clock when the frame is built
 f.zone();              // the local Zone ("Europe/Paris"), or UTC
@@ -477,24 +479,31 @@ f.nextLocalMidnight(); // the instant tomorrow starts, for a label that names th
 | empty, or `:` | UTC |
 | `Europe/Paris` or `:Europe/Paris` | the file under `$TZDIR`, else `/usr/share/zoneinfo` |
 | `/srv/zones/Paris` | that file |
-| `EST5EDT,M3.2.0,M11.1.0` | the POSIX TZ string's rules |
+| `EST5EDT,M3.2.0,M11.1.0` or `:EST5EDT,M3.2.0,M11.1.0` | the POSIX TZ string's rules (with a colon, when no file has that name, as glibc) |
 
-The environment is untrusted: a name with `..`, a NUL or over 255 bytes is refused before any file is opened. A file
-is opened without blocking (a FIFO reads as empty), read up to 256 KiB and checked as any TZif file. A zone that
+The environment is untrusted: a name with `..`, a NUL or over 255 bytes is refused before any file is opened. Only a
+regular file is read: a device, a FIFO or a directory is never opened (`TZ=/dev/tty1` is UTC), and the file is checked
+again once open, then read up to 256 KiB and checked as any TZif file. A zone that
 can't be read (a dangling link, a directory, not TZif) gives UTC, logged at info, and so do Windows and macOS until
 [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
 
 `nextLocalMidnight` is the first instant of the day after `today`: 00:00, or where the clocks skip midnight (a zone
-whose daylight time starts at 00:00) the first time after the gap, Temporal's `compatible`. Ask a frame for it, and a
-label that says "Today" changes overnight:
+whose daylight time starts at 00:00 or 23:30) the end of the gap, Temporal's `startOfDay`; `Instant.max` at the end of
+the range. Ask a frame for it, and a label that says "Today" changes overnight. `redraw_in` runs on the frame clock,
+which stops while the machine sleeps and doesn't see the clock being set, so wait at most a minute (a frame that
+changes nothing damages nothing), and ask nothing past the range:
 
 ```zig
-const left_ms = @divFloor(f.nextLocalMidnight().ns - f.now().ns, std.time.ns_per_ms) + 1;
-f.redraw_in = @intCast(@min(left_ms, std.math.maxInt(u32)));
+const next = f.nextLocalMidnight();
+if (next.ns > f.now().ns and next.ns < zui.time.Instant.max.ns) {
+    const left_ms = @divFloor(next.ns - f.now().ns, std.time.ns_per_ms) + 1;
+    f.redraw_in = @intCast(@min(left_ms, 60 * 1000));
+}
 ```
 
 In tests, a headless window's `wall_ns` is the wall clock when its clock is 0, and it moves with the clock
-(`advance`): 0 by default, 1 January 1970 UTC, a day no test's calendar shows unless it asks.
+(`advance`): 0 by default, 1 January 1970 UTC, a day no test's calendar shows unless it asks. Its `zone_env` is the
+environment `ui.run` reads the zone from: none by default, so tests are in UTC on any machine.
 
 ## The date picker
 
@@ -511,7 +520,7 @@ _ = try w.timeField(f, @src(), rect2, &app.at, .{});
 ```
 
 Without `.today` the calendar rings the frame's `f.today()` and, while it is shown, asks a frame at the next local
-midnight so the ring moves overnight; an app that knows better (another zone, a fixed day in a screenshot) passes
+midnight, or a minute on if that is sooner, so the ring moves overnight, after a suspend too; an app that knows better (another zone, a fixed day in a screenshot) passes
 its own.
 
 The picker keeps to years 1 to 9999, so a year fits its four digits: the calendar's month and year steps stop there,
@@ -525,7 +534,9 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
 - **The system's zone on Linux only, read once.** Windows and macOS give UTC until
   [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585). A zone
   changed while the app runs isn't followed until `loadLocalZone` is called again (timedate1's `PropertiesChanged`
-  isn't heard). There is no list of zone names: an app reads the file it wants.
+  isn't heard, nor /etc/localtime watched: [#594](https://github.com/forinda/z-ui/issues/594)). A shown calendar
+  asks a frame every minute rather than waking at midnight and on a clock change
+  ([#594](https://github.com/forinda/z-ui/issues/594)). There is no list of zone names: an app reads the file it wants.
 - **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; no rounding in `until`; a wall time with two transitions within two days of it sees
   only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,
   which RFC 9557 text can't read back; leap seconds ignored. Windows and macOS zones come with those systems
