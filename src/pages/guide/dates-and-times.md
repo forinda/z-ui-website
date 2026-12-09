@@ -132,6 +132,25 @@ days either side of 1970-01-01 and one more before. `from`, `fromEpochDays` and 
 it; the start and end of a week or month at the very ends stop at `min` and `max`. No value at the edges, however
 large a duration, makes it panic.
 
+## Which calendar
+
+The Gregorian calendar began on 15 October 1582, when Pope Gregory XIII's bull _Inter gravissimas_ replaced the
+Julian calendar. Thursday 4 October 1582 (Julian) was followed by Friday 15 October: ten days were skipped, and
+century years became leap years only when divisible by 400 (1900 is not one, 2000 is). Countries took it up one by
+one: Catholic Europe in 1582, Britain and its colonies in 1752, Japan in 1873, Russia in 1918, Greece in 1923, Turkey
+in 1926. Until a country switched, the same written date meant a different day there. Years counted from the birth
+of Christ (Dionysius Exiguus, in 525) have no year 0: 1 BC is followed by AD 1.
+
+zui's dates are the _proleptic_ Gregorian calendar: Gregory's rules carried back before 1582. ISO 8601 does this,
+and so do Temporal, JavaScript's `Date`, Java's `java.time`, Python's `datetime` and SQL databases. Years are
+numbered astronomically: year 0 is 1 BC and -1 is 2 BC, so 0 and -4 are leap years.
+
+So a date before 1582, or before a country's switch, is a computed day, not the one its documents give: those are
+usually Julian. Shakespeare and Cervantes both died on "23 April 1616", ten days apart, England being Julian and
+Spain Gregorian. ISO 8601 asks that years before 1583 be exchanged only by mutual agreement. Dates of today are
+unaffected. There is no Julian or other historical calendar yet; an app of historical dates needs one, which would
+come with the calendars of [E31](https://github.com/forinda/z-ui/issues/439).
+
 ## Text
 
 Values print as ISO 8601 with `{f}`:
