@@ -684,7 +684,8 @@ the header's buttons are disabled when all of their month lies outside. Today's 
 surface colours (seen on the chosen day's accent fill too) and the description "Today", and a calendar with no value
 opens on its month. It is the frame's (`f.today()`: the system's clock in the zone `ui.run` read, else
 UTC; [Now and today](/guide/dates-and-times#now-and-today)), and a shown calendar asks a frame at the next local
-midnight, or a minute on if sooner, so the ring moves overnight and after a suspend; `.today` gives the app's own instead.
+midnight on the wall clock (`f.redrawAt`), so the ring moves overnight, after a suspend, and when the clock or the zone
+is changed; `.today` gives the app's own instead.
 
 For screen readers the calendar is a grid named by its month ("December 2026"): a row of column headers ("Monday",
 drawn "Mo"), then rows of cells named in full ("Wednesday 9 December 2026"), the picked one selected, those out of
@@ -744,10 +745,9 @@ in the focused row's own description. A tooltip with no widget under it (a label
 rect is visible and no popup or dialog lies over the pointer.
 
 Every change of a label's text is an AT-SPI event, so the text changes only where `relative` says it does, and a
-frame is asked for (`redraw_in`) only at the earliest change among all the labels a frame builds: a list of 1,000
-asks one frame; a label scrolled or clipped out of view asks none (scrolled back, it is built again). The frame clock stops while the machine sleeps, so a label waits at most a minute
-([#594](https://github.com/forinda/z-ui/issues/594) will wake at the wall clock's time instead); a frame that changes
-nothing damages nothing and sends nothing. `w.timeLabelContent` sizes one for layout by its text now, so a `fit`
+frame is asked for (`f.redrawAt`, on the wall clock: it comes after a suspend, and at once when the clock is set) only
+at the earliest change among all the labels a frame builds: a list of 1,000 asks one frame; a label scrolled or
+clipped out of view asks none (scrolled back, it is built again). `w.timeLabelContent` sizes one for layout by its text now, so a `fit`
 column follows the text ("9 minutes ago" to "10 minutes ago"); give a column of them a fixed or growing width.
 
 ## Toolbars

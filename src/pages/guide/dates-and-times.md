@@ -567,14 +567,16 @@ read once by `ui.run`, from the environment the window was opened with (`Window.
 ([#572](https://github.com/forinda/z-ui/issues/572)); frames then have the time and the day:
 
 ```zig
-// Nothing to call: ui.run reads the zone. To read another environment, or
-// again after a change, before or during the run:
+// Nothing to call: ui.run reads the zone, and follows it. To read another
+// environment, before or during the run:
 try ui.loadLocalZone(&env);
 
 f.now();               // an Instant: the wall clock when the frame is built
 f.zone();              // the local Zone ("Europe/Paris"), or UTC
 f.today();             // a PlainDate: today on the wall, in that zone
 f.nextLocalMidnight(); // the instant tomorrow starts, for a label that names the day
+f.redrawAt(instant);   // a frame at that time on the wall clock
+f.zone_changed;        // the zone or the clock changed since this window's last frame
 ```
 
 `zui.time.loadLocal(gpa, env, .{})` is the same without a `Ui`. On Linux it reads the zone as the C library does:
@@ -595,21 +597,45 @@ can't be read (a dangling link, a directory, not TZif) gives UTC, logged at info
 
 `nextLocalMidnight` is the first instant of the day after `today`: 00:00, or where the clocks skip midnight (a zone
 whose daylight time starts at 00:00 or 23:30) the end of the gap, Temporal's `startOfDay`; `Instant.max` at the end of
-the range. Ask a frame for it, and a label that says "Today" changes overnight. `redraw_in` runs on the frame clock,
-which stops while the machine sleeps and doesn't see the clock being set, so wait at most a minute (a frame that
-changes nothing damages nothing), and ask nothing past the range:
+the range. Ask a frame for it with `redrawAt`, and a label that says "Today" changes overnight; ask nothing past the
+range, or for a time already gone (it would come at once, every frame):
 
 ```zig
 const next = f.nextLocalMidnight();
-if (next.ns > f.now().ns and next.ns < zui.time.Instant.max.ns) {
-    const left_ms = @divFloor(next.ns - f.now().ns, std.time.ns_per_ms) + 1;
-    f.redraw_in = @intCast(@min(left_ms, 60 * 1000));
-}
+if (next.ns > f.now().ns and next.ns < zui.time.Instant.max.ns) f.redrawAt(next);
 ```
+
+`redrawAt` waits on the wall clock, unlike `redraw_in`, whose frame clock stops while the machine sleeps and doesn't
+see the clock being set. On Linux it is a `CLOCK_REALTIME` timer armed for that instant with
+`TFD_TIMER_CANCEL_ON_SET` ([timerfd_create(2)](https://man7.org/linux/man-pages/man2/timerfd_create.2.html)): after a
+suspend it fires as soon as the machine wakes past that time, and with no wakeups before it. The soonest time a frame
+asks for wins, as with `redraw_in`.
+
+The zone and the clock are followed while the app runs
+([#594](https://github.com/forinda/z-ui/issues/594)):
+
+- **The zone.** When it comes from `/etc/localtime` (`TZ` unset), `ui.run` listens to systemd's
+  [timedate1](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.timedate1.html) on the system
+  bus, as GNOME Clocks does: when its `Timezone` changes (Settings, `timedatectl set-timezone`, an automatic zone on
+  travel), the zone is read again from `/etc/localtime`. Only timedated's own signal counts, and its value isn't used;
+  others' and malformed ones are logged at info. `/etc/localtime` is also checked every 5 minutes (its link, size and
+  times), which catches what timedated doesn't announce: no system bus (no systemd, a container), a bus without
+  timedated, a link moved by hand. A zone set by `TZ` doesn't change while the app runs, so
+  it isn't followed.
+- **The clock.** When the wall clock is set (NTP stepping it, the user changing the time) while a frame waits on
+  `redrawAt`, every window is built again at once. A clock set while no frame waits on a wall time isn't heard
+  (`CLOCK_REALTIME` timers are told only while armed); the next frame simply has the new time.
+
+Either way the next frame of every window has `f.zone_changed` set, and its `now`, `zone` and `today` are the new
+ones: work out again what you kept from them (a list's "Today" header, a cached agenda). The date picker and
+`w.timeLabel` do this themselves.
 
 In tests, a headless window's `wall_ns` is the wall clock when its clock is 0, and it moves with the clock
 (`advance`): 0 by default, 1 January 1970 UTC, a day no test's calendar shows unless it asks. Its `zone_env` is the
-environment `ui.run` reads the zone from: none by default, so tests are in UTC on any machine.
+environment `ui.run` reads the zone from: none by default, so tests are in UTC on any machine. `setWall(ns)` sets
+the wall clock with no awake time passing, as a resume or the user would: a frame waiting on `redrawAt` comes at
+once, and hears `zone_changed` if it was waiting when the clock was set. A headless window never connects to the
+system bus; `ui.zone_options` points the zone at a tree of your own.
 
 ## Typing dates
 
@@ -711,12 +737,13 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
 
 - **The ISO calendar only, in English.** No other calendars; names of months and days in other languages come with
   locales ([E31](https://github.com/forinda/z-ui/issues/439)).
-- **The system's zone on Linux only, read once.** Windows and macOS give UTC until
-  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585). A zone
-  changed while the app runs isn't followed until `loadLocalZone` is called again (timedate1's `PropertiesChanged`
-  isn't heard, nor /etc/localtime watched: [#594](https://github.com/forinda/z-ui/issues/594)). A shown calendar
-  asks a frame every minute rather than waking at midnight and on a clock change
-  ([#594](https://github.com/forinda/z-ui/issues/594)). There is no list of zone names: an app reads the file it wants.
+- **The system's zone and clock on Linux only.** Windows and macOS give UTC, followed by nothing, until
+  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585). A change
+  timedated doesn't announce is seen up to 5 minutes late (the frame clock's minutes: not while asleep).
+  Connecting to the system bus may hold the first frame back up to half a second when the bus is slow; after that
+  nothing waits on it. The zone isn't followed in a headless window or when `TZ` is set, nor a clock set while no
+  frame waits on `redrawAt` (the next frame sees the new time, but not `zone_changed`). There is no list of zone names: an app reads the file it
+  wants.
 - **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; no rounding in `until`; a wall time with two transitions within two days of it sees
   only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,
   which RFC 9557 text can't read back; leap seconds ignored. Windows and macOS zones come with those systems
