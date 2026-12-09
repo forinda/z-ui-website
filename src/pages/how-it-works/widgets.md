@@ -171,7 +171,7 @@ if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" }
 ```
 
 - **Tooltips:** a short text below a widget once the pointer has rested on it, or Tab has focused it, for half a
-  second. A press, moving on, or a popup opened over the widget hides it. Escape hides it too, shown by the pointer
+  second. A press, moving on, or a popup opened over the widget hides it. Escape alone (not with Shift, Ctrl, Alt or Super) hides it too, shown by the pointer
   or the focus, without moving either ([WCAG 2.2's Content on Hover or Focus, 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)): it stays hidden until
   whatever showed it ends: the pointer leaving the widget and, if the focus showed it too, the focus moving, and Tab back to the widget shows it again. A tooltip takes the key
   only when its own widget has the focus (a dialog it's in stays open; the next Escape closes it); shown by the
@@ -751,7 +751,7 @@ reader reads the absolute time with it. In a list, where every label a Tab stop 
 in the focused row's own description. Escape hides the tooltip, shown by hover or focus. The label's tooltip names
 the label as its widget, so a row beneath with the same rect isn't described by the time. A tooltip with no
 widget under it (a label, a picture) shows only where its rect is visible and no popup or dialog lies over the
-pointer.
+pointer, the label in a dialog too.
 
 Every change of a label's text is an AT-SPI event, so the text changes only where `relative` says it does, and a
 frame is asked for (`f.redrawAt`, on the wall clock: it comes after a suspend, and at once when the clock is set) only
