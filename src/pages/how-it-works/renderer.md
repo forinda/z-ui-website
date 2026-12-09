@@ -27,7 +27,8 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
   their weight on light and dark backgrounds alike. Text gets a correction of its own:
   [text contrast and gamma](#text-contrast-and-gamma).
 - **Images scaled smoothly.** Scaled images mix their pixels in linear light; shrunk past 2×, each screen pixel
-  averages every image pixel it covers, so thumbnails don't shimmer or skip detail.
+  averages every image pixel it covers, so thumbnails don't shimmer or skip detail. The average is worked out once
+  and kept ([the image cache](#the-image-cache)), so redrawing a big image small costs a copy.
 - **Anti-aliased shapes.** Every outline goes through one coverage rasterizer, the method fast font renderers use.
 - **Paths stay smooth at any size.** Curves are cut into lines just fine enough for the scale they're drawn at; strokes
   become polygons with their joins and caps, filled by the non-zero or even-odd rule; gradients are worked out per
@@ -100,10 +101,42 @@ draw on one thread unless they turn threads on, and check that every band split 
 | `render_widgets_2x` (2560×1600) | 1.0 ms | 0.96 ms | 0.27 ms |
 | `render_svg` (1024×1024) | 19 ms | 18 ms | 4.2 ms |
 | `render_pdf` (1024×1024) | 10 ms | 6.2 ms | 3.7 ms |
-| `render_image_down` | 3.0 ms | 3.0 ms | 0.76 ms |
+| `render_image_down` (before the [image cache](#the-image-cache)) | 3.0 ms | 3.0 ms | 0.76 ms |
 
 The fastest of ten samples, on an AMD Ryzen 5 5600G, Linux, release build ([Performance](/how-it-works/performance)).
 On one thread SIMD saves a few percent; the PDF page is faster for its page-sized rectangle drawn without a canvas.
+
+## The image cache
+
+An image shrunk past 2× is drawn by averaging every image pixel each screen pixel covers, which reads the whole image.
+`Ui.images` (an `ImageCache`) keeps the result: the screen pixels themselves, worked out by the same arithmetic, so a
+cached image draws bit for bit as an averaged one, at the cost of a copy.
+
+- **Found by memory and place.** An entry is found by the image's pixels (their address, width and height) and where
+  its rectangle falls: its width and height and the fractions of its x and y. An image moved by whole pixels
+  (scrolled) is found again; each pixel's average depends only on those.
+- **Checked every draw.** The pixels are hashed each time the image is drawn (as the damage tracker already does), so
+  an image rebuilt in the same memory is averaged again, never drawn stale.
+- **Kept on the second sighting.** An image is averaged into the cache the second time it is drawn unchanged, so one
+  that changes every frame (a video, an animation) is never kept and costs only the hash.
+- **Bounded.** The cache holds at most 16 MiB of pixels (`ui.images.budget`): the least recently drawn entries make
+  room, those the current frame uses are spared, and an image bigger than the whole budget is averaged each time
+  instead. After each frame shown, entries for images that frame doesn't draw are dropped. Its entries, bytes,
+  budget, hits and misses are in `Ui.stats` (`caches.images`), which the debug server's `stats` answers.
+- **Safe on threads.** Images are looked up, and averaged on a miss, before a render's threads start; the threads
+  only read the cached pixels, as they read glyph masks.
+
+Why not a mip chain: averages of averages (each level half the last) only approximate the average at the size drawn,
+and would change the pixels. The cache keeps one size: an image whose size changes every frame (a zoom animation) is
+averaged every frame, as before.
+
+| Benchmark | Before | After |
+|---|---|---|
+| `render_image_down` (an 800×600 photo at 200×150, from the cache) | 0.77 ms | 0.10 ms |
+| the same image changing every frame (never cached: hashed and averaged) | 0.77 ms | 0.85 ms |
+
+The fastest of ten samples, AMD Ryzen 5 5600G, Linux, release build, on threads. What's left of a cached draw is
+mostly the hash of the 800×600 pixels.
 
 ## Text contrast and gamma
 
@@ -172,7 +205,9 @@ Build the tables once when the settings change, not per frame; the change shows 
 - A stroke is drawn as overlapping pieces, so pixels on the edge where a join meets its line are a little heavier in a
   translucent stroke. A path that would take over a million points (a curve scaled far past any screen, dashes too fine
   for their length) is left out.
-- Images shrunk past 2× average every pixel they cover, each time they are drawn: a large image drawn small costs its
-  whole size per redraw (no mip chain yet). PNG, JPEG and GIF (animated too) are the image formats decoded so far, and SVG the vector one.
+- Images shrunk past 2× are averaged once and kept ([the image cache](#the-image-cache)), at one size and place
+  within a pixel: a zoom changing the size every frame averages every frame, and an image is hashed every time it's
+  drawn. The first average of an image runs on one thread. PNG, JPEG and GIF (animated too) are the image formats
+  decoded so far, and SVG the vector one.
 
 API: [zui reference](https://forinda.github.io/z-ui/).

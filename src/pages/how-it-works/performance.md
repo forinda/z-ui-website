@@ -45,7 +45,7 @@ zig build bench -- --check tools/bench/budgets.zon        # what CI runs
 | render | `render_<example>` | That frame drawn whole by the software renderer: every pixel, no damage. |
 | render | `render_widgets_2x` | The widgets frame at 2560×1600, scale 2 (HiDPI). |
 | render | `render_svg`, `render_pdf` | The SVG and PDF below drawn into 1024×1024. |
-| render | `render_image_down` | An 800×600 photo drawn at a quarter of its size (every covered pixel averaged). |
+| render | `render_image_down` | An 800×600 photo drawn at a quarter of its size: averaged into the [image cache](/how-it-works/renderer#the-image-cache) during warm-up, then drawn from it. |
 | damage | `damage_widgets` | The dirty rectangles between the widgets frame and a copy with one rect changed. |
 | text | `shape_latin`, `shape_code` | A 16 KiB paragraph shaped in Inter; code in JetBrains Mono, ligatures on. |
 | text | `wrap_latin` | The paragraph's run cut into lines 480 px wide. |
@@ -80,16 +80,16 @@ An AMD Ryzen 5 5600G, Linux, December 2026; the fastest sample of each, in ms:
 | `build_form` | 0.03 | `render_widgets_2x` | 0.29 |
 | `damage_widgets` | 0.02 | `render_svg` | 4.2 |
 | `layout_rows` | 0.30 | `render_pdf` | 3.7 |
-| `shape_latin` (16 KiB) | 40 | `render_image_down` | 0.76 |
+| `shape_latin` (16 KiB) | 40 | `render_image_down` | 0.10 |
 | `shape_code` (16 KiB) | 58 | `decode_png` | 17 |
 | `wrap_latin` | 0.6 | `decode_jpeg` | 10 |
 | `parse_svg` | 1.1 | `open_pdf` | 2.0 |
 
 Renders are drawn on the machine's 12 threads ([threads and SIMD](/how-it-works/renderer#threads-and-simd)): 3 to
 4 times faster than on one, where they took 0.75 ms (`render_widgets`), 19 ms (`render_svg`) and 3.0 ms
-(`render_image_down`). Building a frame costs little next to rendering it. Shaping is slow and grows faster than the
-text (4 KiB takes 8 ms, 16 KiB 40 ms), and [an image downscale cache](https://github.com/forinda/z-ui/issues/463)
-will measure itself against `render_image_down`.
+(`render_image_down`, before the [image cache](/how-it-works/renderer#the-image-cache) took it to 0.10 ms; its budget
+is now 1.1 ms, so a cache that stops hitting fails CI). Building a frame costs little next to rendering it. Shaping is
+slow and grows faster than the text (4 KiB takes 8 ms, 16 KiB 40 ms).
 
 ### Limits
 
