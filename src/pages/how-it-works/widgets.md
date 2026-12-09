@@ -684,7 +684,8 @@ the header's buttons are disabled when all of their month lies outside. Today's 
 surface colours (seen on the chosen day's accent fill too) and the description "Today", and a calendar with no value
 opens on its month. It is the frame's (`f.today()`: the system's clock in the zone `ui.run` read, else
 UTC; [Now and today](/guide/dates-and-times#now-and-today)), and a shown calendar asks a frame at the next local
-midnight, or a minute on if sooner, so the ring moves overnight and after a suspend; `.today` gives the app's own instead.
+midnight on the wall clock (`f.redrawAt`), so the ring moves overnight, after a suspend, and when the clock or the zone
+is changed; `.today` gives the app's own instead.
 
 For screen readers the calendar is a grid named by its month ("December 2026"): a row of column headers ("Monday",
 drawn "Mo"), then rows of cells named in full ("Wednesday 9 December 2026"), the picked one selected, those out of
@@ -693,13 +694,21 @@ days) have none. The month's name is also a status node, a new one for each mont
 button is announced; the title button is expandable, expanded while the years show, and the year grid is a grid
 ("Years 2020–2039") of cells named by their year.
 
-A date field holds the date as text in ISO 8601's form, `YYYY-MM-DD` (its placeholder). Enter, or leaving the field,
-takes what is typed: `w.parseDate` accepts one- or two-digit months and days (`2026-1-5`), ISO's basic form
-(`20261209`) and spaces around, refuses signs, other separators and days the month lacks (`2027-02-29`). A date in
-range becomes the value, an empty field no date; anything else stays, marked invalid by a 2 px edge and the alert
-icon, and the value doesn't change. The field's description tells the format ("YYYY-MM-DD"), or why the text was
-refused: "Not a date in YYYY-MM-DD", "Before 2026-12-03", "After 2027-12-31". A date prints back with `{f}` (`PlainDate.format`);
-`w.dateFieldContent` sizes the field for a layout.
+A date field reads what is typed with `zui.time.natural` ([Typing dates](/guide/dates-and-times#typing-dates)):
+"tomorrow", "next fri", "12 dec", "13/02/2027", ISO 8601. What it reads as is said in words, as Drupal's Freeform
+Date does: "Friday 18 December 2026" is the field's description and, built in a field given as `.field`, the field's
+message line (when the field has one: give it `w.date_field_hint`, GOV.UK's "For example, 27 March 2027, tomorrow or
+next Friday"). While typing, the description changes only when the text reads as a new date: a half-typed `13/02/20`
+(the year 2020, before the first day allowed) is neither said nor an error, so a screen reader hears the date once,
+not a phrase per key. Enter, or leaving the field, takes it: a date in range becomes the value (shown back as
+`YYYY-MM-DD`), an empty field no date; anything else stays, marked invalid by a 2 px edge and the alert icon, the
+value unchanged, and the description and the field's error say why: "Not a date: try 27 March 2027 or tomorrow",
+"Must be on or after 3 December 2026". A numeric date that reads two ways is read day first, the description says
+both ("Monday 1 February 2027, or Saturday 2 January 2027"), and the other reading is a button drawn as a link after
+the date shown short on the message line ("1 Feb 2027 Did you mean 2 Jan 2027?"), named as drawn and described in
+full; a Tab stop after the calendar button. A click, Enter or Space takes it and puts the focus back on the text,
+which shows the date. It stays offered after the date is taken, until the focus leaves the field; a disabled field
+offers none. `w.dateFieldContent` sizes the field for a layout.
 
 The button at the field's end, named "Choose Date" (tooltip "Choose Date (Alt+Down)"), says the date in words as its
 description ("No date" when empty). A click, Space or Enter on it, or Alt+Down in the field, opens the calendar in a popup dialog named by `.label` ("Date" when there is none),
@@ -736,10 +745,9 @@ in the focused row's own description. A tooltip with no widget under it (a label
 rect is visible and no popup or dialog lies over the pointer.
 
 Every change of a label's text is an AT-SPI event, so the text changes only where `relative` says it does, and a
-frame is asked for (`redraw_in`) only at the earliest change among all the labels a frame builds: a list of 1,000
-asks one frame; a label scrolled or clipped out of view asks none (scrolled back, it is built again). The frame clock stops while the machine sleeps, so a label waits at most a minute
-([#594](https://github.com/forinda/z-ui/issues/594) will wake at the wall clock's time instead); a frame that changes
-nothing damages nothing and sends nothing. `w.timeLabelContent` sizes one for layout by its text now, so a `fit`
+frame is asked for (`f.redrawAt`, on the wall clock: it comes after a suspend, and at once when the clock is set) only
+at the earliest change among all the labels a frame builds: a list of 1,000 asks one frame; a label scrolled or
+clipped out of view asks none (scrolled back, it is built again). `w.timeLabelContent` sizes one for layout by its text now, so a `fit`
 column follows the text ("9 minutes ago" to "10 minutes ago"); give a column of them a fixed or growing width.
 
 ## Toolbars
