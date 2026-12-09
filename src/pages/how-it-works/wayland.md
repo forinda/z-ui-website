@@ -39,6 +39,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 - **Drag and drop:** files and text dropped from other apps, and the app's own drags out to them: files, text and
   images ([Dragging out](#dragging-out)).
 - **Input methods:** `text-input-v3`, for composing text (CJK, emoji pickers) at the caret.
+- **Several windows:** `Window.openWindow` makes another `xdg_toplevel` on the same connection, with the first
+  window's app id; events are routed to the window they belong to ([Several windows](/how-it-works/text-and-frames#several-windows)).
 
 Messages from the compositor are untrusted input: every one is bounds-checked, and a malformed one is an error, never
 a crash. The tests run against a fake compositor on a thread, so they need no display.
@@ -151,7 +153,9 @@ How it works:
 ## Limits
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
-- One window, one seat, one pointer and one keyboard. No touch or tablet input yet.
+- One seat, one pointer and one keyboard, shared by the app's windows. No touch or tablet input yet.
+- Several windows: a drag out's end goes to the window with the keyboard focus (normally the one it started from);
+  closing the first window ends the connection, and every window with it.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
   window.
