@@ -28,7 +28,8 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
   [text contrast and gamma](#text-contrast-and-gamma).
 - **Images scaled smoothly.** Scaled images mix their pixels in linear light; shrunk past 2×, each screen pixel
   averages every image pixel it covers, so thumbnails don't shimmer or skip detail. The average is worked out once
-  and kept ([the image cache](#the-image-cache)), so redrawing a big image small costs a copy.
+  and kept ([the image cache](#the-image-cache)), so redrawing a big image small costs a hash of its pixels and a
+  copy; a new size, or an image over the cache's budget, is averaged again.
 - **Anti-aliased shapes.** Every outline goes through one coverage rasterizer, the method fast font renderers use.
 - **Paths stay smooth at any size.** Curves are cut into lines just fine enough for the scale they're drawn at; strokes
   become polygons with their joins and caps, filled by the non-zero or even-odd rule; gradients are worked out per
@@ -95,7 +96,7 @@ time, as before.
 loop's thread alone). Small areas (a blinking caret), one core, or a single-threaded build draw on one thread. Tests
 draw on one thread unless they turn threads on, and check that every band split gives the same bitmap.
 
-| Benchmark (1280×800 unless said) | Before | One thread | Threads (12 cores) |
+| Benchmark (1280×800 unless said) | Before | One thread | Threads (8) |
 |---|---|---|---|
 | `render_widgets` | 0.75 ms | 0.70 ms | 0.21 ms |
 | `render_widgets_2x` (2560×1600) | 1.0 ms | 0.96 ms | 0.27 ms |
@@ -103,7 +104,7 @@ draw on one thread unless they turn threads on, and check that every band split 
 | `render_pdf` (1024×1024) | 10 ms | 6.2 ms | 3.7 ms |
 | `render_image_down` (before the [image cache](#the-image-cache)) | 3.0 ms | 3.0 ms | 0.76 ms |
 
-The fastest of ten samples, on an AMD Ryzen 5 5600G, Linux, release build ([Performance](/how-it-works/performance)).
+The fastest of ten samples, on an AMD Ryzen 5 5600G (6 cores, 12 threads; zui draws on 8, its `max_threads`), Linux, release build ([Performance](/how-it-works/performance)).
 On one thread SIMD saves a few percent; the PDF page is faster for its page-sized rectangle drawn without a canvas.
 
 ## The image cache
@@ -118,7 +119,8 @@ cached image draws bit for bit as an averaged one, at the cost of a copy.
 - **Checked every draw.** The pixels are hashed each time the image is drawn (as the damage tracker already does), so
   an image rebuilt in the same memory is averaged again, never drawn stale.
 - **Kept on the second sighting.** An image is averaged into the cache the second time it is drawn unchanged, so one
-  that changes every frame (a video, an animation) is never kept and costs only the hash.
+  that changes every frame (a video, an animation) is never kept: it is averaged on every draw, as without the cache,
+  plus the hash.
 - **Bounded.** The cache holds at most 16 MiB of pixels (`ui.images.budget`): the least recently drawn entries make
   room, those the current frame uses are spared, and an image bigger than the whole budget is averaged each time
   instead. After each frame shown, entries for images that frame doesn't draw are dropped. Its entries, bytes,

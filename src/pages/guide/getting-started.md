@@ -92,7 +92,6 @@ const zui = @import("zui");
 /// zui logs every Wayland message at `debug`; keep the terminal quiet.
 pub const std_options: std.Options = .{ .log_level = .info };
 
-/// Public so zui's benchmarks build its frames too.
 pub const App = struct {
     clicks: u32 = 0,
 

@@ -214,7 +214,7 @@ number could be misread:
 
 ```zig
 try zui.time.format(w, day, .{ .date = .medium });                   // 9 Dec 2026
-try zui.time.format(w, at, .{ .date = .full, .time = .short });     // Wednesday 9 December 2026 at 09:30
+try zui.time.format(w, meeting, .{ .date = .full, .time = .short }); // Wednesday 9 December 2026 at 09:30
 try zui.time.format(w, day, .{ .fields = .{ .weekday = .short, .day = .numeric, .month = .short } }); // Wed 9 Dec
 ```
 
@@ -306,7 +306,8 @@ before. `.grain = .day` leaves the times out ("Today", "Yesterday").
 
 **When the text changes.** Both return a `Relative` whose `next` is the instant the text next changes, exactly: the
 nanosecond before, the text is the same. Days end at the zone's local midnight, across daylight saving changes
-(Temporal's start of day); a date in another year never changes (`null`). Ask a frame for the earliest `next` of all
+(Temporal's start of day). A past date in another year never changes (`null`); a date in a later year changes on
+that year's 1 January, when its year is dropped ("3 Dec 2027" becomes "3 Dec"). Ask a frame for the earliest `next` of all
 the labels a frame draws, and a list of 10,000 asks one; the [time label](/how-it-works/widgets#time-labels) does
 that for you.
 

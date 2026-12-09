@@ -234,8 +234,6 @@ the system's fallback. Text in a font without the Arabic features, or without Ar
 
 ## Marks and positioning
 
-## Marks and positioning
-
 A combining mark is a glyph of its own: `x` then U+0301 is two glyphs, the acute drawn by itself at the pen. The font
 says where it goes: GPOS puts an anchor on each letter ("marks of class *top* go here") and one on each mark ("my
 attachment point is here"), and the mark is moved so the two meet

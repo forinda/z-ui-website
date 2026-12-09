@@ -189,8 +189,7 @@ How it works:
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
 - One seat, one pointer and one keyboard, shared by the app's windows. No touch or tablet input yet.
-- Several windows: a drag out's end goes to the window with the keyboard focus (normally the one it started from);
-  closing the first window ends the connection, and every window with it.
+- Several windows: closing the first window ends the connection, and every window with it.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
   window.
