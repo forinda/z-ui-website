@@ -318,6 +318,59 @@ so they come with the rest of a language's names.
 reach, as the time label's tooltip and description do: screen readers read the visible text as the name, and the
 date in words as its description.
 
+## Ranges and durations
+
+Two dates or times are written with what they share written once
+([#587](https://github.com/forinda/z-ui/issues/587)), by CLDR's interval rule: the greatest field that differs (year,
+month, day, AM or PM, then the time) and every field below it are written for each end, the rest once.
+
+```zig
+try zui.time.formatRange(w, start, end, .{}, .dash);                     // 3 – 5 Jan 2026
+try zui.time.formatRange(w, start, end, .{}, .to);                       // 3 to 5 Jan 2026
+try zui.time.formatDuration(w, .{ .hours = 1, .minutes = 30 }, .long, &zui.time.english); // 1 hour, 30 minutes
+```
+
+`formatRange` takes the same options as `format`, for two values of one type:
+
+| From | To | Options | Text |
+|---|---|---|---|
+| 3 Jan 2026 | 5 Jan 2026 | medium | 3 – 5 Jan 2026 |
+| 3 Jan 2026 | 5 Feb 2026 | medium | 3 Jan – 5 Feb 2026 |
+| 30 Dec 2025 | 5 Jan 2026 | medium | 30 Dec 2025 – 5 Jan 2026 |
+| 3 Jan 2026 | 3 Jan 2026 | medium | 3 Jan 2026 |
+| 3 Jan 2026 | 5 Jan 2026 | full | Saturday 3 January – Monday 5 January 2026 |
+| 3 Jan 2026 | 5 Jan 2026 | short | 03/01/2026 – 05/01/2026 |
+| 09:00 | 11:30 | short | 09:00 – 11:30 |
+| 09:00 | 11:30 | short, 12-hour | 9:00 – 11:30 AM |
+| 09:00 | 13:30 | short, 12-hour | 9:00 AM – 1:30 PM |
+| 3 Jan 2026, 09:00 | 3 Jan 2026, 11:30 | medium, short | 3 Jan 2026, 09:00 – 11:30 |
+| 10 Nov 2026, 00:00 | 12 Nov 2026, 00:00 | medium date only | 10 – 11 Nov 2026 |
+
+Two values equal at the precision shown are written once: 09:00:05 to 09:00:40 at `.short` is "09:00". The hours,
+minutes and seconds go together, so "09:00 – 09:30", never "09:00 – 30"; a numeric date is written whole at both
+ends, and a weekday keeps its month, as in ICU's English. An end at midnight shown without its time is taken as
+exclusive and counts as the day before, as Android does: an event from 10 November 00:00 to 12 November 00:00 is "10
+– 11 Nov". `omit_current_year` leaves the year out only when both ends are in it. The ends are written as given.
+
+**Dash or "to".** `.dash` joins the ends with an en dash between spaces, for text that is drawn (the GNOME HIG's
+ranges). Screen readers may read a dash as "hyphen", or as nothing, so give `.to` in a node's description: "3 to 5
+Jan 2026", as Atlassian and GOV.UK ("10am to 11am") write ranges.
+
+**Durations** are written as `Intl.DurationFormat` writes them in English, units that are zero left out of the words:
+
+| Style | 1 hour 30 minutes | 1 day 1 hour 30 minutes | minus 1 hour 30 minutes |
+|---|---|---|---|
+| `long` | 1 hour, 30 minutes | 1 day, 1 hour, 30 minutes | -1 hour, 30 minutes |
+| `short` | 1 hr, 30 min | 1 day, 1 hr, 30 min | -1 hr, 30 min |
+| `narrow` | 1h 30m | 1d 1h 30m | -1h 30m |
+| `digital` | 1:30:00 | 1 day, 1:30:00 | -1:30:00 |
+
+Nothing is balanced: 90 minutes is "90 minutes" and "0:90:00". A duration of nothing is "0 seconds" ("0:00:00"),
+where `Intl.DurationFormat` writes nothing. Nanoseconds are written as milliseconds, microseconds and nanoseconds in
+words, and as seconds' fraction in `digital` ("0:05:03.12"). A duration whose fields don't share a sign is
+`error.MixedSigns`. The narrow style is for tight spaces people read: "5m" is read aloud as five metres, and months and minutes are
+both "m" (CLDR's English), so give the long words in a description. The words are `Names.range`.
+
 ## ISO 8601 text
 
 `zui.time.iso` reads ISO 8601 text strictly, as Temporal does: the forms of
@@ -606,9 +659,11 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
 - **Relative time is English, to the minute.** No seconds, no "about" or "almost" (CLDR has no words for them),
   no narrow forms ("5m" reads as five metres), plurals English's one and other only
   ([#441](https://github.com/forinda/z-ui/issues/441)).
+- **Ranges and durations are English.** No parts of a range (`formatRangeToParts`), no "and" before a duration's
+  last unit ("1 hour and 30 minutes"), no digit grouping ("1000 hours"); English's plurals only
+  ([#441](https://github.com/forinda/z-ui/issues/441)).
 - **More text is coming.** Date rules in `zui.validate`
-  ([#583](https://github.com/forinda/z-ui/issues/583)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
-  and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
+  ([#583](https://github.com/forinda/z-ui/issues/583)) and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
   date field reads text with its own lenient parser (`2026-1-5`).
 - **No year of months side by side** (Python's `prcal`) and no weekends or working days, which depend on the
   country (E31).
