@@ -89,7 +89,10 @@ Renders are drawn on the machine's 12 threads ([threads and SIMD](/how-it-works/
 4 times faster than on one, where they took 0.75 ms (`render_widgets`), 19 ms (`render_svg`) and 3.0 ms
 (`render_image_down`, before the [image cache](/how-it-works/renderer#the-image-cache) took it to 0.10 ms; its budget
 is now 1.1 ms, so a cache that stops hitting fails CI). Building a frame costs little next to rendering it. Shaping is
-slow and grows faster than the text (4 KiB takes 8 ms, 16 KiB 40 ms).
+slow, but grows with the text: `shape_latin` at 1, 4, 16 and 64 KiB takes 2.0, 7.7, 30 and 121 ms (measured for
+[#401](https://github.com/forinda/z-ui/issues/401)). Nine tenths of it is GSUB: every lookup of the script's
+features tried at every glyph (without it, 2.6 ms for Latin and 0.9 ms for code); skipping lookups that can't match
+a glyph, as HarfBuzz's set digests do, is the next step.
 
 ### Limits
 

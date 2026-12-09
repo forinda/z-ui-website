@@ -17,6 +17,8 @@ error, never a crash.
 - **Kerning:** from GPOS, or the older `kern` table. It matches HarfBuzz on the fonts tested.
 - **Ligatures and contextual alternates:** GSUB, including code ligatures in JetBrains Mono, Fira Code and Iosevka.
   It matches HarfBuzz glyph for glyph on 36 fonts, and can be turned off per font.
+- **Scripts:** text is cut into runs of one script, each shaped and kerned with that script's features
+  ([below](#scripts)).
 - **System fonts:** zui scans the XDG font directories, reads family and style names, and resolves a font setting
   (families in order of preference) to a list of faces. The list of fonts is cached between runs
   ([below](#finding-system-fonts)).
@@ -144,10 +146,52 @@ from (the italic's, for a bold italic made from it), so monospaced code stays on
 zui bundles JetBrains Mono's Bold (278 KB) and Italic (277 KB), for code. Its bold italic and Inter's bold and
 italic are made up: each would add about 280 KB (Inter's 410 KB) to every app that uses it.
 
+## Scripts
+
+A font can shape each script differently: its GSUB and GPOS tables list scripts (`latn`, `grek`, `cyrl`, `arab`...),
+each naming its own features. So zui cuts text into runs of one script before shaping, following
+[UAX #24](https://www.unicode.org/reports/tr24/):
+
+- Every code point has a Script (Latin, Greek, Common, Inherited...) and its Script_Extensions (the scripts it is
+  used with), from tables generated from the Unicode Character Database and checked against its files.
+- Combining marks (Inherited) stay with their base. Spaces, digits and punctuation (Common), and unassigned and
+  private-use code points (icon fonts), join the run they're in; at the start of the text they join the first script
+  after them, and text that is all Common is one Common run.
+- A character with Script_Extensions joins a run whose script is among them: a run keeps the set of scripts every
+  character so far allows and narrows it, so an ideographic comma before Hiragana is Hiragana.
+- A closing bracket takes the script of the run its opening bracket was in, so in `мир (hello) мир` both brackets
+  are Cyrillic, as ICU and HarfBuzz pair them.
+
+```text
+"Hello Привет (мир) Γειά"
+ └latn─┘└cyrl──────────┘└grek┘     spaces go with the run before them
+```
+
+Shaping ([run.zig](https://github.com/forinda/z-ui/blob/main/src/ui/text/run.zig)) splits text by script as well
+as by font and direction. Each run's script names its OpenType tags (`zui.text.script.otTags`: the ISO 15924 code
+lowercased, a few older tags such as `kana`, and Indic's newer `dev3`, `dev2` before `deva`). The font's entry for
+the first tag it has gives the run's GSUB features and its `kern` features, else `DFLT`, `dflt` or `latn`, as
+HarfBuzz picks; a Common run takes `DFLT`. Kerning is found once per run (`kern.Kerning`) and isn't applied across a
+change of script.
+
+`zui.text.script` is public: `of(cp)`, `extensions(cp)`, `otTags(script)` and `Iterator` (runs of `start`, `end`,
+`script`) for apps that lay out text of their own.
+
+```zig
+var it: zui.text.script.Iterator = .init("Hello Привет");
+while (it.next()) |r| std.debug.print("{d}..{d} {t}\n", .{ r.start, r.end, r.script });
+// 0..6 latn
+// 6..18 cyrl
+```
+
+This is where scripts with their own shapers come in: Arabic joining and Indic reordering
+([E25](https://github.com/forinda/z-ui/issues/400)) work on one run of one script.
+
 ## Specs
 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
-  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`
+  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`; [script tags](https://learn.microsoft.com/typography/opentype/spec/scripttags)
+- [UAX #24 Unicode Script Property](https://www.unicode.org/reports/tr24/)
 - FreeType, [the autohinter](https://freetype.org/autohinting/hinter.html) and its
   [light hinting](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html#ft_load_target_light)
 - [The Type 2 Charstring Format](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5177.Type2.pdf)
@@ -160,6 +204,9 @@ italic are made up: each would add about 280 KB (Inter's 410 KB) to every app th
   widens across only (thin horizontal bars stay thin) and keeps the regular advance, so it is a little tight in
   proportional text.
 - Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
+- Each script's default language system only: there is no way yet to say the text's language (Turkish, Serbian),
+  which picks a script's other language systems. Brackets pair up to 32 deep; deeper, the outermost are forgotten.
+- `text.width` and `text.draw` (no shaped run) kern with Latin's features and don't cut text by script.
 - Variable CFF2 fonts draw their default instance only.
 - Font discovery is Linux only.
 - The font cache trusts modification times: a font changed twice within the filesystem's time resolution (a

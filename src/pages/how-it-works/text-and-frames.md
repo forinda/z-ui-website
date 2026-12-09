@@ -18,6 +18,8 @@ Character Database. Where Unicode publishes a test file, zui passes all of it.
 - **Line breaking** (UAX #14), and wrapping to a width.
 - **Bidirectional text** (UAX #9): Hebrew and Arabic in visual order, mirrored brackets, carets and selections that
   stay correct where the direction changes.
+- **Scripts** (UAX #24): text is cut into runs of one script, each shaped with its own script's features
+  ([Scripts](/how-it-works/font-engine#scripts)).
 - **Shaped runs:** text is laid out once with kerning, ligatures and font fallback, cached across frames, and then
   measured, drawn and hit-tested from the same glyphs. Spans of a run can be bold or italic
   ([Bold and italic](/how-it-works/font-engine#bold-and-italic)).
@@ -266,7 +268,8 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
 - [CSS Easing Functions: cubic Bézier](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions),
   [critical damping](https://en.wikipedia.org/wiki/Damping#Critical_damping_(%CE%B6_=_1))
 - [UAX #29 Text Segmentation](https://www.unicode.org/reports/tr29/), [UAX #14 Line Breaking](https://www.unicode.org/reports/tr14/),
-  [UAX #9 Bidirectional Algorithm](https://www.unicode.org/reports/tr9/), [Unicode Character Database](https://www.unicode.org/ucd/)
+  [UAX #9 Bidirectional Algorithm](https://www.unicode.org/reports/tr9/),
+  [UAX #24 Unicode Script Property](https://www.unicode.org/reports/tr24/), [Unicode Character Database](https://www.unicode.org/ucd/)
 
 ## Limits
 
