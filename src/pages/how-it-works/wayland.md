@@ -39,6 +39,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 - **Drag and drop:** files and text dropped from other apps, and the app's own drags out to them: files, text and
   images ([Dragging out](#dragging-out)).
 - **Input methods:** `text-input-v3`, for composing text (CJK, emoji pickers) at the caret.
+- **Several windows:** `Window.openWindow` makes another `xdg_toplevel` on the same connection, with the first
+  window's app id; events are routed to the window they belong to ([Several windows](/how-it-works/text-and-frames#several-windows)).
 
 Messages from the compositor are untrusted input: every one is bounds-checked, and a malformed one is an error, never
 a crash. The tests run against a fake compositor on a thread, so they need no display.
@@ -139,6 +141,41 @@ How it works:
   ends it as the other app would (`finishDrag(.copy)`, `.move`, `.cancelled`), so apps test their drags out without a
   display.
 
+## Popups
+
+Menus, dropdowns, the command palette, comboboxes and tooltips go on surfaces of their own where the compositor allows
+it, so a menu near the window's edge opens past it instead of being cut off. Nothing changes for apps: the same
+`w.beginPopup`/`w.endPopup`, menus and tooltips, the same frame.
+
+How it works:
+
+- **One frame, several surfaces.** A popup is still a layer of the window's frame (`f.pushPopup`, which
+  `beginPopup` and `tooltip` call). Where the window has popups of its own (`f.popup_native`), `f.end` keeps that
+  layer's commands out of the window's draw list (`f.native_layers`) but keeps its input regions, in the window's
+  pixels. After the frame is shown, `run` asks the window for the popups the frame built and draws each layer on its
+  surface, moved by whole pixels from the window's coordinates to the surface's, only what changed.
+- **Placement is the compositor's.** Each popup is an
+  [`xdg_popup`](https://wayland.app/protocols/xdg-shell#xdg_popup) made with an `xdg_positioner`: the anchor rect (the
+  button, the menu row), the side as anchor and gravity (below: the anchor's bottom left corner, growing down and
+  right), the gap as offset, and constraint adjustments that do what zui's in-window placement does (flip to the other
+  side, slide along, shrink), against the screen instead of the window. The compositor's answer
+  (`xdg_popup.configure`) is where the popup is; the next frame builds it there (`f.popupPlace`). An anchor or size
+  that changes moves it with `xdg_popup.reposition`. The shadow is drawn on the surface, outside the box placed
+  (`set_window_geometry`).
+- **Grabs.** Menus, dropdowns and the palette take an explicit grab with the serial of the last press (key or
+  button) that opened them: the compositor gives them the keyboard, and a press outside the app sends `popup_done`,
+  which closes the popup as a press outside it would. Tooltips take no grab. A popup opened from code, with no press
+  before it, takes none either (the compositor would refuse it).
+- **Submenus** are popups opened from the menu's popup, made once the menu shows, and destroyed before it.
+- **Input** on a popup's surface reaches the window's frame at the popup's place there, so widgets, hover, clicks,
+  focus and keys work as before. Crossing from the window onto its popup is a motion, not a leave and an enter: a
+  press held on a menu button carries on into the menu. Keys under a grab come from the popup's surface and go to
+  the window's focused widget.
+- **Screen readers** see the menus in the window's tree, where they were: their nodes are the window's, with bounds
+  in its coordinates.
+- **The fallback.** Without `xdg_wm_base` version 3 (`reposition`) or a seat, and on the headless window, popups stay
+  layers inside the window, as before. Tests cover both.
+
 ## Specs
 
 - [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell),
@@ -151,7 +188,9 @@ How it works:
 ## Limits
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
-- One window, one seat, one pointer and one keyboard. No touch or tablet input yet.
+- One seat, one pointer and one keyboard, shared by the app's windows. No touch or tablet input yet.
+- Several windows: a drag out's end goes to the window with the keyboard focus (normally the one it started from);
+  closing the first window ends the connection, and every window with it.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
   window.
@@ -161,6 +200,10 @@ How it works:
 - Dragging out: one format per drag (its kind); the icon is drawn at buffer scale 1 with its top left corner at the
   pointer; it needs `wl_data_device_manager` version 3 (without it, or before any button press, the drag stays in the
   window, logged at info). Drops from other apps ask for copy only.
+- Popups: drawn at their window's scale; until the compositor has placed a new popup (one round trip) its input
+  regions sit where it would go in the window; an input method's preedit doesn't reach a text field while a grabbing
+  popup holds the keyboard; a drag from another app over a popup lands at the wrong place. Checked on GNOME (Mutter);
+  not yet by hand on KDE.
 - Dead keys accent ASCII letters only. Compose sequences start with the Compose key.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
