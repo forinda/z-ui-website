@@ -1,6 +1,6 @@
 ---
 title: "Dates and times"
-description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, months laid out in weeks, stepping through dates, the nth weekday, the range, ISO 8601 text written and read, and the date picker on them."
+description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, months laid out in weeks, stepping through dates, the nth weekday, the range, ISO 8601 text written and read, time zones from the tz database with daylight saving's gaps and overlaps, and the date picker on them."
 group: "Start"
 order: 8
 ---
@@ -14,15 +14,14 @@ They follow TC39's [Temporal](https://tc39.es/proposal-temporal/): the names, th
 Temporal's, so what you know from JavaScript carries over. Dates are in
 [ISO 8601](https://www.iso.org/iso-8601-date-and-time-format.html)'s calendar, the Gregorian one carried back before
 1582 (year 0 is 1 BC), counted with Howard Hinnant's [day algorithms](https://howardhinnant.github.io/date_algorithms.html).
-Nothing in `zui.time` allocates.
+Nothing in `zui.time` allocates but a zone read from a file.
 
 ## Plain values: no time zone
 
 "Plain" means the value has no time zone, by design: 9 December 2026 is a day on a calendar, a birthday or a due
 date, not an instant. A meeting at 09:30 in Nairobi and one at 09:30 in Lisbon are the same `PlainTime`. That is
 what a date field, a calendar or a schedule holds, and it can't go wrong across a daylight saving change, because
-there is none. Instants and time zones come later
-([#581](https://github.com/forinda/z-ui/issues/581): zones from the system's TZif files).
+there is none. Exact time and time zones are [their own types](#time-zones).
 
 ```zig
 const T = zui.time;
@@ -283,6 +282,112 @@ const gap = a.until(b, .day); // PT2H: not a day, two hours
 With `largest` an hour or smaller the days are counted in it too: two days is P2D by `.day`, PT48H by `.hour`. The
 round trip holds here too: `a.add(a.until(b, u), .constrain)` is `b`.
 
+## Time zones
+
+A `PlainDateTime` is what a wall clock reads; an `Instant` is a point on the UTC time line (nanoseconds since
+1970-01-01 in an `i96`, Temporal's range, leap seconds ignored); a `Zone` maps one to the other; a `ZonedDateTime`
+is an instant seen in a zone ([#581](https://github.com/forinda/z-ui/issues/581)). Use a `ZonedDateTime` for a
+moment that happened or will happen at one instant (a meeting, a log line, "edited at"), and a plain value for
+what has no zone (a birthday, a due date, "every day at 09:00").
+
+A zone comes from the tz database's compiled files (TZif, `/usr/share/zoneinfo/Europe/Paris` on Linux), from a
+POSIX TZ string, or is a fixed offset:
+
+```zig
+const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "/usr/share/zoneinfo/Europe/Paris", gpa, .limited(T.tzif.max_bytes));
+defer gpa.free(bytes);
+var paris = try T.Zone.parseTzif(gpa, "Europe/Paris", bytes); // copies both
+defer paris.deinit(gpa);
+
+const ny = try T.Zone.parsePosix("EST5EDT,M3.2.0,M11.1.0"); // borrows the text
+const kolkata = T.Zone.fixed(5 * 3600 + 30 * 60);          // id "+05:30"
+const utc = T.Zone.utc;
+```
+
+A file is untrusted input: it is checked whole before anything is copied (at most 256 KiB, every count against the
+length, transitions in order, indexes in range, abbreviations terminated, the footer a TZ string), and anything else
+is `error.Malformed`. Lookups are a binary search over the transitions; times after the last one come from the
+footer's rule, worked out per year. Finding the system's own zone (`/etc/localtime`, `$TZ`) and the current time
+are [#572](https://github.com/forinda/z-ui/issues/572).
+
+```zig
+const now = try T.Instant.fromTimestamp(std.Io.Timestamp.now(io, .real));
+paris.offsetAt(now);        // 3600 in winter, 7200 in summer: seconds east of UTC
+paris.abbreviationAt(now);  // "CET", "CEST"
+paris.nextTransition(now);  // the next instant the offset or abbreviation changes, or null
+
+const here: T.ZonedDateTime = .{ .instant = now, .zone = &paris }; // borrows the zone
+here.local();               // the wall clock: a PlainDateTime
+```
+
+### Gaps and overlaps
+
+When clocks go forward, an hour of wall time never happens; when they go back, an hour happens twice. In Paris on
+29 March 2026 the clock jumps from 02:00 to 03:00, and on 25 October 2026 it goes from 03:00 back to 02:00:
+
+```text
+29 March 2026, a gap: clocks go forward at 01:00 UTC
+
+UTC   00:00     00:30     01:00     01:30     02:00
+        ├─────────┼─────────┼─────────┼─────────┤
+wall  01:00     01:30     03:00     03:30     04:00
+      +01:00 (CET)        ↑ +02:00 (CEST)
+                          02:00 to 02:59 never shows: 02:30 is no instant
+
+25 October 2026, an overlap: clocks go back at 01:00 UTC
+
+UTC   00:00     00:30     01:00     01:30     02:00
+        ├─────────┼─────────┼─────────┼─────────┤
+wall  02:00     02:30     02:00     02:30     03:00
+      +02:00 (CEST)       ↑ +01:00 (CET)
+                          02:00 to 02:59 shows twice: 02:30 is two instants
+```
+
+So a wall time is one instant, none, or two. `Zone.instantOf` (and `ZonedDateTime.fromLocal`) takes a
+`Disambiguation` saying which, as Temporal's option does:
+
+| `Disambiguation` | In a gap (02:30, 29 March) | In an overlap (02:30, 25 October) |
+|---|---|---|
+| `compatible` | moved forward by the gap: 03:30+02:00 | the earlier: 02:30+02:00 |
+| `earlier` | moved back by the gap: 01:30+01:00 | 02:30+02:00 |
+| `later` | 03:30+02:00 | the later: 02:30+01:00 |
+| `reject` | `error.Skipped` | `error.Ambiguous` |
+
+`compatible` is what most systems do (JavaScript's `Date`, RFC 5545's calendars); use `reject` where the person
+should be asked, as a meeting scheduler would. Gaps aren't always an hour: Lord Howe Island moves by half an hour,
+and Samoa skipped all of 30 December 2011, crossing the date line (`compatible` takes 12:00 that day to 12:00 on the
+31st).
+
+### Arithmetic
+
+`ZonedDateTime.add` moves the wall clock for years, months, weeks and days, then exact time for hours and smaller.
+A day after noon is noon the next day, however many hours that is; 24 hours is 24 hours:
+
+```zig
+const noon = try T.ZonedDateTime.fromLocal(.{ .date = .{ .year = 2026, .month = 3, .day = 28 }, .time = .{ .hour = 12 } }, &paris, .reject);
+const day = try noon.add(.{ .days = 1 }, .constrain);    // 2026-03-29T12:00:00+02:00[Europe/Paris]: 23 hours later
+const hours = try noon.add(.{ .hours = 24 }, .constrain); // 2026-03-29T13:00:00+02:00[Europe/Paris]
+noon.until(day, .hour);                                   // PT23H
+```
+
+A wall time the days land on that falls in a gap or overlap is taken as `compatible`. `until` and `since` count
+exact time in hours and smaller. `startOfDay` is the day's first instant: midnight, or where a gap that swallows
+midnight ends (Santiago on 6 September 2026 starts at 01:00).
+
+### Text
+
+`{f}` writes RFC 9557 text, the wall time, the offset and the zone: `2026-03-29T03:30:00+02:00[Europe/Paris]`.
+`ZonedDateTime.parse(text, &zone)` reads it back in a zone the app gives, which the annotation must name (case
+aside). An offset in the text must be the zone's at that wall time (Temporal's `offset: "reject"`), and picks between
+the two instants of an overlap; `Z` is that instant whatever the wall time; without either the wall time is taken
+as `compatible`; a date alone is its day's start. An annotation naming another zone, or an offset the zone doesn't
+have then, is `error.ZoneMismatch`.
+
+Abbreviations are for show: tz writes `+03` for a zone with none in use, and the same letters mean different zones
+("CST" is in America, China and Cuba). Show the offset where the abbreviation can't be trusted, and a zone only
+when it differs from the reader's ("09:00 UK time"); the formatter ([#582](https://github.com/forinda/z-ui/issues/582))
+will do the first.
+
 ## The date picker
 
 The [date and time pickers](/how-it-works/widgets#date-and-time-pickers) hold these values: `w.calendar` and
@@ -305,8 +410,13 @@ nanoseconds.
 
 - **The ISO calendar only, in English.** No other calendars; names of months and days in other languages come with
   locales ([E31](https://github.com/forinda/z-ui/issues/439)).
-- **No time zones or instants yet** ([#581](https://github.com/forinda/z-ui/issues/581)), and no clock: today comes
-  from the app.
+- **No clock yet, and no system zone:** today comes from the app; the local zone and the time now are
+  [#572](https://github.com/forinda/z-ui/issues/572). There is no list of zone names: an app reads the file it wants.
+- **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; `ZonedDateTime.until` counts hours
+  and smaller, not days and months on the wall clock; a wall time with two transitions within two days of it sees
+  only the offsets a day either side; offsets are written with their seconds where they have them (Temporal rounds
+  to the minute); leap seconds ignored. Windows and macOS zones come with those systems
+  ([#584](https://github.com/forinda/z-ui/issues/584), [#585](https://github.com/forinda/z-ui/issues/585)).
 - **Durations aren't balanced, rounded or totalled.** P1M stays a month, 90 minutes stay 90 minutes; there is no
   Temporal `round`, `total` or `relativeTo`, so two durations can't be compared.
 - **No `PlainYearMonth` or `PlainMonthDay`**, no `PlainTime.until`, and no checked `PlainTime.from` (a struct
@@ -314,8 +424,8 @@ nanoseconds.
 - **`PlainDateTime`'s first instant** is midnight of -271821-04-19, one nanosecond before Temporal's.
 - **ISO 8601 as Temporal takes it.** No ordinal dates (`2026-343`), week dates (`2026-W50-3`), hour 24, years of
   fewer than four digits, intervals or repeating intervals, as in Temporal; no offsets with a fraction of a second,
-  and no limit on a duration's total beyond each field's type (Temporal caps the time part at 2^53 seconds). Zone
-  annotations aren't resolved until [#581](https://github.com/forinda/z-ui/issues/581).
+  and no limit on a duration's total beyond each field's type (Temporal caps the time part at 2^53 seconds). `iso.parse`
+  returns a zone annotation unresolved; `ZonedDateTime.parse` resolves it against the zone it is given.
 - **More text is coming.** Formatting by fields and styles ("9 Dec 2026",
   [#582](https://github.com/forinda/z-ui/issues/582)), date rules in `zui.validate`
   ([#583](https://github.com/forinda/z-ui/issues/583)), relative labels ("yesterday at 14:05",
