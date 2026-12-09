@@ -30,7 +30,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 - **Pointer:** motion, buttons, scrolling (wheel and touchpad), and cursor shapes.
 - **Keyboard:** zui reads the compositor's XKB keymap itself, with layouts, Caps Lock, key repeat, dead keys and the
   Compose key.
-- **Clipboard:** copy and paste of text. Pasting reads in the background, so a slow app never freezes the window.
+- **Clipboard:** copy and paste, in several formats at once: HTML with its plain text, images as PNG
+  ([Clipboard formats](#clipboard-formats)). Pasting reads in the background, so a slow app never freezes the window.
 - **Primary selection:** text selected in a field is offered to other apps, and a middle click pastes theirs
   ([primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)). It is the
   clipboard's own code over the protocol's own objects: the same background reads, the same 64 MiB cap and UTF-8
@@ -39,6 +40,52 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 
 Messages from the compositor are untrusted input: every one is bounds-checked, and a malformed one is an error, never
 a crash. The tests run against a fake compositor on a thread, so they need no display.
+
+## Clipboard formats
+
+A copy can hold the same thing in several formats, each a MIME type, so every app pasting it takes the richest one it
+understands: a web page's selection as HTML for a word processor and as plain text for a terminal. A paste names the
+types it takes, best first, and gets the first one the clipboard has.
+
+```zig
+const zui = @import("zui");
+
+// Copy rich text with its plain text beside it.
+_ = try f.copyData(&.{
+    .{ .mime = zui.clipboard.html, .data = "<b>bold</b> words" },
+    .{ .mime = zui.clipboard.text, .data = "bold words" },
+});
+
+// Paste the best there is: HTML, else plain text.
+if (try f.pasteData(&.{ zui.clipboard.html, zui.clipboard.text })) |got| {
+    // got.mime: which one it was; got.data: its bytes, in the frame's arena.
+}
+
+// Images: a bitmap is copied as a PNG; a pasted PNG (else JPEG) comes back decoded.
+_ = try f.copyImage(bitmap);
+if (try f.pasteImage()) |image| { // image.width, image.height, image.pixels
+}
+```
+
+How it works:
+
+- **Copying** keeps the formats in memory and offers every type on a `wl_data_source`
+  ([wl_data_device](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_data_device)). When an app
+  pastes, the compositor hands zui a pipe and the type it wants, and zui writes that format into it without blocking.
+  Plain text goes by its three Linux names (`text/plain;charset=utf-8`, `UTF8_STRING`, `text/plain`), and any one of
+  them stands for all three, when copying and when asking.
+- **Pasting** reads the types another app offers as they are announced, picks the first of the paste's types it has,
+  and reads that one through a pipe in the background. `pasteData` returns null until it is in; a `paste` event then
+  says to ask again. One read goes at a time: a second type asked for waits for the first, so two widgets asking for
+  different types take turns instead of undoing each other's reads.
+- **Untrusted.** Types from other apps are kept only if they are printable ASCII of at most 255 bytes, and only 1 KiB
+  of them per offer (plain text and file lists are always known). A paste is cut at 64 MiB. A pasted image is decoded
+  by zui's own PNG and JPEG decoders, and refused (logged at info) past 16 Mi pixels before its
+  pixels are allocated, or when it doesn't decode.
+- **HTML is data.** zui offers and reads it as bytes; it doesn't parse or render it.
+- **Images** are copied as PNG files written by zui's own encoder, uncompressed: large, but every app reads them.
+- The headless window keeps the same formats in memory (`setClipboardData`, `clipboardAs`), so apps test their copy
+  and paste without a display.
 
 ## Specs
 
@@ -56,6 +103,9 @@ a crash. The tests run against a fake compositor on a thread, so they need no di
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
   window.
+- Clipboard: images are copied uncompressed (4 bytes a pixel), and each app pasting gets its own copy of the data while
+  it reads (at most 4 at once). HTML is passed as it comes, in whatever encoding the other app wrote it. The primary
+  selection stays text only.
 - Dead keys accent ASCII letters only. Compose sequences start with the Compose key.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
