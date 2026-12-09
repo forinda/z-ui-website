@@ -63,6 +63,12 @@ time. `catalog.cached` says which it was. A scan that couldn't read a directory 
 (permissions, an I/O error) isn't cached, so the next launch tries again; a font-named link whose target is missing is
 recorded as missing, and its target appearing is a scan.
 
+**A time too close to the scan isn't trusted.** Filesystems keep times only so finely (FAT to 2 seconds, NTFS to its
+clock tick, and some update a directory's time late), so a font changed just after a scan can carry the time the cache
+recorded. Any directory or font whose time is within 2 seconds of the scan is written to the cache as too new to trust,
+and the next run scans again, as Git handles "racily clean" files. Once it is older than that, the next scan's cache
+trusts it.
+
 **A damaged cache is a scan, never a crash.** The cache is untrusted input like any file: it is read only if it is a
 regular file under 16 MB (a FIFO there would make a read wait), its CRC-32 must match, and every length, count and
 index is checked before anything is used. A cache that can't be read or written (no cache directory, a read-only
