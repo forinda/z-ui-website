@@ -22,7 +22,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
 - **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
-  group, badge, toolbar.
+  group, badge, toolbar, color picker and color button ([color pickers](#color-pickers)).
 - **Progress:** a progress bar (filled to a fraction, or indeterminate), a progress ring and a spinner.
 - **Expander and accordion:** a header that shows or hides the content under it; several stacked, optionally one open
   at a time.
@@ -583,6 +583,43 @@ on the track for a chosen segment, and, new, the accent on `on_accent` for a bad
 checks them all, at AAA in high contrast. On a track a segment is inset, so its focus ring, drawn around the segment,
 has the track between it and an accent fill.
 
+## Color pickers
+
+A color picker edits a `zui.Color` in place, inline or in a popup under a button that shows the colour:
+
+```zig
+if ((try w.colorPicker(f, @src(), rect, &app.ink, .{ .alpha = true })).changed) app.redraw();
+_ = try w.colorButton(f, @src(), rect, &app.accent, .{ .label = "Accent", .swatches = &palette });
+```
+
+From the top: an area picking saturation (left to right) and brightness (top to bottom) for the hue the strip below
+it picks, as GTK's and Qt's pickers do; with `.alpha`, an opacity strip over a checkerboard; a preview beside a hex
+field; and, with `.swatches`, the app's colours one click each. `w.colorPickerContent` sizes it for a
+[layout](/how-it-works/text-and-frames#layout): 240 logical pixels wide, an area 150 high and its rows.
+
+Every part works from the keyboard. Tab goes area, hue, opacity, field, swatches. The area is one
+[slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) for screen readers, its value saturation ("saturation
+40%, brightness 80%"): Left and Right move saturation, Up, Down and Page Up/Down brightness, Home and End to
+saturation's ends. The hue strip is a slider from 0 to 359 degrees whose arrows wrap around; the opacity strip one in
+percent. A screen reader setting a value sets that part. The field takes `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`,
+`rgb(r, g, b)` and `rgba(r, g, b, a)` (spaces and case aside) on Enter or when left; text that is no colour stays,
+marked invalid, and the colour doesn't change. `w.parseColor` and `w.formatColor` are the same parser and formatter.
+The swatches are a [focus group](#focus-groups): a radio group, one Tab stop, the arrows choose.
+
+A color button is a button with `has_popup`. A click, Space or Enter opens the picker in a popup
+under it with the area focused; Escape or a press outside closes it and gives the focus back.
+
+The picker keeps hue, saturation and value in widget state and takes them anew from the colour only when the app
+changed it. A gray has no hue, so without that, dragging to the area's left edge, or its bottom, would lose the hue
+the strip shows; and a gray the app sets keeps the hue last shown. Edits in one frame go in the order their events
+came: Enter in the field and then a click in the area leave the area's colour, at the field's hue.
+
+The strips are [gradients](/how-it-works/renderer#what-it-draws). The area isn't: gradients mix in sRGB but the renderer blends
+layers in linear light, so a white-to-hue gradient darkened by a black one comes out several levels off near black.
+It is a 64 × 64 image of exact samples, worked out each frame in the frame's arena (16 KiB) and scaled up, within 3
+levels of the exact colour; the thumb, the preview and the value are exact. Thumbs are a ring in the text colour with
+one in the surface colour inside, so they show on any colour.
+
 ## Toolbars
 
 A toolbar is a row of [actions](/how-it-works/widgets#actions-and-shortcuts), with separators between groups and spacers pushing what
@@ -1092,6 +1129,10 @@ How it works:
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
 - Sliders and progress bars are horizontal only.
+- Color pickers: no eyedropper yet ([#569](https://github.com/forinda/z-ui/issues/569), the Screenshot portal's
+  `PickColor`), no OKLCH or HSL fields, and the swatches are the app's: the user can't add or keep any. The area is
+  sampled 64 × 64, so between samples it is within 3 levels of the exact colour. Swatches sit in one row; those past
+  its width aren't shown.
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
   wheel while dragging); no list of every tab for a crowded strip (AdwTabBar has none either; AdwTabOverview is a
   separate view); a close and a move landing in one frame keep only the first kind; one click a frame is heard
