@@ -8,7 +8,7 @@ order: 3
 # D-Bus
 
 On Linux, desktop services live on D-Bus: [screen readers](/how-it-works/screen-readers) (AT-SPI), the desktop's settings, file chooser and
-notifications (xdg-desktop-portal), tray icons. zui speaks D-Bus itself, as it speaks Wayland: no libdbus, GDBus or
+notifications (xdg-desktop-portal), [tray icons](#tray-icon). zui speaks D-Bus itself, as it speaks Wayland: no libdbus, GDBus or
 sd-bus. It connects to the bus's Unix socket and reads and writes the protocol's messages as bytes.
 
 ## What it covers
@@ -263,6 +263,64 @@ are left out), action names of GAction's characters up to 64 bytes, a string par
 printable ASCII up to 256 bytes (dropped otherwise). At most 16 calls wait between frames; more get
 `LimitsExceeded`. A refused call leaves nothing behind.
 
+## Tray icon
+
+A background app (sync, chat, a timer) shows an icon in the panel's tray, with a menu, through the
+[StatusNotifierItem](https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/StatusNotifierItem/)
+protocol that KDE, GNOME's AppIndicator extension, waybar and others host. Like `keepAwake`, a frame asks for it,
+every frame it should show:
+
+```zig
+const acts = [_]zui.Action{
+    .{ .name = "app.show", .label = "Show window" },
+    .{ .name = "app.pause", .label = "Pause syncing", .checked = app.paused },
+    .{ .name = "app.quit", .label = "Quit" },
+};
+const shown = f.tray(.{
+    .id = "org.example.Sync",
+    .title = "Sync",
+    .icon = zui.icons.lucide.refresh_cw, // or .icon_name = "emblem-synchronizing"
+    .tooltip = "Sync",
+    .tooltip_body = "3 files waiting",
+    .status = if (app.failed) .needs_attention else .active,
+    .menu = &.{ .{ .action = &acts[0] }, .{ .separator = true }, .{ .action = &acts[1] }, .{ .action = &acts[2] } },
+});
+for (f.tray_events) |e| switch (e) {
+    .activate => app.show_window = true, // a click on the icon
+    else => {},
+};
+for (try zui.action.dispatch(f, &acts)) |i| app.run(acts[i].name); // menu choices, with shortcuts
+```
+
+`shown` says whether a tray shows it: false before the tray answered, without `ui.connectDesktop` or off Linux, and
+on desktops with no tray (stock GNOME). Without one the app runs on: no icon, a line logged at info.
+
+**The menu** is the same `menu.Item`s as a window's menu: labels, separators, check marks, disabled items, one level
+of submenus. An item's `action` stands for its label and state, and choosing it in the tray fires the action, heard by
+`action.dispatch` with the shortcuts and the window's menus. `f.tray_events` also says which item was chosen
+(`.chosen`: the item, the one in its submenu), along with clicks on the icon (`.activate`), middle clicks
+(`.secondary_activate`) and scrolls (`.scroll`, 120 a notch).
+
+**The icon** is a theme icon name (`icon_name`), which hosts prefer because it follows the user's theme, and/or a
+`zui.icons.Icon` (`icon`), drawn by zui's renderer at 24 and 48 pixels in `icon_color` (the theme's text colour by
+default) and sent as ARGB pixmaps. It's drawn again only when the icon or its colour changes. The panel's own colours
+aren't known to the app, so pick a colour that reads on it.
+
+**How it works.** After each frame of the main window is built, zui compares what it asked for with what it sent
+last, part by part. The first tray asks the bus for a name of the process's own (`org.kde.StatusNotifierItem-<pid>-1`)
+and calls `RegisterStatusNotifierItem` on `org.kde.StatusNotifierWatcher`, without waiting: its answer comes through
+the frame loop like any reply. The item answers at `/StatusNotifierItem` (`org.kde.StatusNotifierItem`'s properties,
+`Activate`, `SecondaryActivate`, `Scroll`) and its menu at `/MenuBar` (`com.canonical.dbusmenu`: `GetLayout`,
+`GetGroupProperties`, `GetProperty`, `Event`, `EventGroup`, `AboutToShow`). A menu entry's id is its place in the
+flattened menu plus one (0 is the menu). Later frames send only what changed: `NewTitle`, `NewIcon`, `NewToolTip`,
+`NewStatus`, and a new menu as `LayoutUpdated` with the next revision, after which the host reads the layout again.
+The first frame without a tray releases the name, and the watcher, following the name's owner, takes the icon away.
+
+zui follows the bus's `NameOwnerChanged` for the watcher's name: a tray that starts after the app, or restarts (a
+panel crashing), gets the item registered again. Every call from the bus is checked: its exact signature, the ids it
+names, at most 1024 ids a call; the rest get `InvalidArgs` and are heard as nothing. At most 32 events wait between
+frames.
+
 ## Specs
 
 - [D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html): type system, marshalling,
@@ -277,6 +335,9 @@ printable ASCII up to 256 bytes (dropped otherwise). At most 16 calls wait betwe
 - [Desktop Entry specification, D-Bus activation](https://specifications.freedesktop.org/desktop-entry-spec/latest/dbus.html):
   `org.freedesktop.Application` and its object path; [RFC 8089](https://www.rfc-editor.org/rfc/rfc8089): file URIs
 - [xdg-activation-v1](https://wayland.app/protocols/xdg-activation-v1): activation tokens
+- [StatusNotifierItem](https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/StatusNotifierItem/) and
+  [StatusNotifierWatcher](https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/StatusNotifierWatcher/);
+  [com.canonical.dbusmenu](https://github.com/AyatanaIndicators/libdbusmenu/blob/master/libdbusmenu-glib/dbus-menu.xml)
 
 ## Limits
 
@@ -302,7 +363,14 @@ printable ASCII up to 256 bytes (dropped otherwise). At most 16 calls wait betwe
   from a terminal has none, so the running window may not come to the front.
   An action's parameter is kept only when it is one string. A running instance that hangs makes a second launch
   wait 2 s, then run on its own.
-- No introspection data (`Introspectable`) from the client itself; the [AT-SPI bridge](/how-it-works/screen-readers)
-  and the single-instance object answer a minimal one for their objects.
+- Tray icon: Linux only, one per process, set from the main window's frames. A frame is built only for the window,
+  so an app whose window is closed or minimized keeps its last tray, and hears clicks only when a frame is next built
+  (running with no window is [#563](https://github.com/forinda/z-ui/issues/563)). No attention or overlay icons, no
+  shortcuts shown in the menu, one level of submenus, at most 256 entries. KDE's activation token on a click is
+  dropped, so a window shown from a click may not take focus. A click that lands while the menu is being replaced is
+  read against the new menu. An icon is told apart by where its shapes are, not their data. Checked by hand on GNOME
+  with the AppIndicator extension; KDE still to check.
+- No introspection data (`Introspectable`) from the client itself; the [AT-SPI bridge](/how-it-works/screen-readers),
+  the single-instance object and the tray item answer a minimal one for their objects.
 
 API: [zui reference](https://forinda.github.io/z-ui/).

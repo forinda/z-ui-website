@@ -32,6 +32,8 @@ error, never a crash.
   without any system fonts. Only the faces an app uses end up in its binary.
 - **Bold and italic:** a family's own bold and italic faces, or ones made up from its regular face
   ([below](#bold-and-italic)).
+- **Colour emoji:** CBDT/CBLC bitmap glyphs and COLRv0 layers, from the system's emoji font
+  ([below](#colour-emoji)).
 
 ## Finding system fonts
 
@@ -270,11 +272,49 @@ glyphs give a range, and a glyph outside it isn't tried; a lookup whose range mi
 walked at all. Latin text without marks walks none of a font's mark lookups. Untrusted fonts are bounded: nested
 lookups six deep, a mark's search for its base 64 marks back, attachment chains 64 long, and the work per run.
 
+## Colour emoji
+
+Emoji fonts draw a glyph in colour, not as one outline in the text's colour. zui reads the two ways Linux emoji fonts
+use:
+
+- **CBDT/CBLC** (Noto Color Emoji): a PNG per glyph, in strikes of one pixel size each (Noto has one, 109 px). zui
+  takes the strike nearest the text's size, decodes the PNG with its own decoder and scales it into the glyph's box
+  in linear light, averaging every source pixel when it shrinks it, as any image is drawn.
+- **COLRv0 with CPAL** (Twemoji's COLR builds, Segoe UI Emoji): a glyph is a stack of other glyphs' outlines, each
+  filled with a colour from the font's palette; a layer may ask for the text's own colour.
+
+Either way the glyph cache keeps the result as a small image at that size, so an emoji is decoded or composited once.
+Colour glyphs are drawn as they are: the [text contrast tables](/how-it-works/renderer#text-contrast-and-gamma) that weigh dark and light
+text alike are for coverage, not colour.
+
+**Picking the emoji font.** Put `emoji` after the text fonts in a font setting; it resolves to the system's colour
+emoji font (one whose family says "emoji" first, Noto Color Emoji on most desktops), as CSS's `emoji` family does:
+
+```zig
+try d.resolve(gpa, &catalog, "Inter, emoji", .bundled_sans, &sources);
+```
+
+An emoji goes to the first face that has it in colour when it is shown as an emoji by default (Emoji_Presentation:
+😀) or a VS16 follows it (❤️); a VS15 after it asks for a face that has it in no colour (text, as ❤︎). Other
+characters take the first face that has them, as before.
+
+**Sequences stay whole.** A family (👨‍👩‍👧, people joined by ZWJ), a skin tone (👍🏽), a flag (🇰🇪, two regional
+indicators) or a keycap (1️⃣) is one grapheme cluster, and the emoji font draws it as one glyph through its GSUB
+ligatures. So the font sees the sequence whole, a character inside a cluster stays in the cluster's font when that
+font has it (a skin tone the text font also maps), and a variation selector the font doesn't map is left out of the
+glyphs it matches, as HarfBuzz skips it. The joiners and selectors themselves draw nothing, and the caret steps over
+the whole emoji.
+
+**Untrusted fonts.** Every offset and count in the four tables is checked, a glyph has at most 256 layers, and a PNG's
+size is read from its header and refused past 512 × 512 pixels before anything is decoded. The parsers are tested on
+every truncation and thousands of random byte changes.
+
 ## Specs
 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
-  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`; [script tags](https://learn.microsoft.com/typography/opentype/spec/scripttags)
+  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`, `CBDT`, `CBLC`, `COLR`, `CPAL`; [script tags](https://learn.microsoft.com/typography/opentype/spec/scripttags)
 - [UAX #24 Unicode Script Property](https://www.unicode.org/reports/tr24/)
+- [UTS #51 Unicode Emoji](https://www.unicode.org/reports/tr51/): presentation and emoji sequences
 - The Unicode Standard, [§9.2 Arabic and §9.3 Syriac](https://www.unicode.org/versions/latest/core-spec/chapter-9/)
   (cursive joining); Microsoft's
   [Developing OpenType fonts for Arabic script](https://learn.microsoft.com/typography/script-development/arabic)
@@ -303,6 +343,12 @@ lookups six deep, a mark's search for its base 64 marks back, attachment chains 
   which picks a script's other language systems. Brackets pair up to 32 deep; deeper, the outermost are forgotten.
 - `text.width` and `text.draw` (no shaped run) kern with Latin's features and don't cut text by script.
 - Variable CFF2 fonts draw their default instance only.
+- Colour emoji: COLRv1 glyphs (gradients, transforms) and Apple's `sbix` aren't drawn in colour; such fonts draw
+  their outlines, if any. A COLR table's version 0 glyphs still are. Bitmap emoji are scaled from their strike, so
+  above its size (109 px for Noto) they soften. A font's own glyph for a character and a variation selector (cmap
+  format 14) isn't read: the character's usual glyph is used. No emoji font is bundled: without one on the system,
+  emoji draw as the text font has them, or as boxes. `text.width` and `text.draw` don't pick a face by presentation;
+  shaped runs do.
 - Font discovery is Linux only.
 - The font cache trusts modification times: a font changed twice within the filesystem's time resolution (a
   nanosecond on ext4, btrfs and xfs) is missed until the next change, as with fontconfig.
