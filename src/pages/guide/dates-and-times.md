@@ -187,8 +187,8 @@ and so do Temporal, JavaScript's `Date`, Java's `java.time`, Python's `datetime`
 numbered astronomically: year 0 is 1 BC and -1 is 2 BC, so 0 and -4 are leap years.
 
 So a date before 1582, or before a country's switch, is a computed day, not the one its documents give: those are
-usually Julian. Shakespeare and Cervantes both died on "23 April 1616", ten days apart, England being Julian and
-Spain Gregorian. ISO 8601 asks that years before 1583 be exchanged only by mutual agreement. Dates of today are
+usually Julian. Shakespeare died on 23 April 1616 by England's Julian calendar, which is 3 May 1616 in the
+proleptic Gregorian calendar zui uses. ISO 8601 asks that years before 1583 be exchanged only by mutual agreement. Dates of today are
 unaffected. There is no Julian or other historical calendar yet; an app of historical dates needs one, which would
 come with the calendars of [E31](https://github.com/forinda/z-ui/issues/439).
 
