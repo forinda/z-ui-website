@@ -415,6 +415,9 @@ The text is untrusted: at most `max_text` (1024) bytes, each read once, nothing 
 text, 10,000-digit fields and huge durations give a value or an error, never a panic. Written values read back:
 `parseDate` of a date's `{f}` is the date, over the whole range, and so for durations and offsets.
 
+A form field holding ISO text is checked with [`zui.validate`'s date rules](/guide/validation#dates-and-times)
+(`.date(min, max)`, `.time`, `.dateTime`), which read it with these parsers and say what's wrong in words.
+
 ## Times of day
 
 A `PlainTime` is 24-hour, to the nanosecond, with no leap seconds. `add` takes a duration's hours and smaller and
@@ -736,8 +739,6 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
 - **Ranges and durations are English.** No parts of a range (`formatRangeToParts`), no "and" before a duration's
   last unit ("1 hour and 30 minutes"), no digit grouping ("1000 hours"); English's plurals only
   ([#441](https://github.com/forinda/z-ui/issues/441)).
-- **More text is coming.** Date rules in `zui.validate`
-  ([#583](https://github.com/forinda/z-ui/issues/583)) are still to come.
 - **Typed dates are English, and a date with an optional time.** No ranges ("3 to 5 dec"), recurrence ("every
   monday"), durations as values, zones, seconds, or dates found inside a sentence; hours and minutes aren't offsets
   ("in 2 hours"), a month alone ("december") isn't a date, and a weekday before a date is only checked, not searched
