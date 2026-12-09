@@ -682,9 +682,9 @@ then Enter picks the next day.
 `.min` and `.max` bound what can be picked: days outside are dimmed and disabled, the keyboard stops at the ends, and
 the header's buttons are disabled when all of their month lies outside. Today's day gets a ring in the text and
 surface colours (seen on the chosen day's accent fill too) and the description "Today", and a calendar with no value
-opens on its month. It is the frame's (`f.today()`: the system's clock in the zone `ui.loadLocalZone` read, else
+opens on its month. It is the frame's (`f.today()`: the system's clock in the zone `ui.run` read, else
 UTC; [Now and today](/guide/dates-and-times#now-and-today)), and a shown calendar asks a frame at the next local
-midnight, so the ring moves overnight; `.today` gives the app's own instead.
+midnight, or a minute on if sooner, so the ring moves overnight and after a suspend; `.today` gives the app's own instead.
 
 For screen readers the calendar is a grid named by its month ("December 2026"): a row of column headers ("Monday",
 drawn "Mo"), then rows of cells named in full ("Wednesday 9 December 2026"), the picked one selected, those out of
@@ -1229,7 +1229,7 @@ How it works:
 - Date and time pickers: English names, ISO text and weeks from Monday until locales
   ([E31](https://github.com/forinda/z-ui/issues/439)); the arrows aren't swapped for right-to-left text
   ([#440](https://github.com/forinda/z-ui/issues/440)). 12 or 24 hours is the app's choice (the desktop's clock
-  format is [#572](https://github.com/forinda/z-ui/issues/572)). No seconds, time zones, ranges of days, week numbers or
+  format is [#577](https://github.com/forinda/z-ui/issues/577)). No seconds, time zones, ranges of days, week numbers or
   per-day rules; hours and minutes clamp rather than wrap. Today is the system's on Linux, UTC elsewhere until
   [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
