@@ -1,6 +1,6 @@
 ---
 title: "Dates and times"
-description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, the range, ISO 8601 text, and the date picker on them."
+description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, months laid out in weeks, stepping through dates, the nth weekday, the range, ISO 8601 text, and the date picker on them."
 group: "Start"
 order: 8
 ---
@@ -125,6 +125,48 @@ const w3 = (T.PlainDate{ .year = 2024, .month = 12, .day = 30 }).weekOfYear(); /
 month's first and last day. 2026-12-09, a Wednesday, has its week from 2026-12-07 to 2026-12-13 starting on Monday,
 2026-12-06 to 2026-12-12 starting on Sunday.
 
+## Months and weeks
+
+A `Month` (year and month) lays a month out
+([#590](https://github.com/forinda/z-ui/issues/590)). `weeks(first)` gives its weeks as Python's
+`calendar.monthcalendar` does: a 6 × 7 array of `?PlainDate`, `rows` of them used (4 to 6), each row starting on
+`first`; days of other months are null. Nothing is allocated, so a month view needs no memory of its own:
+
+```zig
+const m: T.Month = .{ .year = 2026, .month = 8 };
+const w = m.weeks(.monday); // w.rows is 6: 1 August is a Saturday, the 31st a Monday
+for (w.days[0..w.rows]) |week| for (week) |day| {
+    if (day) |d| drawDay(d) else drawEmpty();
+};
+```
+
+The date picker's grid is `weeks`. `{f}` writes a month as `cal` and Python's `TextCalendar(0).formatmonth` do,
+byte for byte, Monday first (`formatFrom(w, first)` for another day):
+
+```text
+   December 2026
+Mo Tu We Th Fr Sa Su
+    1  2  3  4  5  6
+ 7  8  9 10 11 12 13
+14 15 16 17 18 19 20
+21 22 23 24 25 26 27
+28 29 30 31
+```
+
+Three more helpers for schedules and holidays:
+
+- **`days(start, end, step)`** steps from `start` to `end`, both included, either way (a negative step goes back):
+  `while (it.next()) |d|`. Each date is `start` and a whole number of steps, not the last date stepped again, so
+  a month from 31 January gives 31 January, 28 February, 31 March. A zero step, one of hours or smaller
+  (`error.InvalidStep`) and one of both signs (`error.MixedSigns`) are refused when it's made; it stops at the
+  range's ends.
+- **`nthWeekday(year, month, weekday, n)`** is the nth weekday of a month, 1 to 5 from its start, -1 to -5 from
+  its end: US Thanksgiving is `nthWeekday(y, 11, .thursday, 4)`, Memorial Day `nthWeekday(y, 5, .monday, -1)`.
+  Null when the month has no fifth one, or for any other `n`.
+- **`fromWeek(year, week, weekday)`** is the day of an ISO week date, the other way round from `weekOfYear`:
+  2025-W01 Monday is 2024-12-30. Week 53 of a year with 52 is `error.OutOfRange` (2026 has 53: it starts on a
+  Thursday).
+
 ## The range
 
 Dates go from -271821-04-19 to +275760-09-13 (`PlainDate.min` and `PlainDate.max`): Temporal's range, 100,000,000
@@ -233,3 +275,5 @@ nanoseconds.
   [#586](https://github.com/forinda/z-ui/issues/586)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
   and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
   date field reads text with its own lenient parser (`2026-1-5`).
+- **No year of months side by side** (Python's `prcal`) and no weekends or working days, which depend on the
+  country (E31).
