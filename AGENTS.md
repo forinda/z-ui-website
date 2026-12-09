@@ -30,6 +30,8 @@ Claude Code setup in `.claude/`:
 - **Agent** `agents/docs-reviewer.md`: read-only; checks a change against writing-docs.md, and the pages' claims
   (the Features page above all) against zui's and swala's code.
 - **Skill** `skills/docs/SKILL.md`: the website pull request that documents a z-ui or swala change.
+- **Hook** `hooks/read-only-bash.sh` (in the reviewer's frontmatter): its Bash commands only read (git, `gh api`
+  reads, grep, find…; no pnpm: the checks write `dist/client`).
 
 The [Desktop UI review checklist](/design/ui-checklist) (`src/pages/design/ui-checklist.md`) is read by the UI and
 accessibility reviewers in the z-ui and swala repositories: keep its source path stable.

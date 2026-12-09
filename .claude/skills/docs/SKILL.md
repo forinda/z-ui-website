@@ -14,7 +14,9 @@ description: Write the website pull request that documents a z-ui or swala chang
    - the how-it-works page or guide section: what it does, how to use it, the spec it follows;
    - the limits a user would notice.
 4. Run `pnpm test`, `pnpm format:check`, `pnpm check` and `pnpm build`, checking each exit status.
-5. Run the `docs-reviewer` agent on the branch; fix or answer each finding.
+5. Run the `docs-reviewer` agent on the branch, giving it the results of step 4; fix or answer each finding. Once
+   both PRs exist (step 7), check they link each other.
 6. Commit as `docs: <what> (z-ui story #N)` (or `swala story #N`). No AI attribution lines (no `Co-Authored-By`, no "Generated with").
-7. The PR says "Documents forinda/z-ui#P"; the code PR says "Docs: forinda/z-ui-website#M". Edit a body with
+7. The PR says "Documents forinda/z-ui#P" (a swala change: "Documents forinda/swala#P"); the code PR says
+   "Docs: forinda/z-ui-website#M". Edit a body with
    `gh api -X PATCH repos/OWNER/REPO/pulls/P -F body=@file` (`gh pr edit` fails here). No AI attribution in PR bodies.

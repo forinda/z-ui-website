@@ -166,8 +166,9 @@ guideline alone; the rest both say.
   ([WCAG 1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum),
   [1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)).
 - Works in high contrast (`Theme.highContrast`, `Ui.high_contrast`, the desktop's setting).
-- With animations off nothing animates (`Frame.reduceMotion`; animations through `Frame.animate` snap on their
-  own); nothing blinks but the caret (KDE).
+- With animations off no UI transition animates (`Frame.reduceMotion`; animations through `Frame.animate` snap on
+  their own); nothing blinks but the caret (KDE). App content is the app's: an animated image still plays, as in
+  GNOME.
 - Information isn't carried by colour alone.
 
 ### System integration
