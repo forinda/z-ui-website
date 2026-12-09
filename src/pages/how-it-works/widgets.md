@@ -30,7 +30,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   [Preferences and the about dialog](#preferences-and-the-about-dialog)).
 - **Text field:** a single line, with selection, word moves, clipboard, input methods, undo, a password mode and a
   blinking caret.
-- **Text area:** several lines, wrapped at its width, for messages and notes; styled spans, a gutter of line numbers and markers beside it, a find bar above it, and folded line ranges.
+- **Text area:** several lines, wrapped at its width, for messages and notes; styled spans, a gutter of line numbers and markers beside it, a find bar above it, folded line ranges and several carets.
 - **Popups:** placed next to an anchor and flipped to fit; fitting on neither side, shrunk to the roomier side, never
   over the anchor. Escape or a click outside closes them.
 - **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
@@ -384,6 +384,37 @@ for (area.fold_toggles) |t| if (t.fold) app.foldAround(t.line) else app.unfoldAr
   expandable, expanded while open; its click, Space or Enter comes back as a marker click for the app to toggle.
 - **Screen readers** read the whole text, hidden lines and all: the Text interface's offsets are the text's, and the
   caret's offset is where it is. The gutter's fold buttons are the accessible way to open and close folds.
+
+## Several carets
+
+A text area edits at several places at once ([#457](https://github.com/forinda/z-ui/issues/457)), with VS Code's
+keys. Nothing to set up: every text area has them.
+
+| Keys | What they do |
+|---|---|
+| Alt+click | a caret where you click (Alt+drag selects from there) |
+| Ctrl+Alt+Down, Ctrl+Alt+Up | a caret on the row below the last caret, above the first, at the column it aims for |
+| Ctrl+D | the word at the caret (or ending there); again, the next occurrence of the selection, wrapping round, skipping those already selected |
+| Escape, a click | back to the main caret alone |
+
+- **One caret is the main one:** the one added last. Input methods put their window at it and show the composing text
+  there, the semantic node's `caret` is it (so screen readers read it: the AT-SPI Text interface's caret offset and
+  selection), and the area scrolls to keep it in view. The others are drawn, each with its selection.
+- **Edits act at every caret:** typed text, Enter, Backspace and Delete (Ctrl for a word), a paste, a cut. They are made
+  from the text's end, so an edit never moves the byte offsets of the carets still to edit, and each caret ends after
+  what it put. A Ctrl+Delete or Ctrl+Backspace that would reach past the next caret stops where that caret's edit
+  starts. The arrows, Home and End, Page Up and Page Down move each caret, Up and Down each keeping its own column.
+- **Carets that meet merge:** two at one place, a caret at the end of a selection, selections that overlap (Shift+End
+  then Ctrl+Shift+End takes two lines' selections into one). Selections that only touch stay two.
+- **One undo step.** An edit at several carets is one step in the `TextHistory`: Ctrl+Z takes it all back and puts
+  every caret back where it was, selections too, the main one still the main one; redo puts them after the edit. An
+  app keeping its own history can use the same calls: `TextHistory.recordStep` notes a step (all or nothing: out of
+  memory notes none), `undoInto` and `redoInto` return its carets, the main one first (`Caret.main`).
+- **Copy** joins the selections in text order with a newline between; a paste goes in whole at every caret.
+- **Several kinds of input in one frame go in order:** a letter typed and then an Alt+click goes in at the old caret
+  only; an Alt+click and then a letter goes in at both.
+- **Bounded:** at most `w.text_area_max_carets` (32) carets; past it, none is added. They live in the widget's state,
+  fixed size, so a text area costs no allocation for them.
 
 ## Find bars
 
@@ -1046,6 +1077,10 @@ How it works:
   its own; it sits after the header's last row on the right, even for a right-to-left header. Fold line numbers apply
   to the text after the frame's edits, so an edit above or in a fold shifts it until the app recomputes its folds; a
   caret put at the text's end inside a fold that runs to the end (Ctrl+A, or code) doesn't ask it open.
+- Several carets: at most 32. Typing at several carets undoes a character at a time (one caret's typing undoes a word
+  at a time). A paste goes in whole at every caret (VS Code splits a paste of as many lines as there are carets, one
+  each); the input method's composing text shows at the main caret only, and goes in at all of them once committed.
+  Ctrl+D is case sensitive and matches inside words too.
 - Find bars: the bar is a group, not ARIA's search landmark (zui has no such role yet); Escape on a toggle whose
   tooltip shows closes the bar rather than only the tooltip; no history of past queries (VS Code's Up and Down in the
   field).
