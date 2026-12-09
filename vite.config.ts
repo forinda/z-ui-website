@@ -28,14 +28,19 @@ export default defineConfig({
       fragments: true,
       // The site's address (under the base): canonical URLs and social cards on every page, and at build sitemap.xml
       // (dated from git) and robots.txt pointing at it.
-      site: { url: origin, name: 'z-ui', image: '/logo.svg' },
+      site: { url: origin, name: 'z-ui', image: '/og.png' },
       // The API reference (zig autodoc) is served by the z-ui repository's Pages at forinda.github.io/z-ui/: same
-      // origin as this site, so the link checker would look for it among our pages.
-      links: { ignore: ['/z-ui/'] },
+      // origin as this site, so the link checker would look for it among our pages. Being a sibling project, it's
+      // outside our base on purpose: no warning for it on every page (the header and footer link it).
+      links: { ignore: ['/z-ui/'], outside: 'off' },
       head: {
         titleTemplate: '%s · z-ui',
         tags: [
+          // The SVG for browsers that take it, the .ico for the rest, and a full-bleed square for iOS home screens.
           ['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }],
+          ['link', { rel: 'icon', href: '/favicon.ico', sizes: '48x48' }],
+          ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+          ['meta', { name: 'theme-color', content: '#fda51d' }],
           // Google tag (gtag.js): Google Analytics, the same property as learn-zig-with-forinda.
           ['script', { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-RV6YZYYD1F' }],
           [

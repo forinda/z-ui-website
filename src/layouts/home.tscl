@@ -1,0 +1,274 @@
+{{--
+  The home page (src/pages/index.md, frontmatter `layout`): the docs theme's header and footer around full-width
+  sections. The order follows the visitor's questions: what is it (hero, with the real product), is it really fast
+  (the benchmarks), what's in it (the layers), what does it look like (the examples), zui or swala, then how to start
+  (index.md's own Markdown, in the slot) and how to help. Copy and numbers come from the docs pages each section links
+  to: change them together.
+--}}
+@import docsTheme from '@clarusjs/theme-docs/layout.tscl'
+@import { theme } from '~/nav.ts'
+@import '~/styles/docs.css'
+@import '~/styles/home.css'
+@input title: string
+@input path: string = '/'
+@input url: string = ''
+@input description: string = ''
+@import type { Heading } from '@clarusjs/theme-docs/nav.ts'
+@input headings: Heading[] = []
+
+<docsTheme [config]="theme" [title]="title" [path]="path" [url]="url" [description]="description" [headings]="headings">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="release">
+          <a href="https://github.com/forinda/z-ui/releases">zui v0.3.0</a>
+          <span>Linux (Wayland) today. Windows and macOS with v1.0.</span>
+        </p>
+        <h1 id="hero-title">Native desktop UI, from the window down to the glyph.</h1>
+        <p class="lede">
+          zui is a UI framework written from scratch in Zig. It speaks the Wayland protocol itself, rasterizes its own
+          pixels and reads its own fonts: no browser engine, no C libraries, not even libc. swala, a code editor built
+          on it, drives the work.
+        </p>
+        <div class="actions">
+          <a class="button primary" href="/guide/getting-started">Get started</a>
+          <a class="button" href="https://github.com/forinda/z-ui">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="hero-shot">
+        <div class="window">
+          <img
+            src="/examples/widgets.png"
+            width="720"
+            height="480"
+            alt="zui's widgets example in its dark theme: a View menu open over a panel of buttons, checkboxes, a switch, radio buttons, segmented controls and sliders, beside tabs with wrapped text"
+          />
+        </div>
+        <div class="loupe" aria-hidden="true">
+          <img src="/examples/widgets.png" width="720" height="480" alt="" />
+        </div>
+        <figcaption>
+          The widgets example, and its text at 8×: Inter, shaped and anti-aliased by zui's font engine, blended pixel by
+          pixel by its software renderer.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band bench" aria-labelledby="bench-title">
+    <div class="wrap split">
+      <div class="section-head">
+        <h2 id="bench-title">Fast, and measured</h2>
+        <p>
+          Every number here comes from <code>zig build bench</code> in the repositories. zui's benchmarks run in CI
+          against budgets, so a slowdown fails the build.
+        </p>
+        <a class="see-all" href="/how-it-works/performance">All benchmarks, and how they're run</a>
+      </div>
+      <div class="readout" role="group" aria-label="Benchmark results">
+        <table>
+          <caption>
+            zui on a Ryzen 5 5600G, fastest sample; swala on a Core i7-1185G7, median. December 2026.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Benchmark</th>
+              <th scope="col">Result</th>
+              <th scope="col">What</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>render_widgets</td>
+              <td>0.22 ms</td>
+              <td>The widgets window drawn whole, every pixel, at 1280×800</td>
+            </tr>
+            <tr>
+              <td>build_widgets</td>
+              <td>0.09 ms</td>
+              <td>The app's build: widgets, layout, text runs, draw list</td>
+            </tr>
+            <tr>
+              <td>layout_rows</td>
+              <td>0.30 ms</td>
+              <td>1,000 rows of three boxes laid out from scratch</td>
+            </tr>
+            <tr>
+              <td>swala type_1GB</td>
+              <td>3.5 ms</td>
+              <td>A frame after typing a character in a 1 GB file</td>
+            </tr>
+            <tr>
+              <td>swala memory_open</td>
+              <td>13 KB</td>
+              <td>Heap with a 1 GB file open: files are mapped, not read</td>
+            </tr>
+            <tr>
+              <td>swala startup_1MB</td>
+              <td>44 ms</td>
+              <td>Read the font, open a 1 MB file, draw the first frame</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="stack-title">
+    <div class="wrap split">
+      <div class="section-head">
+        <h2 id="stack-title">Every layer, in one codebase you can read</h2>
+        <p>
+          zui builds with Zig 0.17 and nothing else: no system libraries, no package manager. Each layer is plain Zig,
+          and each has a page on how it works.
+        </p>
+        <a class="see-all" href="/how-it-works">How it works</a>
+      </div>
+      <ol class="stack" aria-label="zui's layers, top down">
+        <li>
+          <a href="/how-it-works/widgets"><span class="layer">Widgets</span></a>
+          <p>
+            Buttons to date pickers, menus, dialogs, virtualized lists and trees, a command palette. Immediate-style,
+            state kept by stable ID.
+          </p>
+        </li>
+        <li>
+          <a href="/how-it-works/text-and-frames"><span class="layer">Text and layout</span></a>
+          <p>
+            Unicode line breaking and bidirectional text, flexbox-like rows and columns, a grid, a semantic tree for
+            screen readers.
+          </p>
+        </li>
+        <li>
+          <a href="/how-it-works/font-engine"><span class="layer">Font engine</span></a>
+          <p>
+            TrueType and OpenType read by zui: kerning, ligatures, joining scripts such as Arabic. No FreeType, no
+            HarfBuzz.
+          </p>
+        </li>
+        <li>
+          <a href="/how-it-works/renderer"><span class="layer">Renderer</span></a>
+          <p>
+            A software rasterizer, no GPU or graphics library: blends 8 pixels at a time and redraws only what changed.
+          </p>
+        </li>
+        <li>
+          <a href="/how-it-works/wayland"><span class="layer">Platform</span></a>
+          <p>
+            The Wayland wire protocol over a Unix socket, with no libwayland, and its own D-Bus client for the desktop's
+            services.
+          </p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="examples-title">
+    <div class="wrap">
+      <div class="section-head wide">
+        <h2 id="examples-title">Real apps, drawn by zui</h2>
+        <p>
+          Each example is one file, run with <code>zig build</code> and its name, and tested headless: clicked and typed
+          into, so it keeps working as zui changes.
+        </p>
+        <a class="see-all" href="/guide/examples">The examples</a>
+      </div>
+      <div class="shots">
+        <figure>
+          <img
+            src="/examples/todo.png"
+            width="480"
+            height="320"
+            loading="lazy"
+            alt="The todo example: a text field with an Add button, two items with checkboxes, one checked, and 1 of 2 done in the status bar"
+          />
+          <figcaption><code>todo</code>: app-owned data, a text field, checkboxes, a status bar.</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="/examples/form.png"
+            width="560"
+            height="550"
+            loading="lazy"
+            alt="The form example after Send: an error summary at the top, labelled fields in a grid, one link row marked This is required"
+          />
+          <figcaption><code>form</code>: a layout grid, validation, an error summary.</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="/examples/signup.png"
+            width="560"
+            height="420"
+            loading="lazy"
+            alt="The signup example on its last step: Account and Plan checked, Billing marked, an empty card number field saying This is required, Back and Create account buttons"
+          />
+          <figcaption><code>signup</code>: a sign-up in three steps, with a stepper.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="split-title">
+    <div class="wrap">
+      <div class="section-head wide">
+        <h2 id="split-title">Two projects, one stack</h2>
+        <p>The framework and the product that proves it. swala builds on zui as a package, like any app.</p>
+      </div>
+      <div class="pair">
+        <article class="project">
+          <img src="/logo.svg" width="48" height="48" alt="" />
+          <h3>zui</h3>
+          <p class="role">The framework</p>
+          <p>
+            A Zig package any desktop app can use: window, widgets, layout, text, images (PNG, JPEG, GIF, SVG, PDF),
+            themes (high contrast included), and a debug server that agents can drive.
+          </p>
+          <ul>
+            <li><a href="/guide/getting-started">Getting started</a></li>
+            <li><a href="/design/features">Features and status</a></li>
+            <li><a href="https://forinda.github.io/z-ui/">API reference</a></li>
+            <li><a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MPL-2.0)</li>
+          </ul>
+        </article>
+        <article class="project">
+          <img src="/swala.svg" width="48" height="48" alt="" />
+          <h3>swala</h3>
+          <p class="role">The editor</p>
+          <p>
+            A code editor that opens files of any size at once. Project search, multiple cursors, a command palette, its
+            own regex engine, themes and keymaps as JSON, and a remote mode for agents.
+          </p>
+          <ul>
+            <li><a href="/how-it-works/editor-core">The editor core</a></li>
+            <li><a href="/how-it-works/regex">Its regex engine</a></li>
+            <li><a href="https://github.com/forinda/swala/releases">Releases</a> (Linux, x86_64 and aarch64)</li>
+            <li><a href="https://github.com/forinda/swala">forinda/swala</a> (MPL-2.0)</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band start" aria-labelledby="start-building">
+    <div class="wrap">
+      <div class="prose"><slot /></div>
+    </div>
+  </section>
+
+  <section class="band cta" aria-labelledby="cta-title">
+    <div class="wrap cta-inner">
+      <div>
+        <h2 id="cta-title">Built in the open</h2>
+        <p>
+          zui is pre-1.0 and moving fast. The plan, every decision and the milestones are public: read the code, pick an
+          issue, or tell us what your app needs.
+        </p>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="/guide/contributing">How to contribute</a>
+        <a class="button" href="https://github.com/forinda/z-ui/issues">Open issues</a>
+        <a class="button" href="/design/roadmap">Roadmap</a>
+      </div>
+    </div>
+  </section>
+</docsTheme>

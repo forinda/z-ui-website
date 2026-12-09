@@ -1,11 +1,43 @@
 {{--
-  The site footer, in place of the theme's (vite.config.ts: themeDocs components.footer): the theme's line (config.footer,
-  passed in as the slot) and who made the site, under which licenses.
+  The site footer, in place of the theme's (vite.config.ts: themeDocs components.footer): the brand with the theme's
+  line (config.footer, passed in as the slot), link columns, and who made the site, under which licenses.
 --}}
 
-<footer class="site-footer">
-  <slot />
-  <p>
+<footer class="site-footer zfoot">
+  <div class="zfoot-grid">
+    <div class="zfoot-brand">
+      <a class="zfoot-logo" href="/"><img src="/logo.svg" width="28" height="28" alt="" />z-ui</a>
+      <slot />
+    </div>
+    <nav aria-label="Docs">
+      <p>Docs</p>
+      <ul>
+        <li><a href="/guide/getting-started">Getting started</a></li>
+        <li><a href="/guide/examples">Examples</a></li>
+        <li><a href="/how-it-works">How it works</a></li>
+        <li><a href="https://forinda.github.io/z-ui/">API reference</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Project">
+      <p>Project</p>
+      <ul>
+        <li><a href="/design/features">Features</a></li>
+        <li><a href="/design/roadmap">Roadmap</a></li>
+        <li><a href="https://github.com/forinda/z-ui/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="/guide/brand">Brand</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Code">
+      <p>Code</p>
+      <ul>
+        <li><a href="https://github.com/forinda/z-ui">zui</a></li>
+        <li><a href="https://github.com/forinda/swala">swala</a></li>
+        <li><a href="https://github.com/forinda/z-ui-website">This site</a></li>
+        <li><a href="/guide/contributing">Contributing</a></li>
+      </ul>
+    </nav>
+  </div>
+  <p class="zfoot-legal">
     <a href="https://github.com/forinda/z-ui">z-ui</a> by Felix Orinda. Site pages and art:
     <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Site code:
     <a href="https://github.com/forinda/z-ui-website/blob/main/LICENSE">GNU AGPL v3.0 or later</a>. z-ui itself:

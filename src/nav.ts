@@ -13,6 +13,10 @@ export const theme: ThemeConfig = {
     // zui's API reference: Zig autodoc, published from the z-ui repo (`zig build docs`).
     { label: 'API reference', href: 'https://forinda.github.io/z-ui/' },
   ],
+  // In the header from 700px wide (the phone drawer has menuLinks).
+  links: [{ label: 'API reference', href: 'https://forinda.github.io/z-ui/' }],
+  // "Edit this page" under every docs page.
+  editLink: 'https://github.com/forinda/z-ui-website/edit/main/src/pages/:file',
   search: true,
   viewTransitions: true,
   pages,
