@@ -17,6 +17,12 @@ error, never a crash.
 - **Kerning:** from GPOS, or the older `kern` table. It matches HarfBuzz on the fonts tested.
 - **Ligatures and contextual alternates:** GSUB, including code ligatures in JetBrains Mono, Fira Code and Iosevka.
   It matches HarfBuzz glyph for glyph on 36 fonts, and can be turned off per font.
+- **Scripts:** text is cut into runs of one script, each shaped and kerned with that script's features
+  ([below](#scripts)).
+- **Marks and positioning:** GPOS places combining marks on their letters and on each other, and joins cursive
+  glyphs ([below](#marks-and-positioning)).
+- **Joining scripts:** Arabic, Persian, Urdu, Syriac and other joining scripts take their initial, medial, final and
+  isolated forms ([below](#joining-scripts-arabic)).
 - **System fonts:** zui scans the XDG font directories, reads family and style names, and resolves a font setting
   (families in order of preference) to a list of faces. The list of fonts is cached between runs
   ([below](#finding-system-fonts)).
@@ -26,6 +32,8 @@ error, never a crash.
   without any system fonts. Only the faces an app uses end up in its binary.
 - **Bold and italic:** a family's own bold and italic faces, or ones made up from its regular face
   ([below](#bold-and-italic)).
+- **Colour emoji:** CBDT/CBLC bitmap glyphs and COLRv0 layers, from the system's emoji font
+  ([below](#colour-emoji)).
 
 ## Finding system fonts
 
@@ -150,10 +158,170 @@ from (the italic's, for a bold italic made from it), so monospaced code stays on
 zui bundles JetBrains Mono's Bold (278 KB) and Italic (277 KB), for code. Its bold italic and Inter's bold and
 italic are made up: each would add about 280 KB (Inter's 410 KB) to every app that uses it.
 
+## Scripts
+
+A font can shape each script differently: its GSUB and GPOS tables list scripts (`latn`, `grek`, `cyrl`, `arab`...),
+each naming its own features. So zui cuts text into runs of one script before shaping, following
+[UAX #24](https://www.unicode.org/reports/tr24/):
+
+- Every code point has a Script (Latin, Greek, Common, Inherited...) and its Script_Extensions (the scripts it is
+  used with), from tables generated from the Unicode Character Database and checked against its files.
+- Combining marks (Inherited) stay with their base. Spaces, digits and punctuation (Common), and unassigned and
+  private-use code points (icon fonts), join the run they're in; at the start of the text they join the first script
+  after them, and text that is all Common is one Common run.
+- A character with Script_Extensions joins a run whose script is among them: a run keeps the set of scripts every
+  character so far allows and narrows it, so an ideographic comma before Hiragana is Hiragana.
+- A closing bracket takes the script of the run its opening bracket was in, so in `мир (hello) мир` both brackets
+  are Cyrillic, as ICU and HarfBuzz pair them.
+
+```text
+"Hello Привет (мир) Γειά"
+ └latn─┘└cyrl──────────┘└grek┘     spaces go with the run before them
+```
+
+Shaping ([run.zig](https://github.com/forinda/z-ui/blob/main/src/ui/text/run.zig)) splits text by script as well
+as by font and direction. Each run's script names its OpenType tags (`zui.text.script.otTags`: the ISO 15924 code
+lowercased, a few older tags such as `kana`, and Indic's newer `dev3`, `dev2` before `deva`). The font's entry for
+the first tag it has gives the run's GSUB features and its `kern` features, else `DFLT`, `dflt` or `latn`, as
+HarfBuzz picks; a Common run takes `DFLT`. Kerning is found once per run (`kern.Kerning`) and isn't applied across a
+change of script.
+
+`zui.text.script` is public: `of(cp)`, `extensions(cp)`, `otTags(script)` and `Iterator` (runs of `start`, `end`,
+`script`) for apps that lay out text of their own.
+
+```zig
+var it: zui.text.script.Iterator = .init("Hello Привет");
+while (it.next()) |r| std.debug.print("{d}..{d} {t}\n", .{ r.start, r.end, r.script });
+// 0..6 latn
+// 6..18 cyrl
+```
+
+This is where scripts with their own shapers come in: Arabic joining ([below](#joining-scripts-arabic)) and, to
+come, Indic reordering ([E25](https://github.com/forinda/z-ui/issues/400)) work on one run of one script.
+
+## Joining scripts: Arabic
+
+In Arabic, Persian, Urdu, Syriac, N'Ko, Mongolian and a few other scripts, letters join their neighbours, and each
+letter has up to four shapes: isolated, initial (joined to the next letter only), medial (joined on both sides) and
+final (joined to the one before). Which shape a letter takes depends on what is around it, so zui works it out before
+the font is asked ([joining.zig](https://github.com/forinda/z-ui/blob/main/src/ui/text/joining.zig)):
+
+- Every character has a Joining_Type from the Unicode Character Database
+  ([ArabicShaping.txt](https://www.unicode.org/Public/17.0.0/ucd/ArabicShaping.txt), generated into a table):
+  dual joining (beh joins both ways), right joining (alef joins only to the letter before it), left joining,
+  non-joining (a space, ZWNJ), join causing (tatweel and ZWJ join both ways) and transparent (vowel signs and other
+  marks are passed over, so a fatha doesn't break a word).
+- A state machine walks each script run in logical order, before bidi reorders anything, and gives each letter its
+  form; a letter can change the one before it (an isolated beh becomes initial once the next letter joins it). It is
+  HarfBuzz's Arabic state machine, Syriac's extra Alaph forms (`fin2`, `fin3`, `med2`) included, and its results are
+  the test data.
+- Each glyph carries its form into GSUB. The font's features apply in HarfBuzz's order, a stage each: `ccmp` and
+  `locl`; `isol`, `fina`, `fin2`, `fin3`, `medi`, `med2`, `init`, each only to the glyphs of its form; `rlig` (the
+  required lam-alef); `rclt` and `calt`; then `mset`, `liga` and `clig`. GPOS then puts the marks on their letters
+  and joins cursive fonts' letters pen to pen.
+
+```text
+"بيت" (bayt, house)   ب init · ي medi · ت fina      joined: بيت
+"لا"                   ل init · ا fina → rlig        one lam-alef glyph
+"می‌خواهم"            the ZWNJ after می breaks the join; it draws nothing
+```
+
+The forms are found over the whole run, so a letter that falls back to another font, or a change of direction inside
+the run, doesn't change which letters join. Text shows right to left as bidi says; a letter and its marks are drawn
+from the letter's pen, as HarfBuzz lays them out, so a font whose lam-alef is two glyphs (Noto Naskh Arabic's alef
+has no advance) draws them over each other. A lam-alef that is one glyph still has two caret places: hit testing
+splits its width between the two letters, from the right.
+
+Invisible controls (ZWNJ, ZWJ, the bidi marks, variation selectors, tags) are drawn as the font's space with no
+advance, as HarfBuzz hides them, whatever glyph the font gives them.
+
+No Arabic font is bundled: name one in the app's fonts (Noto Sans Arabic, Noto Naskh Arabic, Vazirmatn) or rely on
+the system's fallback. Text in a font without the Arabic features, or without Arabic at all, still draws, unjoined.
+
+## Marks and positioning
+
+A combining mark is a glyph of its own: `x` then U+0301 is two glyphs, the acute drawn by itself at the pen. The font
+says where it goes: GPOS puts an anchor on each letter ("marks of class *top* go here") and one on each mark ("my
+attachment point is here"), and the mark is moved so the two meet
+([gpos.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/gpos.zig)). After GSUB, each run of one script and
+font goes through the GPOS lookups of its `mark`, `mkmk`, `curs`, `dist`, `abvm` and `blwm` features (and the
+script's required one), in the lookup list's order, each across the run:
+
+- **Mark to base:** the mark's anchor on the anchor of the letter before the marks, for the mark's class.
+- **Mark to mark:** a mark on the mark before it, a tilde over a circumflex in `x̂̃`; the font's mark filtering set or
+  attachment class says which marks it looks past.
+- **Mark to ligature:** a mark on a ligature, on its last component.
+- **Cursive attachment:** one glyph's exit anchor joined to the next one's entry anchor, the pen moved to the join
+  and the glyph raised or lowered to meet it, as Arabic and Nastaliq fonts join their letters.
+- **Single and pair adjustment:** a glyph moved or its advance changed, alone or next to another.
+- **Contexts:** any of these chosen by the glyphs around, matched as GSUB's contexts are (the same code).
+
+Each glyph ends with an advance and an offset from its pen: a shaped run's glyphs keep their pen `x` and `advance`
+and gain `dx` and `dy`, where the glyph is drawn from it. Marks (GDEF class 3) take no advance, as HarfBuzz does, so
+the next letter starts after the base. A mark hangs from its base and a cursive glyph from its neighbour; once the
+lookups are done each is resolved into an offset from its own pen, the base first, so a base moved by one lookup
+takes its marks along.
+
+```text
+x, U+0301    [ x ]´        the acute at the pen, after the x (no advance)
+after GPOS   [ x́ ]         moved by the x's top anchor less the acute's own
+```
+
+Carets and selections use the pen alone. A mark is part of its letter's grapheme cluster, so it never takes a caret
+place of its own: in `x́y` the caret goes before the x, after the accent and after the y. Drawing and the renderer's
+dirty rectangles use where the glyph is drawn, so a raised mark is repainted where it is.
+
+A lookup is tried only at glyphs it can start at: its subtables' coverage tables are sorted, so their first and last
+glyphs give a range, and a glyph outside it isn't tried; a lookup whose range misses every glyph in the run isn't
+walked at all. Latin text without marks walks none of a font's mark lookups. Untrusted fonts are bounded: nested
+lookups six deep, a mark's search for its base 64 marks back, attachment chains 64 long, and the work per run.
+
+## Colour emoji
+
+Emoji fonts draw a glyph in colour, not as one outline in the text's colour. zui reads the two ways Linux emoji fonts
+use:
+
+- **CBDT/CBLC** (Noto Color Emoji): a PNG per glyph, in strikes of one pixel size each (Noto has one, 109 px). zui
+  takes the strike nearest the text's size, decodes the PNG with its own decoder and scales it into the glyph's box
+  in linear light, averaging every source pixel when it shrinks it, as any image is drawn.
+- **COLRv0 with CPAL** (Twemoji's COLR builds, Segoe UI Emoji): a glyph is a stack of other glyphs' outlines, each
+  filled with a colour from the font's palette; a layer may ask for the text's own colour.
+
+Either way the glyph cache keeps the result as a small image at that size, so an emoji is decoded or composited once.
+Colour glyphs are drawn as they are: the [text contrast tables](/how-it-works/renderer#text-contrast-and-gamma) that weigh dark and light
+text alike are for coverage, not colour.
+
+**Picking the emoji font.** Put `emoji` after the text fonts in a font setting; it resolves to the system's colour
+emoji font (one whose family says "emoji" first, Noto Color Emoji on most desktops), as CSS's `emoji` family does:
+
+```zig
+try d.resolve(gpa, &catalog, "Inter, emoji", .bundled_sans, &sources);
+```
+
+An emoji goes to the first face that has it in colour when it is shown as an emoji by default (Emoji_Presentation:
+😀) or a VS16 follows it (❤️); a VS15 after it asks for a face that has it in no colour (text, as ❤︎). Other
+characters take the first face that has them, as before.
+
+**Sequences stay whole.** A family (👨‍👩‍👧, people joined by ZWJ), a skin tone (👍🏽), a flag (🇰🇪, two regional
+indicators) or a keycap (1️⃣) is one grapheme cluster, and the emoji font draws it as one glyph through its GSUB
+ligatures. So the font sees the sequence whole, a character inside a cluster stays in the cluster's font when that
+font has it (a skin tone the text font also maps), and a variation selector the font doesn't map is left out of the
+glyphs it matches, as HarfBuzz skips it. The joiners and selectors themselves draw nothing, and the caret steps over
+the whole emoji.
+
+**Untrusted fonts.** Every offset and count in the four tables is checked, a glyph has at most 256 layers, and a PNG's
+size is read from its header and refused past 512 × 512 pixels before anything is decoded. The parsers are tested on
+every truncation and thousands of random byte changes.
+
 ## Specs
 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
-  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`
+  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`, `CBDT`, `CBLC`, `COLR`, `CPAL`; [script tags](https://learn.microsoft.com/typography/opentype/spec/scripttags)
+- [UAX #24 Unicode Script Property](https://www.unicode.org/reports/tr24/)
+- [UTS #51 Unicode Emoji](https://www.unicode.org/reports/tr51/): presentation and emoji sequences
+- The Unicode Standard, [§9.2 Arabic and §9.3 Syriac](https://www.unicode.org/versions/latest/core-spec/chapter-9/)
+  (cursive joining); Microsoft's
+  [Developing OpenType fonts for Arabic script](https://learn.microsoft.com/typography/script-development/arabic)
 - FreeType, [the autohinter](https://freetype.org/autohinting/hinter.html) and its
   [light hinting](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html#ft_load_target_light)
 - [The Type 2 Charstring Format](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5177.Type2.pdf)
@@ -165,8 +333,26 @@ italic are made up: each would add about 280 KB (Inter's 410 KB) to every app th
   looked up from the font setting yet; the app names them in `Face.styles`, else they are made up. A made-up bold
   widens across only (thin horizontal bars stay thin) and keeps the regular advance, so it is a little tight in
   proportional text.
-- Ligatures and kerning, but not full shaping. There is no Arabic joining, Indic reordering or mark positioning.
+- Arabic and the other joining scripts are shaped; Indic scripts aren't reordered yet. No `stch` (Syriac's stretched
+  abbreviation mark), no Mongolian free variation selectors carrying a form, and no shaping from presentation forms
+  (HarfBuzz builds joined forms for fonts without the features from the Arabic presentation forms they map): in such
+  a font Arabic draws unjoined. ZWJ and ZWNJ are matched like any glyph in GSUB contexts (HarfBuzz looks past ZWJ in
+  most).
+- No Unicode normalization: `e` then U+0301 is `é` only where the font's GSUB composes it (Inter does), else an e
+  with a positioned acute. HarfBuzz composes it whenever the font has `é`.
+- A mark on a ligature goes on its last component (which component each mark followed isn't kept). Device tables and
+  font variations don't adjust positions. Fonts without GDEF glyph classes have no marks (HarfBuzz makes them up from
+  Unicode). Kerning reads the `kern` features' pairs only: kerning by context isn't applied.
+- Each script's default language system only: there is no way yet to say the text's language (Turkish, Serbian),
+  which picks a script's other language systems. Brackets pair up to 32 deep; deeper, the outermost are forgotten.
+- `text.width` and `text.draw` (no shaped run) kern with Latin's features and don't cut text by script.
 - Variable CFF2 fonts draw their default instance only.
+- Colour emoji: COLRv1 glyphs (gradients, transforms) and Apple's `sbix` aren't drawn in colour; such fonts draw
+  their outlines, if any. A COLR table's version 0 glyphs still are. Bitmap emoji are scaled from their strike, so
+  above its size (109 px for Noto) they soften. A font's own glyph for a character and a variation selector (cmap
+  format 14) isn't read: the character's usual glyph is used. No emoji font is bundled: without one on the system,
+  emoji draw as the text font has them, or as boxes. `text.width` and `text.draw` don't pick a face by presentation;
+  shaped runs do.
 - Font discovery is Linux only.
 - The font cache trusts modification times: a font changed twice within the filesystem's time resolution (a
   nanosecond on ext4, btrfs and xfs) is missed until the next change, as with fontconfig.
