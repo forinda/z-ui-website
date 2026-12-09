@@ -171,9 +171,16 @@ if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" }
 ```
 
 - **Tooltips:** a short text below a widget once the pointer has rested on it, or Tab has focused it, for half a
-  second. A press, moving on, or Escape hides it, and so does a popup opened over the widget. The text also
+  second. A press, moving on, or a popup opened over the widget hides it. Escape alone (not with Shift, Ctrl, Alt or Super) hides it too, shown by the pointer
+  or the focus, without moving either ([WCAG 2.2's Content on Hover or Focus, 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)): it stays hidden until
+  whatever showed it ends: the pointer leaving the widget and, if the focus showed it too, the focus moving, and Tab back to the widget shows it again. A tooltip takes the key
+  only when its own widget has the focus (a dialog it's in stays open; the next Escape closes it); shown by the
+  pointer over another widget, it hides and the key goes on to the focused one (a field, a popup, a dialog), as GTK
+  and Qt pass a key on. With no tooltip showing, Escape goes to the focused widget as always. The text also
   describes the widget in the semantic tree, so a screen reader reads it with the widget, shown or not. An idle
-  window stays idle while it waits: zui asks for one frame when the wait is over.
+  window stays idle while it waits: zui asks for one frame when the wait is over. A tooltip finds its widget as the
+  one built just before with its rect; `.widget` names it by id instead, and `.widget = .none` says there is none
+  (a picture), so the tooltip never binds to another widget that happens to share the rect.
 
 - **The window's frame:** a title bar with minimize, maximize and close buttons, and borders that resize the window.
   zui draws them itself when the desktop leaves that to the app (GNOME) and asks the desktop to when it offers (KDE,
@@ -739,10 +746,12 @@ status or an alert: a time moving on isn't news. The words are always long ("5 m
 and "3 hr." badly.
 
 A label isn't a Tab stop, so the tooltip shows on hover only. Where the time stands alone ("Last synced 5 minutes
-ago"), `.focusable = true` makes it one: focused by the keyboard it shows the tooltip (Escape hides it) and a screen
+ago"), `.focusable = true` makes it one: focused by the keyboard it shows the tooltip and a screen
 reader reads the absolute time with it. In a list, where every label a Tab stop would be noise, put the absolute time
-in the focused row's own description. A tooltip with no widget under it (a label, a picture) shows only where its
-rect is visible and no popup or dialog lies over the pointer.
+in the focused row's own description. Escape hides the tooltip, shown by hover or focus. The label's tooltip names
+the label as its widget, so a row beneath with the same rect isn't described by the time. A tooltip with no
+widget under it (a label, a picture) shows only where its rect is visible and no popup or dialog lies over the
+pointer, the label in a dialog too.
 
 Every change of a label's text is an AT-SPI event, so the text changes only where `relative` says it does, and a
 frame is asked for (`f.redrawAt`, on the wall clock: it comes after a suspend, and at once when the clock is set) only
@@ -1251,6 +1260,9 @@ How it works:
 - Find bars: the bar is a group, not ARIA's search landmark (zui has no such role yet); Escape on a toggle whose
   tooltip shows closes the bar rather than only the tooltip; no history of past queries (VS Code's Up and Down in the
   field).
+- Tooltips: moving the pointer from the widget onto its tooltip hides it ([WCAG 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)'s "hoverable" isn't met
+  yet); a tooltip found by its rect (no `.widget`) on a disabled widget shows by the pointer's place and describes
+  nothing.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
