@@ -172,8 +172,8 @@ if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" }
 
 - **Tooltips:** a short text below a widget once the pointer has rested on it, or Tab has focused it, for half a
   second. A press, moving on, or a popup opened over the widget hides it. Escape hides it too, shown by the pointer
-  or the focus, without moving either (WCAG 2.2's Content on Hover or Focus, 1.4.13): it stays hidden until the
-  pointer leaves the widget or the focus moves, and Tab back to the widget shows it again. A tooltip takes the key
+  or the focus, without moving either ([WCAG 2.2's Content on Hover or Focus, 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)): it stays hidden until
+  whatever showed it ends: the pointer leaving the widget and, if the focus showed it too, the focus moving, and Tab back to the widget shows it again. A tooltip takes the key
   only when its own widget has the focus (a dialog it's in stays open; the next Escape closes it); shown by the
   pointer over another widget, it hides and the key goes on to the focused one (a field, a popup, a dialog), as GTK
   and Qt pass a key on. With no tooltip showing, Escape goes to the focused widget as always. The text also
@@ -1260,7 +1260,7 @@ How it works:
 - Find bars: the bar is a group, not ARIA's search landmark (zui has no such role yet); Escape on a toggle whose
   tooltip shows closes the bar rather than only the tooltip; no history of past queries (VS Code's Up and Down in the
   field).
-- Tooltips: moving the pointer from the widget onto its tooltip hides it (WCAG 1.4.13's "hoverable" isn't met
+- Tooltips: moving the pointer from the widget onto its tooltip hides it ([WCAG 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)'s "hoverable" isn't met
   yet); a tooltip found by its rect (no `.widget`) on a disabled widget shows by the pointer's place and describes
   nothing.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
