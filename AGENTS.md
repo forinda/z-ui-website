@@ -37,4 +37,4 @@ accessibility reviewers in the z-ui and swala repositories: keep its source path
 ## Commits and PRs
 
 Conventional commits (`docs:`, `fix:`…); a page for a story is `docs: <what> (z-ui story #N)`. The PR names the
-z-ui or swala PR it documents, and that one links back. AI attribution lines are fine.
+z-ui or swala PR it documents, and that one links back. No AI attribution lines in commits or PRs.

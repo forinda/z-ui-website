@@ -15,13 +15,6 @@ description: Write the website pull request that documents a z-ui or swala chang
    - the limits a user would notice.
 4. Run `pnpm test`, `pnpm format:check`, `pnpm check` and `pnpm build`, checking each exit status.
 5. Run the `docs-reviewer` agent on the branch; fix or answer each finding.
-6. Commit as `docs: <what> (z-ui story #N)` (or `swala story #N`), ending with:
-
-   ```text
-   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-   ```
-
-   or the attribution lines the session gives, which win.
+6. Commit as `docs: <what> (z-ui story #N)` (or `swala story #N`). No AI attribution lines (no `Co-Authored-By`, no "Generated with").
 7. The PR says "Documents forinda/z-ui#P"; the code PR says "Docs: forinda/z-ui-website#M". Edit a body with
-   `gh api -X PATCH repos/OWNER/REPO/pulls/P -F body=@file` (`gh pr edit` fails here). PR bodies end with
-   "🤖 Generated with [Claude Code](https://claude.com/claude-code)" and the session URL.
+   `gh api -X PATCH repos/OWNER/REPO/pulls/P -F body=@file` (`gh pr edit` fails here). No AI attribution in PR bodies.
