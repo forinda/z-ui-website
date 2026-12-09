@@ -273,7 +273,8 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
 
 ## Limits
 
-- Kerning and ligatures, but no complex-script shaping (Arabic joining, Indic reordering).
+- Kerning, ligatures and Arabic joining ([Font engine](/how-it-works/font-engine#joining-scripts-arabic)), but no Indic
+  reordering yet.
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
 - Layout: only rows wrap (a wrapping column would need heights before widths; use a grid for two dimensions).

@@ -21,6 +21,8 @@ error, never a crash.
   ([below](#scripts)).
 - **Marks and positioning:** GPOS places combining marks on their letters and on each other, and joins cursive
   glyphs ([below](#marks-and-positioning)).
+- **Joining scripts:** Arabic, Persian, Urdu, Syriac and other joining scripts take their initial, medial, final and
+  isolated forms ([below](#joining-scripts-arabic)).
 - **System fonts:** zui scans the XDG font directories, reads family and style names, and resolves a font setting
   (families in order of preference) to a list of faces. The list of fonts is cached between runs
   ([below](#finding-system-fonts)).
@@ -186,8 +188,49 @@ while (it.next()) |r| std.debug.print("{d}..{d} {t}\n", .{ r.start, r.end, r.scr
 // 6..18 cyrl
 ```
 
-This is where scripts with their own shapers come in: Arabic joining and Indic reordering
-([E25](https://github.com/forinda/z-ui/issues/400)) work on one run of one script.
+This is where scripts with their own shapers come in: Arabic joining ([below](#joining-scripts-arabic)) and, to
+come, Indic reordering ([E25](https://github.com/forinda/z-ui/issues/400)) work on one run of one script.
+
+## Joining scripts: Arabic
+
+In Arabic, Persian, Urdu, Syriac, N'Ko, Mongolian and a few other scripts, letters join their neighbours, and each
+letter has up to four shapes: isolated, initial (joined to the next letter only), medial (joined on both sides) and
+final (joined to the one before). Which shape a letter takes depends on what is around it, so zui works it out before
+the font is asked ([joining.zig](https://github.com/forinda/z-ui/blob/main/src/ui/text/joining.zig)):
+
+- Every character has a Joining_Type from the Unicode Character Database
+  ([ArabicShaping.txt](https://www.unicode.org/Public/17.0.0/ucd/ArabicShaping.txt), generated into a table):
+  dual joining (beh joins both ways), right joining (alef joins only to the letter before it), left joining,
+  non-joining (a space, ZWNJ), join causing (tatweel and ZWJ join both ways) and transparent (vowel signs and other
+  marks are passed over, so a fatha doesn't break a word).
+- A state machine walks each script run in logical order, before bidi reorders anything, and gives each letter its
+  form; a letter can change the one before it (an isolated beh becomes initial once the next letter joins it). It is
+  HarfBuzz's Arabic state machine, Syriac's extra Alaph forms (`fin2`, `fin3`, `med2`) included, and its results are
+  the test data.
+- Each glyph carries its form into GSUB. The font's features apply in HarfBuzz's order, a stage each: `ccmp` and
+  `locl`; `isol`, `fina`, `fin2`, `fin3`, `medi`, `med2`, `init`, each only to the glyphs of its form; `rlig` (the
+  required lam-alef); `rclt` and `calt`; then `mset`, `liga` and `clig`. GPOS then puts the marks on their letters
+  and joins cursive fonts' letters pen to pen.
+
+```text
+"بيت" (bayt, house)   ب init · ي medi · ت fina      joined: بيت
+"لا"                   ل init · ا fina → rlig        one lam-alef glyph
+"می‌خواهم"            the ZWNJ after می breaks the join; it draws nothing
+```
+
+The forms are found over the whole run, so a letter that falls back to another font, or a change of direction inside
+the run, doesn't change which letters join. Text shows right to left as bidi says; a letter and its marks are drawn
+from the letter's pen, as HarfBuzz lays them out, so a font whose lam-alef is two glyphs (Noto Naskh Arabic's alef
+has no advance) draws them over each other. A lam-alef that is one glyph still has two caret places: hit testing
+splits its width between the two letters, from the right.
+
+Invisible controls (ZWNJ, ZWJ, the bidi marks, variation selectors, tags) are drawn as the font's space with no
+advance, as HarfBuzz hides them, whatever glyph the font gives them.
+
+No Arabic font is bundled: name one in the app's fonts (Noto Sans Arabic, Noto Naskh Arabic, Vazirmatn) or rely on
+the system's fallback. Text in a font without the Arabic features, or without Arabic at all, still draws, unjoined.
+
+## Marks and positioning
 
 ## Marks and positioning
 
@@ -232,6 +275,9 @@ lookups six deep, a mark's search for its base 64 marks back, attachment chains 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
   `GPOS`, `GSUB`, `kern`, `name`, `OS/2`; [script tags](https://learn.microsoft.com/typography/opentype/spec/scripttags)
 - [UAX #24 Unicode Script Property](https://www.unicode.org/reports/tr24/)
+- The Unicode Standard, [§9.2 Arabic and §9.3 Syriac](https://www.unicode.org/versions/latest/core-spec/chapter-9/)
+  (cursive joining); Microsoft's
+  [Developing OpenType fonts for Arabic script](https://learn.microsoft.com/typography/script-development/arabic)
 - FreeType, [the autohinter](https://freetype.org/autohinting/hinter.html) and its
   [light hinting](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html#ft_load_target_light)
 - [The Type 2 Charstring Format](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5177.Type2.pdf)
@@ -243,7 +289,11 @@ lookups six deep, a mark's search for its base 64 marks back, attachment chains 
   looked up from the font setting yet; the app names them in `Face.styles`, else they are made up. A made-up bold
   widens across only (thin horizontal bars stay thin) and keeps the regular advance, so it is a little tight in
   proportional text.
-- Ligatures, kerning and mark positioning, but not full shaping. There is no Arabic joining or Indic reordering yet.
+- Arabic and the other joining scripts are shaped; Indic scripts aren't reordered yet. No `stch` (Syriac's stretched
+  abbreviation mark), no Mongolian free variation selectors carrying a form, and no shaping from presentation forms
+  (HarfBuzz builds joined forms for fonts without the features from the Arabic presentation forms they map): in such
+  a font Arabic draws unjoined. ZWJ and ZWNJ are matched like any glyph in GSUB contexts (HarfBuzz looks past ZWJ in
+  most).
 - No Unicode normalization: `e` then U+0301 is `é` only where the font's GSUB composes it (Inter does), else an e
   with a positioned acute. HarfBuzz composes it whenever the font has `é`.
 - A mark on a ligature goes on its last component (which component each mark followed isn't kept). Device tables and

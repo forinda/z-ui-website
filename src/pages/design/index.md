@@ -35,7 +35,7 @@ control beat time-to-market.
 
 ## Non-goals (for now)
 - Native OS look (we draw everything ourselves).
-- Complex-script shaping (Arabic, Indic), colour emoji, bidi.
+- Indic shaping, colour emoji (Arabic shaping and bidi are built).
 - GPU rendering (later epic), WebAssembly (later epic), mobile.
 
 ## Anti-goals
