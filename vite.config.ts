@@ -30,8 +30,9 @@ export default defineConfig({
       // (dated from git) and robots.txt pointing at it.
       site: { url: origin, name: 'z-ui', image: '/og.png' },
       // The API reference (zig autodoc) is served by the z-ui repository's Pages at forinda.github.io/z-ui/: same
-      // origin as this site, so the link checker would look for it among our pages.
-      links: { ignore: ['/z-ui/'] },
+      // origin as this site, so the link checker would look for it among our pages. Being a sibling project, it's
+      // outside our base on purpose: no warning for it on every page (the header and footer link it).
+      links: { ignore: ['/z-ui/'], outside: 'off' },
       head: {
         titleTemplate: '%s · z-ui',
         tags: [
