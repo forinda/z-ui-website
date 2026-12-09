@@ -56,6 +56,7 @@ pub const Issue = struct {
     path: []const PathSegment = &.{}, // where: empty for a value checked alone
     code: Code,                       // what: the rule that failed, or bad_text
     rule: ?Rule = null,               // the failing rule, with its parameters and its own message; null for bad_text
+    failure: ?Failure = null,         // how a date, time or date_time rule failed; null for the others
 };
 pub const PathSegment = union(enum) { field: []const u8, index: usize };
 ```
@@ -185,6 +186,47 @@ Passes the same bytes as `other`, a confirmation of another field. Unlike the ot
 `""` doesn't match `"secret12"`. `other` is borrowed: build the rule after the other field's control (or again when
 the form is sent), so it sees what was typed this frame.
 
+### Dates and times
+
+`.date(min: ?PlainDate, max: ?PlainDate)` · code `date` ·
+`.time(min: ?PlainTime, max: ?PlainTime)` · code `time` ·
+`.dateTime(min: ?PlainDateTime, max: ?PlainDateTime)` · code `date_time`
+
+Text in strict ISO 8601, read by [`zui.time.iso`](/guide/dates-and-times#iso-8601-text) as Temporal reads it, then
+compared with the bounds, both included; `null` leaves a side open. `date` takes a date alone, `time` a time alone,
+`date_time` a date and a time (a `T` or a space between them). Outer spaces are ignored. As Temporal's plain values
+read text, an offset (`09:30-05:00`) or a zone annotation is read and dropped, so a date and time is compared as the
+wall clock; `Z` (an instant in UTC) is refused. A bound that isn't a date (30 February) is checked as its message
+shows it, clamped (28 February).
+
+- **`date`**, with `.date(null, null)`: passes `2026-12-09`, `20261209`, `+002026-12-09`; fails `9 Dec 2026`,
+  `09/12/2026`, `2026-12-9`, `2026-12-09T09:30`, `tomorrow`.
+- **`time`**: passes `09:30`, `09:30:15.5`, `T0930`; fails `9:30`, `09:30 AM`, `noon`, `0930` (it also reads as 30
+  September; Temporal refuses it without the `T` too).
+- **`date_time`**: passes `2026-12-09T09:30`, `2026-12-09 09:30:00`; fails `2026-12-09` (no time), `09:30`.
+
+The issue's `failure` says how it failed, in the order [GOV.UK](https://design-system.service.gov.uk/components/date-input/)
+checks dates; each has its own default message:
+
+| `failure` | When | `date` | `time` | `date_time` |
+|---|---|---|---|---|
+| `.format` | not the form asked for | "Enter a date as YYYY-MM-DD." | "Enter a time as HH:MM." | "Enter a date and time as YYYY-MM-DD HH:MM." |
+| `.impossible` | the form, numbers that don't exist (`2026-02-30`, `2026-13-01`, `25:00`) | "Enter a real date." | "Enter a real time." | "Enter a real date and time." |
+| `.bounds` | outside `min` and `max` | "On or after 1 December 2026.", "On or before …", "Between 1 December 2026 and 31 December 2026." | "At or after 09:00.", "At or before …", "Between 09:00 and 17:00." | "On or after 9 December 2026 at 09:30.", … |
+
+Bounds are written in words, not digits ("9 December 2026", as people read it), with a time to the minute unless the
+bound has seconds ("At or after 09:00:30."). "In the past" or "in the future" is a bound built each frame from today:
+
+```zig
+const birth_rules = [_]V.Rule{ .required, .date(null, f.today()) }; // today or before
+const due_rules = [_]V.Rule{ .date(f.today(), null) }; // today or later
+```
+
+These rules are strict on purpose: for dates kept in configuration, exported or typed by people who know the format.
+Dates people type in their own words ("tomorrow", "13/02/2027") are read by
+[`zui.time.natural`](/guide/dates-and-times#typing-dates) and the date field (`w.dateField`), which also say what they
+read.
+
 ### custom
 
 `.custom(check: Custom, message: []const u8)` · code `custom` · your message (default "This isn't valid.")
@@ -287,3 +329,8 @@ rules[1] = .{ .kind = .required, .message = config.required_text };
 - **No checks that wait** (a name already taken on a server): those come with fetching in the frame
   ([#516](https://github.com/forinda/z-ui/issues/516)), the answer fed back to a custom rule.
 - **Overridden messages don't fill in numbers.** Placeholders come with translations.
+- **Date and time bounds are in English, on a 24-hour clock**: other languages come with locales
+  ([E31](https://github.com/forinda/z-ui/issues/439)), the desktop's 12- or 24-hour setting with
+  [#577](https://github.com/forinda/z-ui/issues/577). The rules read ISO 8601 only; there's no rule for dates in
+  words (that's the date field's). A year past Temporal's range is "not a real date" rather than outside the
+  bounds, and a bound's fraction of a second isn't shown.
