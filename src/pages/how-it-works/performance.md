@@ -92,7 +92,11 @@ is now 1.1 ms, so a cache that stops hitting fails CI). Building a frame costs l
 slow, but grows with the text: `shape_latin` at 1, 4, 16 and 64 KiB takes 2.0, 7.7, 30 and 121 ms (measured for
 [#401](https://github.com/forinda/z-ui/issues/401)). Nine tenths of it is GSUB: every lookup of the script's
 features tried at every glyph (without it, 2.6 ms for Latin and 0.9 ms for code); skipping lookups that can't match
-a glyph, as HarfBuzz's set digests do, is the next step.
+a glyph, as HarfBuzz's set digests do, is the next step. GPOS ([marks](/how-it-works/font-engine#marks-and-positioning),
+[#402](https://github.com/forinda/z-ui/issues/402)) does that already: a lookup is tried only at glyphs within its
+coverage's first and last glyph, so it costs nothing measurable on `shape_latin` (29.5 ms before, 29.2 after) and
+`shape_code` (42.8, 43.7); tried at every glyph it took 5 to 8% more. Its positions take 20 bytes a glyph while a run
+is shaped, so the 16 KiB paragraph's peak went from 621 to 1,330 KiB.
 
 ### Limits
 

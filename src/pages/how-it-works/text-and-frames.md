@@ -45,6 +45,42 @@ widget objects to keep in sync with the app's data.
 - **Headless:** the same app runs in a window with no screen. Frames go to memory, input is injected and time is
   stepped, which is how the tests run.
 
+## Several windows
+
+One app can have several windows: a settings window, an about box, a second view of a document. They share one
+`Ui`, one loop and one set of fonts, caches and theme; each window has its own frames, draw list, damage, input,
+keyboard focus, widget state, semantic tree and title.
+
+```zig
+// In build: called for every window, f.window_id says which.
+fn build(app: *App, f: *zui.Ui.Frame) !void {
+    if (app.settings) |id| if (f.window_id == id) return app.buildSettings(f);
+    // ... the main window, with a button that opens the settings once.
+    // ui.openWindow does the same before ui.run.
+    if (try w.button(f, @src(), settings_rect, "Settings", .{})) {
+        const open = if (app.settings) |id| f.windowOpen(id) else false;
+        if (!open) app.settings = try f.openWindow(.{ .title = "Settings", .width = 480, .height = 360 });
+    }
+}
+```
+
+- **Opening:** `ui.openWindow` asks for a window; `run` opens it from the window it drives (on Wayland, another
+  `xdg_toplevel` on the same connection) and builds it on the same turn. The size is the app's where the desktop
+  leaves it to the app; limits go with it. Ids are never reused, so a closed window's id stays closed
+  (`f.windowOpen`).
+- **Input:** each event goes to the window it came to. On Wayland the first window reads the socket and routes by
+  object: the pointer's events to the window it entered, keys and input methods to the one with the keyboard focus,
+  a drag from another app to the window it entered. The same widget code in two windows gets the same id, but each
+  window keeps its own state for it.
+- **One app state:** a frame that took input (or a timer's, a portal's answer) has the other windows built again, so
+  what it changed shows everywhere. Timers, posts and the portals' answers are heard in the main window's frames.
+- **Focus:** `f.focused_window` says which window has the keyboard focus; `f.focused` whether this one does.
+- **Closing:** a close from the desktop goes to that window's frame (`f.close_requested` with `confirm_close`, the
+  window stays until `f.closeWindow()`); without `confirm_close` it closes after one last frame. `f.closeWindowOf(id)`
+  closes another window. Closing another window closes it alone; closing the main one ends `run`.
+- **Headless:** windows opened from a headless window share its clock, and its `wait` waits for all of them, so tests
+  drive several windows the same way they drive one.
+
 ## Timers, fds and results
 
 An app has its own things to wait for besides input: a timer, a pipe from a build, a socket to a language server, a
@@ -273,7 +309,8 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
 
 ## Limits
 
-- Kerning and ligatures, but no complex-script shaping (Arabic joining, Indic reordering).
+- Kerning, ligatures and Arabic joining ([Font engine](/how-it-works/font-engine#joining-scripts-arabic)), but no Indic
+  reordering yet.
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
 - Layout: only rows wrap (a wrapping column would need heights before widths; use a grid for two dimensions).
@@ -292,6 +329,10 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
 - The app's timers, fds and posts are heard only in a frame built: a minimized window gets none from the compositor,
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
+- Several windows: the main window (the one given to `run`) owns the Wayland connection, so closing it ends the app
+  with every window. Screen readers and the debug server see the main window only. A window can't be raised from
+  code yet. Text runs and shrunk images are cached by the main window's frames: another window's are made again
+  after each main frame. At most 16 windows besides the main one.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
   starts it at rest.
 
