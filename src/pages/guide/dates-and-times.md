@@ -207,6 +207,67 @@ std.debug.print("{f} {f} {f}\n", .{ day, at, meeting }); // 2026-12-09 09:30:00 
 - **Durations** are `P1Y2M3W4DT5H6M7.5S`, `-P1D` going back, and `PT0S` when zero; nanoseconds are written as the
   seconds' fraction.
 
+## Formatting
+
+`{f}` is ISO's text, for files. For people, `zui.time.format` writes a value as they read it, in words where a
+number could be misread:
+
+```zig
+try zui.time.format(w, day, .{ .date = .medium });                   // 9 Dec 2026
+try zui.time.format(w, at, .{ .date = .full, .time = .short });     // Wednesday 9 December 2026 at 09:30
+try zui.time.format(w, day, .{ .fields = .{ .weekday = .short, .day = .numeric, .month = .short } }); // Wed 9 Dec
+```
+
+**Say which fields, not their order.** An app picks a style or a set of fields; the order and the punctuation are
+the language's, as `Intl.DateTimeFormat`, ICU's skeletons and Apple's `Date.FormatStyle` leave them. English is
+day first with no commas and plain spaces:
+
+| Style | Date | Time |
+|---|---|---|
+| `full` | Wednesday 9 December 2026 | 09:30:00 UTC+01:00 |
+| `long` | 9 December 2026 | 09:30:00 CET |
+| `medium` | 9 Dec 2026 | 09:30:00 |
+| `short` | 09/12/2026 | 09:30 |
+
+Full and long times add the zone; a `PlainTime` or `PlainDateTime` has none, so they show as medium. With neither a
+style nor fields, a date is medium and a time short. A date and a time are joined by " at " after a full or long
+date and by a comma after the others.
+
+**Fields** (`.fields`, which wins over the styles) name the parts and how wide each is: `weekday`, `day`, `month` and
+`year` as `.numeric`, `.two_digit`, `.short` ("Dec", "Wed") or `.long` ("December", "Wednesday"); `hour`, `minute`
+and `second`; and `zone`. English has a pattern for these sets: day, month and year (`09/12/2026` with a numeric
+month, `9 Dec 2026` in words), with the weekday, without the year, month and year, the month or weekday alone,
+the day or year alone; hours and minutes, with seconds, minutes and seconds. Another set is
+`error.UnsupportedFields` until locales bring CLDR's matching ([E31](https://github.com/forinda/z-ui/issues/439)).
+
+**What a value doesn't have doesn't compile.** The options are per type: a `PlainDate` has no `time` style, `clock`
+or `hour`, and a `PlainDateTime` no `zone`, so asking a date for its hour is a compile error (`expected type
+'HasNoTime', found 'bool'`), where Temporal throws.
+
+**The clock** is the app's `.clock` (`.h12` or `.h23`), else the desktop's (not read yet,
+[#577](https://github.com/forinda/z-ui/issues/577)), else the language's: 24 hours in zui's English.
+`zui.time.resolveClock(app, &zui.time.english)` gives it; the date picker's time field follows the same when its
+`hour12` is null.
+
+**This year** can be left out, as Android does: `.omit_current_year = f.today()` writes "9 Dec" for this year's
+dates and "9 Dec 2025" for others.
+
+**Zones** show their abbreviation only where it is a name (`CET`); tz writes `+03` where a zone has none, and those,
+like fixed offsets, show as the offset: `UTC+3`, `UTC+5:30`, `UTC` (full time: `UTC+03:00`). Zone names ("Central
+European Time") come with locales.
+
+**Parts.** `formatParts(&parts, &buf, value, opts)` gives the same text as typed pieces (`Part`: weekday, day,
+month, year, hour, minute, second, fraction, day period, zone, or literal), for a label that dims the year or a
+description built from them. Joined, they are exactly `format`'s text; too small a `parts` or `buf` is
+`error.NoSpaceLeft`. Nothing allocates.
+
+**Patterns are the escape hatch.** `formatPattern(w, "d MMM y", value, &zui.time.english)` takes a
+[CLDR pattern](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table): `y`, `M`/`L`, `d`,
+`E`, `a`, `h`/`H`/`K`/`k`, `m`, `s`, `S`, `z`, `O`, `X`/`x`, text in single quotes. A pattern fixes one language's
+order into the app for good, which is why styles and fields come first; patterns are also how CLDR's data will
+arrive. A pattern is untrusted: at most 256 bytes, and a letter zui doesn't know (eras, quarters, weeks), too many of
+one or a field the value lacks is `error.InvalidPattern`.
+
 ## ISO 8601 text
 
 `zui.time.iso` reads ISO 8601 text strictly, as Temporal does: the forms of
@@ -391,8 +452,7 @@ have then, is `error.ZoneMismatch`.
 
 Abbreviations are for show: tz writes `+03` for a zone with none in use, and the same letters mean different zones
 ("CST" is in America, China and Cuba). Show the offset where the abbreviation can't be trusted, and a zone only
-when it differs from the reader's ("09:00 UK time"); the formatter ([#582](https://github.com/forinda/z-ui/issues/582))
-will do the first.
+when it differs from the reader's ("09:00 UK time"); `format` does the first ([Formatting](#formatting)).
 
 ## Now and today
 
@@ -456,7 +516,7 @@ its own.
 
 The picker keeps to years 1 to 9999, so a year fits its four digits: the calendar's month and year steps stop there,
 and `w.parseDate` takes only such years. A time field shows hours and minutes and keeps the value's seconds and
-nanoseconds.
+nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `true` or `false` is the app's.
 
 ## Limits
 
@@ -479,8 +539,10 @@ nanoseconds.
   fewer than four digits, intervals or repeating intervals, as in Temporal; no offsets with a fraction of a second,
   and no limit on a duration's total beyond each field's type (Temporal caps the time part at 2^53 seconds). `iso.parse`
   returns a zone annotation unresolved; `ZonedDateTime.parse` resolves it against the zone it is given.
-- **More text is coming.** Formatting by fields and styles ("9 Dec 2026",
-  [#582](https://github.com/forinda/z-ui/issues/582)), date rules in `zui.validate`
+- **Formatting is English, by a fixed set of fields.** No other languages, no matching of any field set to the
+  nearest pattern, no eras, quarters, week numbers, day periods ("in the afternoon") or zone names; the desktop's
+  12- or 24-hour setting isn't read yet ([#577](https://github.com/forinda/z-ui/issues/577)).
+- **More text is coming.** Date rules in `zui.validate`
   ([#583](https://github.com/forinda/z-ui/issues/583)), relative labels ("yesterday at 14:05",
   [#586](https://github.com/forinda/z-ui/issues/586)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
   and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
