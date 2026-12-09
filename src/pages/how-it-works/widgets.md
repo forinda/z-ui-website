@@ -629,8 +629,9 @@ one in the surface colour inside, so they show on any colour.
 
 ## Date and time pickers
 
-A calendar picks a `w.Date` (a day of the Gregorian calendar, years 1 to 9999, no time zone), inline or in a popup
-from a date field; a time field edits a `w.Time`, hours and minutes:
+A calendar picks a [`zui.time.PlainDate`](/guide/dates-and-times) (a day of the calendar with no time zone; the
+picker keeps to years 1 to 9999), inline or in a popup from a date field; a time field edits a `zui.time.PlainTime`,
+hours and minutes (its seconds kept):
 
 ```zig
 _ = try w.calendar(f, @src(), rect, &app.day, .{ .today = app.today, .min = app.opens });
@@ -696,7 +697,7 @@ takes what is typed: `w.parseDate` accepts one- or two-digit months and days (`2
 (`20261209`) and spaces around, refuses signs, other separators and days the month lacks (`2027-02-29`). A date in
 range becomes the value, an empty field no date; anything else stays, marked invalid by a 2 px edge and the alert
 icon, and the value doesn't change. The field's description tells the format ("YYYY-MM-DD"), or why the text was
-refused: "Not a date in YYYY-MM-DD", "Before 2026-12-03", "After 2027-12-31". `w.formatDate` writes a date back;
+refused: "Not a date in YYYY-MM-DD", "Before 2026-12-03", "After 2027-12-31". A date prints back with `{f}` (`PlainDate.format`);
 `w.dateFieldContent` sizes the field for a layout.
 
 The button at the field's end, named "Choose Date" (tooltip "Choose Date (Alt+Down)"), says the date in words as its

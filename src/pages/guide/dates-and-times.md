@@ -1,0 +1,216 @@
+---
+title: "Dates and times"
+description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, the range, ISO 8601 text, and the date picker on them."
+group: "Start"
+order: 8
+---
+
+# Dates and times
+
+`zui.time` holds calendar values: a day (`PlainDate`), a time of day (`PlainTime`), the two together
+(`PlainDateTime`) and an amount of calendar time (`Duration`)
+([#579](https://github.com/forinda/z-ui/issues/579), part of [E37](https://github.com/forinda/z-ui/issues/578)).
+They follow TC39's [Temporal](https://tc39.es/proposal-temporal/): the names, the arithmetic and the range are
+Temporal's, so what you know from JavaScript carries over. Dates are in
+[ISO 8601](https://www.iso.org/iso-8601-date-and-time-format.html)'s calendar, the Gregorian one carried back before
+1582 (year 0 is 1 BC), counted with Howard Hinnant's [day algorithms](https://howardhinnant.github.io/date_algorithms.html).
+Nothing in `zui.time` allocates.
+
+## Plain values: no time zone
+
+"Plain" means the value has no time zone, by design: 9 December 2026 is a day on a calendar, a birthday or a due
+date, not an instant. A meeting at 09:30 in Nairobi and one at 09:30 in Lisbon are the same `PlainTime`. That is
+what a date field, a calendar or a schedule holds, and it can't go wrong across a daylight saving change, because
+there is none. Instants and time zones come later
+([#581](https://github.com/forinda/z-ui/issues/581): zones from the system's TZif files).
+
+```zig
+const T = zui.time;
+
+const day: T.PlainDate = .{ .year = 2026, .month = 12, .day = 9 };
+const at: T.PlainTime = .{ .hour = 9, .minute = 30 }; // second and nanosecond default to 0
+const meeting: T.PlainDateTime = .{ .date = day, .time = at };
+const span: T.Duration = .{ .months = 1, .days = 2 }; // every field defaults to 0
+```
+
+zui keeps no clock: today comes from the app (reading it from the system is
+[#572](https://github.com/forinda/z-ui/issues/572)).
+
+## Building a date
+
+A struct literal is fine for a date you know exists. For one that comes from elsewhere (a year, a month and a day
+typed apart, or worked out), `PlainDate.from` checks it, and its `Overflow` says what a day that doesn't exist
+becomes:
+
+```zig
+const a = try T.PlainDate.from(2027, 2, 31, .constrain); // 2027-02-28: the month's last day
+const b = T.PlainDate.from(2027, 2, 31, .reject); // error.OutOfRange
+const c = try T.PlainDate.from(2027, 13, 1, .constrain); // 2027-12-01: a month past 12 is December
+```
+
+- **`.constrain`** cuts a month past 12 to December and a day past the month's end to its last day, as Temporal's
+  default does.
+- **`.reject`** gives `error.OutOfRange` for either.
+- A month or day under 1, or a date outside [the range](#the-range), is `error.OutOfRange` with both.
+
+`valid` says whether a date built by hand is a day of the calendar in range. `weekday`, `dayOfYear`, `daysInMonth`
+and `inLeapYear` tell you about a date; `compare` orders two (`std.math.Order`), and `epochDays`/`fromEpochDays`
+count days from 1970-01-01.
+
+## Adding a duration
+
+`add` moves a date by a `Duration`, the way Temporal does: years and months first, the day cut to the month
+(`.constrain`) or refused (`.reject`), then weeks and days.
+
+```zig
+const jan31 = try T.PlainDate.from(2027, 1, 31, .reject);
+const end_feb = try jan31.add(.{ .months = 1 }, .constrain); // 2027-02-28
+// jan31.add(.{ .months = 1 }, .reject) is error.OutOfRange: there is no 31 February.
+const mar1 = try jan31.add(.{ .months = 1, .days = 1 }, .constrain); // months first, then the day: 2027-03-01
+const leap = try (T.PlainDate{ .year = 2024, .month = 2, .day = 29 }).add(.{ .years = 1 }, .constrain); // 2025-02-28
+```
+
+- **Negative durations go back:** `.{ .weeks = -2 }` is two weeks earlier.
+- **Hours and smaller count as whole days**, cut toward zero: 24 hours adds a day, 23 hours 59 minutes adds nothing.
+- **Only the result must be in range**: a step past the end and back by days is fine.
+- **One sign per duration.** A `Duration` is positive, negative or zero as a whole; one with a positive and a
+  negative field (a month on and a day back) is refused with `error.MixedSigns` where it's used. `Duration.sign`
+  says which, and `negated` turns it round.
+
+`daysBetween(a, b)` counts the calendar days from `a` to `b`, negative when `b` is earlier.
+
+## The time between two dates
+
+`a.until(b, largest)` is the duration from `a` to `b` in units no larger than `largest` (a `Unit`). Durations are
+written here in ISO 8601's notation: P1Y2M21D is a year, two months and 21 days, P29D is 29 days.
+
+| `largest` | Counts | 2026-12-09 until 2028-03-01 |
+|---|---|---|
+| `.year` | whole years, then months, then days | P1Y2M21D |
+| `.month` | whole months, then days | P14M21D |
+| `.week` | weeks, then days | P64W |
+| `.day` (and `.hour` or smaller) | days | P448D |
+
+Months are counted as Temporal counts them: whole months while the date stepped to doesn't pass `b`, its day not cut
+to the month. So month ends give Temporal's results, which aren't always what a quick guess says:
+
+| From | Until | `largest` | Gives |
+|---|---|---|---|
+| 2020-01-31 | 2020-02-29 | `.month` | P29D (31 February would pass it) |
+| 2019-01-31 | 2019-03-01 | `.month` | P1M1D |
+| 2024-02-29 | 2025-02-28 | `.year` | P11M30D (29 February 2025 would pass it) |
+| 2020-03-31 | 2020-02-29 | `.month` | -P1M |
+
+Two things hold for every pair of dates and every unit:
+
+- **Adding it back gives the other date:** `a.add(a.until(b, u), .constrain)` is `b`. Only with `.constrain`: a
+  month counted from 31 January lands on a month that may be shorter.
+- **`since` is `until` negated:** `a.since(b, u)` is `a.until(b, u)` with every field turned round, as Temporal's
+  `since` is. It is not `b.until(a, u)`, which counts from the other end and can differ at month ends: 2020-02-29
+  until 2020-03-31 is P1M2D, but 2020-03-31 since 2020-02-29 is P1M.
+
+## Weeks and months
+
+`weekOfYear` gives a date's ISO 8601 week: weeks start on Monday and week 1 is the one holding the year's first
+Thursday, so a day near New Year can be in the other year's week. It returns the week's year with its number:
+
+```zig
+const w1 = (T.PlainDate{ .year = 2020, .month = 12, .day = 31 }).weekOfYear(); // .{ .year = 2020, .week = 53 }
+const w2 = (T.PlainDate{ .year = 2021, .month = 1, .day = 3 }).weekOfYear(); // .{ .year = 2020, .week = 53 }
+const w3 = (T.PlainDate{ .year = 2024, .month = 12, .day = 30 }).weekOfYear(); // .{ .year = 2025, .week = 1 }
+```
+
+`startOfWeek(first)` and `endOfWeek(first)` give the first and last day of a date's week, weeks starting on the
+`Weekday` you pass (`.monday` as ISO, `.sunday` as in the United States); `startOfMonth` and `endOfMonth` its
+month's first and last day. 2026-12-09, a Wednesday, has its week from 2026-12-07 to 2026-12-13 starting on Monday,
+2026-12-06 to 2026-12-12 starting on Sunday.
+
+## The range
+
+Dates go from -271821-04-19 to +275760-09-13 (`PlainDate.min` and `PlainDate.max`): Temporal's range, 100,000,000
+days either side of 1970-01-01 and one more before. `from`, `fromEpochDays` and `add` give `error.OutOfRange` past
+it; the start and end of a week or month at the very ends stop at `min` and `max`. No value at the edges, however
+large a duration, makes it panic.
+
+## Text
+
+Values print as ISO 8601 with `{f}`:
+
+```zig
+std.debug.print("{f} {f} {f}\n", .{ day, at, meeting }); // 2026-12-09 09:30:00 2026-12-09T09:30:00
+```
+
+- **Dates** are `YYYY-MM-DD`; a year outside 0 to 9999 takes a sign and six digits, as ISO's expanded years:
+  `-000001-12-31`, `+010000-01-01`.
+- **Times** are `HH:MM:SS`, with a fraction of a second when there is one, its trailing zeros cut
+  (`09:30:00.5`).
+- **Date-times** are the two joined by `T`.
+
+Reading ISO text, and dates in words, come later (see [Limits](#limits)).
+
+## Times of day
+
+A `PlainTime` is 24-hour, to the nanosecond, with no leap seconds. `add` takes a duration's hours and smaller and
+goes round the clock, telling you how many days it went past midnight:
+
+```zig
+const r = try (T.PlainTime{ .hour = 23, .minute = 30 }).add(.{ .hours = 1 });
+// r.time is 00:30:00, r.days is 1 (-1 going back past midnight)
+```
+
+Years to days are ignored there; `error.MixedSigns` as for dates.
+
+## Dates with times
+
+`PlainDateTime.add` adds the hours and smaller to the time first, then the days that carries over with the rest to
+the date; `until` and `since` count the dates as `PlainDate` does and then hours, minutes, seconds and nanoseconds,
+borrowing a day when the times go the other way:
+
+```zig
+const late: T.PlainDateTime = .{ .date = .{ .year = 2026, .month = 12, .day = 31 }, .time = .{ .hour = 23, .minute = 30 } };
+const next = try late.add(.{ .hours = 1 }, .reject); // 2027-01-01T00:30:00
+
+const a: T.PlainDateTime = .{ .date = .{ .year = 2026, .month = 1, .day = 1 }, .time = .{ .hour = 23 } };
+const b: T.PlainDateTime = .{ .date = .{ .year = 2026, .month = 1, .day = 2 }, .time = .{ .hour = 1 } };
+const gap = a.until(b, .day); // PT2H: not a day, two hours
+```
+
+With `largest` an hour or smaller the days are counted in it too: two days is P2D by `.day`, PT48H by `.hour`. The
+round trip holds here too: `a.add(a.until(b, u), .constrain)` is `b`.
+
+## The date picker
+
+The [date and time pickers](/how-it-works/widgets#date-and-time-pickers) hold these values: `w.calendar` and
+`w.dateField` a `?zui.time.PlainDate`, `w.timeField` a `zui.time.PlainTime`, and their `.min`, `.max` and `.today`
+are `PlainDate`s:
+
+```zig
+due: ?zui.time.PlainDate = null,
+at: zui.time.PlainTime = .{ .hour = 9, .minute = 30 },
+
+_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due", .today = app.today });
+_ = try w.timeField(f, @src(), rect2, &app.at, .{});
+```
+
+The picker keeps to years 1 to 9999, so a year fits its four digits: the calendar's month and year steps stop there,
+and `w.parseDate` takes only such years. A time field shows hours and minutes and keeps the value's seconds and
+nanoseconds.
+
+## Limits
+
+- **The ISO calendar only, in English.** No other calendars; names of months and days in other languages come with
+  locales ([E31](https://github.com/forinda/z-ui/issues/439)).
+- **No time zones or instants yet** ([#581](https://github.com/forinda/z-ui/issues/581)), and no clock: today comes
+  from the app.
+- **Durations aren't balanced, rounded or totalled.** P1M stays a month, 90 minutes stay 90 minutes; there is no
+  Temporal `round`, `total` or `relativeTo`, so two durations can't be compared.
+- **No `PlainYearMonth` or `PlainMonthDay`**, no `PlainTime.until`, and no checked `PlainTime.from` (a struct
+  literal with an hour past 23 isn't refused).
+- **`PlainDateTime`'s first instant** is midnight of -271821-04-19, one nanosecond before Temporal's.
+- **Text is written, not read.** Parsing ISO 8601 text and printing durations
+  ([#580](https://github.com/forinda/z-ui/issues/580)), formatting by fields and styles ("9 Dec 2026",
+  [#582](https://github.com/forinda/z-ui/issues/582)), date rules in `zui.validate`
+  ([#583](https://github.com/forinda/z-ui/issues/583)), relative labels ("yesterday at 14:05",
+  [#586](https://github.com/forinda/z-ui/issues/586)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
+  and dates typed in words ([#588](https://github.com/forinda/z-ui/issues/588)) are still to come. Until #588 the
+  date field reads text with its own lenient parser (`2026-1-5`).
