@@ -1,6 +1,6 @@
 ---
 title: "Dates and times"
-description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, months laid out in weeks, stepping through dates, the nth weekday, the range, ISO 8601 text, and the date picker on them."
+description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, months laid out in weeks, stepping through dates, the nth weekday, the range, ISO 8601 text written and read, and the date picker on them."
 group: "Start"
 order: 8
 ---
@@ -206,8 +206,52 @@ std.debug.print("{f} {f} {f}\n", .{ day, at, meeting }); // 2026-12-09 09:30:00 
 - **Times** are `HH:MM:SS`, with a fraction of a second when there is one, its trailing zeros cut
   (`09:30:00.5`).
 - **Date-times** are the two joined by `T`.
+- **Durations** are `P1Y2M3W4DT5H6M7.5S`, `-P1D` going back, and `PT0S` when zero; nanoseconds are written as the
+  seconds' fraction.
 
-Reading ISO text, and dates in words, come later (see [Limits](#limits)).
+## ISO 8601 text
+
+`zui.time.iso` reads ISO 8601 text strictly, as Temporal does: the forms of
+[RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) and [RFC 9557](https://www.rfc-editor.org/rfc/rfc9557)
+([#580](https://github.com/forinda/z-ui/issues/580)). It is for files, JSON, APIs and export, not for people: a
+screen reader reads `2026-12-09` as digits and dashes, so ISO text is never the only text a person is shown, and
+dates typed by people get a parser of their own ([#588](https://github.com/forinda/z-ui/issues/588)).
+
+```zig
+const iso = zui.time.iso;
+
+const due = try iso.parseDate("2026-12-09"); // a PlainDate
+const at = try iso.parseTime("09:30"); // a PlainTime
+const when = try iso.parseDateTime("2026-12-09T09:30:15.5"); // a PlainDateTime; a date alone is midnight
+const p = try iso.parse("2026-12-09T09:30+01:00[Europe/Paris]");
+// p.date, p.time, p.offset_s (3600), p.utc (false: no Z), p.zone ("Europe/Paris", a slice of the text)
+const span = try iso.parseDuration("P1Y2M3W4DT5H6M7.5S");
+const east = try iso.parseOffset("+05:30"); // 19800 seconds
+try iso.formatOffset(east, writer); // +05:30
+```
+
+What it takes:
+
+- **Dates:** `2026-12-09` or `20261209`; years of four digits, or a sign and six (`+010000-01-01`, `-000001-12-31`;
+  `-000000` is refused).
+- **Times**, after `T`, `t` or a space: `09`, `09:30`, `09:30:15`, `0930`, `093015`, a fraction of 1 to 9 digits
+  after `.` or `,`. A second of 60 (a leap second) is read as 59. Extended and basic forms don't mix.
+- **Offsets**, only after a time: `Z` (UTC, `utc` set), `+01`, `+01:00`, `+0100`, `+01:00:00`, `+010000`.
+- **Annotations:** one zone, first (`[Europe/Paris]`, `[+01:00]`), returned as written, not resolved; `[u-ca=iso8601]`
+  (any other calendar is `error.Unsupported`); other `[key=value]`s are ignored unless marked critical with `!`
+  (`[!foo=bar]` is `error.Unsupported`).
+- **Durations:** `±P1Y2M3W4DT5H6M7.5S`, units in that order, each once, in either case; a fraction only on the last
+  unit and only hours, minutes or seconds. `PT1.5H` is an hour and 30 minutes.
+
+The errors: `error.Invalid` for text that isn't one of these, `error.OutOfRange` for a value past its range (30
+February, a year past [the range](#the-range), a duration field past its type), `error.Unsupported` as above.
+`parseDate`, `parseTime` and `parseDateTime` refuse `Z`, as Temporal's plain types do: an instant in UTC has no local
+date. `parseTime` takes a time alone, its `T` optional unless the text also reads as a month and day or a year and
+month (`1214`, `2021-12` need `T1214`, `T2021-12`).
+
+The text is untrusted: at most `max_text` (1024) bytes, each read once, nothing allocated; truncated and mutated
+text, 10,000-digit fields and huge durations give a value or an error, never a panic. Written values read back:
+`parseDate` of a date's `{f}` is the date, over the whole range, and so for durations and offsets.
 
 ## Times of day
 
@@ -268,8 +312,11 @@ nanoseconds.
 - **No `PlainYearMonth` or `PlainMonthDay`**, no `PlainTime.until`, and no checked `PlainTime.from` (a struct
   literal with an hour past 23 isn't refused).
 - **`PlainDateTime`'s first instant** is midnight of -271821-04-19, one nanosecond before Temporal's.
-- **Text is written, not read.** Parsing ISO 8601 text and printing durations
-  ([#580](https://github.com/forinda/z-ui/issues/580)), formatting by fields and styles ("9 Dec 2026",
+- **ISO 8601 as Temporal takes it.** No ordinal dates (`2026-343`), week dates (`2026-W50-3`), hour 24, years of
+  fewer than four digits, intervals or repeating intervals, as in Temporal; no offsets with a fraction of a second,
+  and no limit on a duration's total beyond each field's type (Temporal caps the time part at 2^53 seconds). Zone
+  annotations aren't resolved until [#581](https://github.com/forinda/z-ui/issues/581).
+- **More text is coming.** Formatting by fields and styles ("9 Dec 2026",
   [#582](https://github.com/forinda/z-ui/issues/582)), date rules in `zui.validate`
   ([#583](https://github.com/forinda/z-ui/issues/583)), relative labels ("yesterday at 14:05",
   [#586](https://github.com/forinda/z-ui/issues/586)), ranges ([#587](https://github.com/forinda/z-ui/issues/587))
