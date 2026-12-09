@@ -28,7 +28,9 @@ zig build bench -- --check tools/bench/budgets.zon        # what CI runs
 - **One operation, timed over samples** (10, after 2 warm-ups; `--samples`, `--warmup`). An operation shorter than
   2 ms is repeated within a sample, so the clock's resolution doesn't swamp it; times are per operation, in ms.
 - **Memory is counted** through `zui.stats.Counting` from the benchmark's setup on: the peak KiB in use and the
-  allocations per operation. Unlike time, these are exact: the same code gives the same numbers on any machine.
+  allocations per operation. Unlike time, these are nearly exact: the same code gives the same numbers on any
+  machine, but renders are split across threads (one per core, up to 8, as `Ui.run` does), so theirs move a
+  little with the cores and the timing.
 - **One JSON line per result** on stdout (`name`, `area`, `ms` (median), `min_ms`, `max_ms`, `spread`, `runs`,
   `peak_kb`, `allocs`), a table on stderr.
 - **`--compare`** reads an earlier run's JSON and prints both runs' fastest samples, their ratio (under 1 is
@@ -62,8 +64,8 @@ machine), so the budgets are set for that:
   is the steadiest number a loaded machine gives.
 - **Time budgets are generous:** ten times the fastest of two runs on a desktop, at least 0.05 ms. They catch a step
   change (an O(n²), a cache that stopped hitting), not a few percent; smaller changes show with `--compare`.
-- **Memory budgets are close:** the peak plus a quarter. Memory doesn't depend on the machine, so it gates without
-  noise.
+- **Memory budgets are close:** the peak plus a quarter. Memory hardly depends on the machine (renders on threads
+  move a little), so it gates without noise.
 - **The budgets file stays in step:** a benchmark without a budget fails the check, and so does a budget for a
   benchmark that's gone. A change that moves a number past its budget on purpose changes the budget in the same pull
   request, with the numbers in it.
@@ -74,18 +76,20 @@ An AMD Ryzen 5 5600G, Linux, December 2026; the fastest sample of each, in ms:
 
 | Benchmark | ms | Benchmark | ms |
 |---|---|---|---|
-| `build_widgets` | 0.09 | `render_widgets` | 1.0 |
-| `build_form` | 0.03 | `render_widgets_2x` | 1.3 |
-| `damage_widgets` | 0.02 | `render_svg` | 25 |
-| `layout_rows` | 0.30 | `render_pdf` | 15 |
-| `shape_latin` (16 KiB) | 40 | `render_image_down` | 3.7 |
+| `build_widgets` | 0.09 | `render_widgets` | 0.22 |
+| `build_form` | 0.03 | `render_widgets_2x` | 0.29 |
+| `damage_widgets` | 0.02 | `render_svg` | 4.2 |
+| `layout_rows` | 0.30 | `render_pdf` | 3.7 |
+| `shape_latin` (16 KiB) | 40 | `render_image_down` | 0.76 |
 | `shape_code` (16 KiB) | 58 | `decode_png` | 17 |
 | `wrap_latin` | 0.6 | `decode_jpeg` | 10 |
 | `parse_svg` | 1.1 | `open_pdf` | 2.0 |
 
-Building a frame costs little next to rendering it. Shaping is slow and grows faster than the text (4 KiB takes 8 ms,
-16 KiB 40 ms), and full-window renders are what [SIMD and threaded rendering](https://github.com/forinda/z-ui/issues/462)
-and [an image downscale cache](https://github.com/forinda/z-ui/issues/463) will measure themselves against.
+Renders are drawn on the machine's 12 threads ([threads and SIMD](/how-it-works/renderer#threads-and-simd)): 3 to
+4 times faster than on one, where they took 0.75 ms (`render_widgets`), 19 ms (`render_svg`) and 3.0 ms
+(`render_image_down`). Building a frame costs little next to rendering it. Shaping is slow and grows faster than the
+text (4 KiB takes 8 ms, 16 KiB 40 ms), and [an image downscale cache](https://github.com/forinda/z-ui/issues/463)
+will measure itself against `render_image_down`.
 
 ### Limits
 
