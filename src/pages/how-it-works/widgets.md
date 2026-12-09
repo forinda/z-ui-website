@@ -726,13 +726,21 @@ try w.timeLabel(f, @src(), rect, file.modified, .{ .kind = .calendar, .key = i }
 The text is the node's name, as drawn: a name that differs from what is shown breaks find, braille and WCAG's Label
 in Name. The absolute date and time in words ("Wednesday 9 December 2026 at 14:05") is its description and a tooltip,
 so the actual timestamp is always within reach; AT-SPI has no `<time>` element. The node is a plain label, never a
-status or an alert: a time moving on isn't news.
+status or an alert: a time moving on isn't news. The words are always long ("5 minutes ago"): speech reads "5 min."
+and "3 hr." badly.
+
+A label isn't a Tab stop, so the tooltip shows on hover only. Where the time stands alone ("Last synced 5 minutes
+ago"), `.focusable = true` makes it one: focused by the keyboard it shows the tooltip (Escape hides it) and a screen
+reader reads the absolute time with it. In a list, where every label a Tab stop would be noise, put the absolute time
+in the focused row's own description. A tooltip with no widget under it (a label, a picture) shows only where its
+rect is visible and no popup or dialog lies over the pointer.
 
 Every change of a label's text is an AT-SPI event, so the text changes only where `relative` says it does, and a
 frame is asked for (`redraw_in`) only at the earliest change among all the labels a frame builds: a list of 1,000
-asks one frame. The frame clock stops while the machine sleeps, so a label waits at most a minute
+asks one frame; a label scrolled or clipped out of view asks none (scrolled back, it is built again). The frame clock stops while the machine sleeps, so a label waits at most a minute
 ([#594](https://github.com/forinda/z-ui/issues/594) will wake at the wall clock's time instead); a frame that changes
-nothing damages nothing and sends nothing. `w.timeLabelContent` sizes one for layout.
+nothing damages nothing and sends nothing. `w.timeLabelContent` sizes one for layout by its text now, so a `fit`
+column follows the text ("9 minutes ago" to "10 minutes ago"); give a column of them a fixed or growing width.
 
 ## Toolbars
 

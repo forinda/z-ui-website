@@ -285,7 +285,8 @@ try zui.time.relative.phrase(w, -1, .day, .long, &zui.time.english);         // 
 to 89 seconds, hours from 59 and a half minutes) and never seconds; once 23 and a half hours have passed, calendar
 days ("yesterday", "3 days ago") up to 6, then the date ("3 Dec", with the year only when it isn't this one). Ahead
 it says "in 5 minutes", "in 3 hours", "tomorrow", then the date: a future day past tomorrow is clearer as a date
-([Primer](https://primer.style/product/components/relative-time/guidelines)). `.width = .short` writes "5 min. ago".
+([Primer](https://primer.style/product/components/relative-time/guidelines)). `.width = .short` writes "5 min. ago",
+for text people read on screen: speech reads it badly, so the time label keeps to the long words.
 
 **`calendar`** is for a list of files, and changes at most once a day: the time for today ("14:05"), "Yesterday at
 14:05" and "Tomorrow at 09:00", the weekday within six days ("Monday"), then "3 Dec" this year and "3 Dec 2024"
