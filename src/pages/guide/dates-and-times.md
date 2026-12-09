@@ -32,8 +32,7 @@ const meeting: T.PlainDateTime = .{ .date = day, .time = at };
 const span: T.Duration = .{ .months = 1, .days = 2 }; // every field defaults to 0
 ```
 
-zui keeps no clock: today comes from the app (reading it from the system is
-[#572](https://github.com/forinda/z-ui/issues/572)).
+Today and the time now come from the system's clock and zone: see [Now and today](#now-and-today).
 
 ## Building a date
 
@@ -307,11 +306,11 @@ const utc = T.Zone.utc;
 A file is untrusted input: it is checked whole before anything is copied (at most 256 KiB, every count against the
 length, transitions in order, indexes in range, abbreviations terminated, the footer a TZ string), and anything else
 is `error.Malformed`. Lookups are a binary search over the transitions; times after the last one come from the
-footer's rule, worked out per year. Finding the system's own zone (`/etc/localtime`, `$TZ`) and the current time
-are [#572](https://github.com/forinda/z-ui/issues/572).
+footer's rule, worked out per year. The system's own zone and the time now are in
+[Now and today](#now-and-today).
 
 ```zig
-const now = try T.Instant.fromTimestamp(std.Io.Timestamp.now(io, .real));
+const now = T.Instant.now(io); // the system's real-time clock
 paris.offsetAt(now);        // 3600 in winter, 7200 in summer: seconds east of UTC
 paris.abbreviationAt(now);  // "CET", "CEST"
 paris.nextTransition(now);  // the next instant the offset or abbreviation changes, or null
@@ -390,6 +389,48 @@ Abbreviations are for show: tz writes `+03` for a zone with none in use, and the
 when it differs from the reader's ("09:00 UK time"); the formatter ([#582](https://github.com/forinda/z-ui/issues/582))
 will do the first.
 
+## Now and today
+
+`Instant.now(io)` reads the system's real-time clock (`std.Io.Clock.real`, on every system). The system's zone is
+read once, when the app asks, with `ui.loadLocalZone(env)`, as `connectDesktop` is
+([#572](https://github.com/forinda/z-ui/issues/572)); frames then have the time and the day:
+
+```zig
+try ui.loadLocalZone(&env); // before ui.run; without it, frames are in UTC
+
+f.now();               // an Instant: the wall clock when the frame is built
+f.zone();              // the local Zone ("Europe/Paris"), or UTC
+f.today();             // a PlainDate: today on the wall, in that zone
+f.nextLocalMidnight(); // the instant tomorrow starts, for a label that names the day
+```
+
+`zui.time.loadLocal(gpa, env, .{})` is the same without a `Ui`. On Linux it reads the zone as the C library does:
+
+| `TZ` | Zone |
+|---|---|
+| unset | `/etc/localtime`, named after `zoneinfo/` in its link ("Europe/Paris"), else by its path |
+| empty, or `:` | UTC |
+| `Europe/Paris` or `:Europe/Paris` | the file under `$TZDIR`, else `/usr/share/zoneinfo` |
+| `/srv/zones/Paris` | that file |
+| `EST5EDT,M3.2.0,M11.1.0` | the POSIX TZ string's rules |
+
+The environment is untrusted: a name with `..`, a NUL or over 255 bytes is refused before any file is opened. A file
+is opened without blocking (a FIFO reads as empty), read up to 256 KiB and checked as any TZif file. A zone that
+can't be read (a dangling link, a directory, not TZif) gives UTC, logged at info, and so do Windows and macOS until
+[#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
+
+`nextLocalMidnight` is the first instant of the day after `today`: 00:00, or where the clocks skip midnight (a zone
+whose daylight time starts at 00:00) the first time after the gap, Temporal's `compatible`. Ask a frame for it, and a
+label that says "Today" changes overnight:
+
+```zig
+const left_ms = @divFloor(f.nextLocalMidnight().ns - f.now().ns, std.time.ns_per_ms) + 1;
+f.redraw_in = @intCast(@min(left_ms, std.math.maxInt(u32)));
+```
+
+In tests, a headless window's `wall_ns` is the wall clock when its clock is 0, and it moves with the clock
+(`advance`): 0 by default, 1 January 1970 UTC, a day no test's calendar shows unless it asks.
+
 ## The date picker
 
 The [date and time pickers](/how-it-works/widgets#date-and-time-pickers) hold these values: `w.calendar` and
@@ -400,9 +441,13 @@ are `PlainDate`s:
 due: ?zui.time.PlainDate = null,
 at: zui.time.PlainTime = .{ .hour = 9, .minute = 30 },
 
-_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due", .today = app.today });
+_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due" });
 _ = try w.timeField(f, @src(), rect2, &app.at, .{});
 ```
+
+Without `.today` the calendar rings the frame's `f.today()` and, while it is shown, asks a frame at the next local
+midnight so the ring moves overnight; an app that knows better (another zone, a fixed day in a screenshot) passes
+its own.
 
 The picker keeps to years 1 to 9999, so a year fits its four digits: the calendar's month and year steps stop there,
 and `w.parseDate` takes only such years. A time field shows hours and minutes and keeps the value's seconds and
@@ -412,8 +457,10 @@ nanoseconds.
 
 - **The ISO calendar only, in English.** No other calendars; names of months and days in other languages come with
   locales ([E31](https://github.com/forinda/z-ui/issues/439)).
-- **No clock yet, and no system zone:** today comes from the app; the local zone and the time now are
-  [#572](https://github.com/forinda/z-ui/issues/572). There is no list of zone names: an app reads the file it wants.
+- **The system's zone on Linux only, read once.** Windows and macOS give UTC until
+  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585). A zone
+  changed while the app runs isn't followed until `loadLocalZone` is called again (timedate1's `PropertiesChanged`
+  isn't heard). There is no list of zone names: an app reads the file it wants.
 - **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; `ZonedDateTime.until` counts hours
   and smaller, not days and months on the wall clock; a wall time with two transitions within two days of it sees
   only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,

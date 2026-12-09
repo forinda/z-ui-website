@@ -634,8 +634,8 @@ picker keeps to years 1 to 9999), inline or in a popup from a date field; a time
 hours and minutes (its seconds kept):
 
 ```zig
-_ = try w.calendar(f, @src(), rect, &app.day, .{ .today = app.today, .min = app.opens });
-_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due", .today = app.today });
+_ = try w.calendar(f, @src(), rect, &app.day, .{ .min = app.opens });
+_ = try w.dateField(f, @src(), rect, &app.due, .{ .label = "Due" });
 _ = try w.timeField(f, @src(), rect, &app.at, .{ .label = "Time", .hour12 = true });
 ```
 
@@ -680,10 +680,11 @@ in a popup can be left with Escape and nothing changed. Keys and clicks of one f
 then Enter picks the next day.
 
 `.min` and `.max` bound what can be picked: days outside are dimmed and disabled, the keyboard stops at the ends, and
-the header's buttons are disabled when all of their month lies outside. Today isn't known to zui, which keeps no
-clock or time zone: the app passes it as `.today`, and its day gets a ring in the text and surface colours (seen on
-the chosen day's accent fill too) and the description "Today". Reading it from the system is
-[#572](https://github.com/forinda/z-ui/issues/572).
+the header's buttons are disabled when all of their month lies outside. Today's day gets a ring in the text and
+surface colours (seen on the chosen day's accent fill too) and the description "Today", and a calendar with no value
+opens on its month. It is the frame's (`f.today()`: the system's clock in the zone `ui.loadLocalZone` read, else
+UTC; [Now and today](/guide/dates-and-times#now-and-today)), and a shown calendar asks a frame at the next local
+midnight, so the ring moves overnight; `.today` gives the app's own instead.
 
 For screen readers the calendar is a grid named by its month ("December 2026"): a row of column headers ("Monday",
 drawn "Mo"), then rows of cells named in full ("Wednesday 9 December 2026"), the picked one selected, those out of
@@ -1229,7 +1230,8 @@ How it works:
   ([E31](https://github.com/forinda/z-ui/issues/439)); the arrows aren't swapped for right-to-left text
   ([#440](https://github.com/forinda/z-ui/issues/440)). 12 or 24 hours is the app's choice (the desktop's clock
   format is [#572](https://github.com/forinda/z-ui/issues/572)). No seconds, time zones, ranges of days, week numbers or
-  per-day rules; hours and minutes clamp rather than wrap. Today comes from the app.
+  per-day rules; hours and minutes clamp rather than wrap. Today is the system's on Linux, UTC elsewhere until
+  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
   wheel while dragging); no list of every tab for a crowded strip (AdwTabBar has none either; AdwTabOverview is a
   separate view); a close and a move landing in one frame keep only the first kind; one click a frame is heard
