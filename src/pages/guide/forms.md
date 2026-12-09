@@ -142,6 +142,25 @@ fn datesInOrder(v: *const Trip, issues: *F.Issues) void {
 
 `issues.add(issue)` adds a [validation](/guide/validation) issue as is (one from `zui.validate.check` in your check).
 
+### Dates and times
+
+A date kept as text in ISO 8601 (from configuration, an API, a technical field) is checked with
+[`zui.validate`'s date rules](/guide/validation#dates-and-times): `.date(min, max)`, `.time(min, max)` and
+`.dateTime(min, max)`, each saying what's wrong in GOV.UK's order (not a date, not a real date, outside the bounds) and
+giving the bounds in words. The table borrows its rules, so a bound from today ("must be in the past") is a rule
+kept in your app's state and given today each frame:
+
+```zig
+// In the app's state, given to init as F.rule("born", &app.born_rules):
+born_rules: [2]zui.validate.Rule = .{ .required, .date(null, null) },
+
+// Each frame, before the form is built:
+app.born_rules[1] = .date(null, f.today());
+```
+
+Dates people type in their own words ("next friday", "13/02/2027") are for the date field (`w.dateField`), which reads
+them and keeps a `PlainDate`; Form values stay text.
+
 ## Errors from a server
 
 ```zig
