@@ -133,11 +133,90 @@ zig build bench > results.jsonl      # keep the numbers
 |---|---|
 | `type_<size>` | A frame after typing a character: edit, layout, draw, render. |
 | `scroll_<size>` | A frame after the wheel scrolls a page. |
-| `startup_1MB` | Read the font, open a 1 MB file, draw the first frame. |
+| `startup_cold_1MB`, `startup_warm_1MB` | swala's own start, as `main` runs it: settings, fonts, theme, syntax set-up, a 1 MB file, the view and its keys, then the first frame. Cold without the font catalog's cache, warm with it. Each phase as `startup_warm_1MB/<phase>`, the first frame as its build, render and present. |
+| `font_catalog_cold`, `font_catalog_warm` | The system's fonts found: a scan of 1,200 font files, or the cache checked with a `stat` each. |
 | `memory_open_<size>`, `memory_edited_<size>` | Heap for an open file, then after 1,000 edits. Files are mapped, not read, so their bytes don't count. |
 | `find_literal_<size>`, `find_regex_<size>` | Find's search through the whole text, in MB/s. |
 | `project_search_5000_files` | [Project search](/how-it-works/editor-core#project-search) over 100 MB in 5,000 files, to done. |
 | `highlight_edit_1MB` | A 1 MB Zig file parsed again after one edit (on a worker thread). |
+
+### Startup
+
+The time from `main` to the first frame shown with a file open
+([swala#26](https://github.com/forinda/swala/issues/26)). swala sets everything up in one function,
+`Startup.init`, that both `main` and the startup benchmarks run, and times each part of it:
+
+| Phase | What |
+|---|---|
+| `config` | config.json read. |
+| `fonts` | The system's fonts found, the setting's faces loaded and added to the glyph cache. |
+| `theme` | The theme picked, its file read. |
+| `syntax` | Highlighting set up, grammars' crash flags read. |
+| `file` | The file mapped, its language found, its parse started on a worker thread. |
+| `view` | The view made: the widest line measured, for the horizontal scroll range. |
+| `keymap` | keymap.json read over the default keys. |
+| `window` | The Wayland connection and window (real runs only). |
+| `servers` | Screen readers, the desktop's settings, the config watches, remote commands (real runs only). |
+| `run` | The frame loop's own set-up before the first build: the time zone, the system bus (real runs only). |
+| `first frame` | Build, render and present of the first frame. |
+
+#### The budget
+
+**31 ms warm, cold reported**, for a 1 MB file in the headless benchmark (`startup_warm_1MB`): the first
+measurement, 63.4 ms on an AMD Ryzen 5 5600G (12 threads), halved, rounded down. Today's warm start is 19.7 ms. Not gated in CI until swala's budgets are
+([swala#27](https://github.com/forinda/swala/issues/27)).
+
+Two cuts got there, each landed for the phase it showed in:
+
+| `startup_*_1MB` | Before | After |
+|---|---|---|
+| Warm, whole start | 63.4 ms | 19.7 ms |
+| Cold, whole start | 64.1 ms | 29.8 ms |
+| `fonts`, warm | 12.9 ms | 2.8 ms |
+| `view` | 36.9 ms | 2.6 ms |
+| `first frame` (build, render) | 13.3 ms | 13.6 ms (11.2, 2.0) |
+
+- **The font catalog is cached.** zui's `scanCached` keeps it in `$XDG_CACHE_HOME/swala/fonts.cache` (else
+  `~/.cache/swala`), with the modification time of every font folder and file: a start with no font changed
+  checks them with a `stat` each and opens no font. 1,200 fonts: 12.3 ms scanned, 2.6 ms from the cache. A font
+  added, removed or changed is a scan, written back for the next start. A cold start (the first, or after a font
+  change) still scans before the first frame.
+- **Lines of ASCII are counted a byte at a time.** The view measures its widest line in grapheme clusters; an ASCII
+  byte followed by another is a cluster of its own (UAX #29; only CR LF joins two), so code's usual lines no longer
+  go through the segmenter. That also took typing in a 1 MB file from 1.5 to 0.7 ms a frame.
+
+What's left is mostly the first frame's build: text shaped and glyphs found for the first time.
+
+#### Measuring a start
+
+`SWALA_LOG=startup:info` logs one line once the first frame is shown, for example:
+
+```text
+   0.084213 info(startup): first frame 84.2 ms after main: config 0.3, fonts 61.0 (catalog cached), theme 0.1, syntax 0.2, file 0.4, view 0.6, keymap 0.1, window 9.8, servers 0.3, run 0.5, first frame 11.4 (build 3.1, render 7.9, present 0.4)
+```
+
+From outside, with the time from exec to `main` too, `SWALA_STARTUP_EXIT=1` ends swala once the first frame is
+shown:
+
+```sh
+hyperfine 'SWALA_STARTUP_EXIT=1 swala file.zig'                                    # warm
+hyperfine --prepare 'rm -f ~/.cache/swala/fonts.cache' 'SWALA_STARTUP_EXIT=1 swala file.zig'  # cold
+```
+
+The exit waits for the compositor's next frame callback (a refresh, about 16 ms), which hyperfine counts and the
+log line doesn't. "Shown" is the first frame handed to the compositor, not pixels on the screen.
+
+In the benchmarks:
+
+```sh
+zig build bench -- --filter startup_
+zig build bench -- --filter font_catalog
+```
+
+They run in a home of their own under `.zig-cache/bench`: a config.json, a theme file, keymap.json and a tree of
+1,200 fonts (the bundled fonts as hard links, as many as a desktop has, though not its mix of formats), so the
+numbers don't hang on the machine's fonts. Each checks its start was the one named: the warm one's catalog came from
+the cache, the cold one's from a scan.
 
 ### Today's numbers
 
@@ -147,7 +226,7 @@ An 11th-gen Intel Core i7-1185G7 (8 threads), Linux, December 2026:
 |---|---|
 | Typing, 1 MB / 100 MB / 1 GB | 3.0 / 2.9 / 3.5 ms a frame |
 | Scrolling a page, any size | 16 to 17 ms a frame |
-| Startup, 1 MB file | 44 ms |
+| Startup, 1 MB file | 44 ms (see [Startup](#startup) for today's) |
 | Heap, 1 GB file open / after 1,000 edits | 13 KB / 529 KB |
 | Find, literal / regex | 270 / 42 MB/s |
 | Project search, 5,000 files | 686 ms (165,000 matches) |
