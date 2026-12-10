@@ -50,8 +50,7 @@ if ((try l.end()).activated) |i| app.open(files[i]);
 A list of a million rows costs what the dozen in view cost. Click a row to select it; focused, the arrows, Page Up/Down
 and Home/End move the selection and scroll it into view, Enter activates it. In a tree, Right and Left ask to open and
 close the selected row: the app owns the tree and shows the rows of its open folders. Given an anchor, Shift+click and
-Shift with the keys select a range of rows (from zui 0.3.0, the next release: until then, follow the main branch by
-leaving out the `#v…` in `zig fetch`).
+Shift with the keys select a range of rows (from zui 0.3.0).
 
 - **Tables:** a header of columns over a list's rows. A column is fixed, as wide as its title, or shares what is left,
   each within a least and most width. Drag a column's edge to resize it; click a title to sort by it, again for the

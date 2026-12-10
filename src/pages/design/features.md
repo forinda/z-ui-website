@@ -14,7 +14,7 @@ lands; the [roadmap](/design/roadmap) says how the work is planned and the
 ## Where we are
 
 ::: warning Pre-1.0
-zui is released (v0.3.0, the latest) and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
+zui is released (v0.5.0, the latest) and usable for apps on Linux (Wayland). The API can still change between 0.x releases; the
 [changelog](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md) says what changed and what to write instead.
 :::
 

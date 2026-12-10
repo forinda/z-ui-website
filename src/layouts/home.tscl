@@ -21,7 +21,7 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="release">
-          <a href="https://github.com/forinda/z-ui/releases">zui v0.3.0</a>
+          <a href="https://github.com/forinda/z-ui/releases">zui v0.5.0</a>
           <span>Linux (Wayland) today. Windows and macOS with v1.0.</span>
         </p>
         <h1 id="hero-title">Native desktop UI, from the window down to the glyph.</h1>

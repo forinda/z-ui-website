@@ -19,7 +19,7 @@ zig build hello  # a first app (also: todo, widgets, form, signup)
 Then add zui to an app of your own, at its latest release, and import its `zui` module in `build.zig`:
 
 ```sh
-zig fetch --save git+https://github.com/forinda/z-ui#v0.3.0
+zig fetch --save git+https://github.com/forinda/z-ui#v0.5.0
 ```
 
 [Getting started](/guide/getting-started) walks through a first app line by line.
