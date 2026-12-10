@@ -206,6 +206,43 @@ fragment. A redirect with an empty `code` or `state` is refused. Pending sign-in
 `NoPortal`; the browser failing to open ends it with `BrowserFailed`. Codes, verifiers, states and tokens are never
 logged: don't log them either.
 
+## Keeping a token
+
+A token belongs in the desktop's keyring (GNOME Keyring, KWallet, KeePassXC: the Secret Service API), never in a
+settings file anything reading the user's files could take. `f.storeSecret`, `f.lookUpSecret` and `f.deleteSecret`
+file a secret under the app's id and an account, and answer in a later frame's `f.secrets`:
+
+```zig
+const key: zui.secrets.Key = .{ .app_id = "com.example.App", .account = user };
+// after signing in: keep the token
+app.store = try f.storeSecret(key, token, "Example token");
+// at startup: find it again
+app.look_up = try f.lookUpSecret(key);
+// signing out
+_ = try f.deleteSecret(key);
+
+for (f.secrets) |a| if (a.id == app.look_up) {
+    if (a.result) |found| {
+        if (found) |t| app.token = try app.gpa.dupe(u8, t) // copy: zeroed after this frame
+        else app.signed_out = true; // nothing stored
+    } else |e| switch (e) {
+        error.NoKeyring => app.warn_not_kept = true, // say the token isn't kept; never write it to a file
+        error.Dismissed => app.offer_retry = true, // the user closed the unlock prompt
+        else => app.failed = true,
+    }
+};
+```
+
+- A locked keyring is unlocked through the desktop's own prompt; `Dismissed` when the user says no, `Locked` if it
+  stays locked.
+- A look-up's bytes are the frame's only: zui zeroes and frees them when the next frame begins. Copy what you keep
+  and zero the copy when done with it (`std.crypto.secureZero`).
+- Items carry libsecret's attributes, `xdg:schema` (the app id) and `account`, so
+  `secret-tool lookup xdg:schema com.example.App account alice` finds them.
+- No keyring service, or no desktop connection (`ui.connectDesktop`), is `NoKeyring`: nothing is kept anywhere else.
+- Ops run one at a time in the order asked (up to 16 waiting, then `Busy`). Secrets are never logged: don't log them
+  either.
+
 ## The app's allocator
 
 Requests allocate from other threads, so `Ui`'s allocator must be thread-safe once `f.fetch` is used. std's
@@ -233,3 +270,8 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
   `id_token`) or RFC 9207 `iss` checks; the loopback listener is IPv4 only; after a loopback redirect the window
   isn't raised (the browser gives no activation token); the browser's page is in English; a scheme sign-in's portal
   answers and redirects go to the main window's frames.
+- **Secrets**: the Secret Service only; the Secret portal isn't used yet, so a Flatpak without
+  `--talk-name=org.freedesktop.secrets` gets `NoKeyring`. The session is "plain": the secret crosses the session bus
+  in clear (only the same user can read it there). A keyring without a default collection is `NoKeyring`. An op
+  waits as long as the keyring or its prompt does: no timeout, no cancel. The prompt isn't tied to the app's window.
+  Copies left in buffers that grew aren't zeroed, and memory isn't kept from swap.
