@@ -202,8 +202,9 @@ than without (release build, 1920×1080).
 Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in. With a
 one-line selection, the selection is the query; otherwise the last query is selected, ready to type over.
 
-- **Which files:** those ripgrep would search. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, hidden
-  files and binary files are skipped. The files field narrows it: `*.zig` keeps only those, `!vendor` leaves a
+- **Which files:** those ripgrep would search. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, and so is
+  your global ignore file, below all of them: git's `core.excludesFile` (from `~/.config/git/config`, `~/.gitconfig`
+  or the repository's `.git/config`), else `~/.config/git/ignore`. Hidden files and binary files are skipped. The files field narrows it: `*.zig` keeps only those, `!vendor` leaves a
   folder out.
 - **Options:** match case, whole word and regular expressions, as in the find bar.
 - **Results** stream in as worker threads find them, grouped by file, each with its line. Typing starts a new search
