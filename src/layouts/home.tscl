@@ -227,7 +227,9 @@
             <li><a href="/guide/getting-started">Getting started</a></li>
             <li><a href="/design/features">Features and status</a></li>
             <li><a href="https://forinda.github.io/z-ui/">API reference</a></li>
-            <li><a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MIT after v0.5.0; v0.5.0 and earlier MPL-2.0)</li>
+            <li>
+              <a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MIT after v0.5.0; v0.5.0 and earlier MPL-2.0)
+            </li>
           </ul>
         </article>
         <article class="project">
