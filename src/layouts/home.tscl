@@ -227,7 +227,7 @@
             <li><a href="/guide/getting-started">Getting started</a></li>
             <li><a href="/design/features">Features and status</a></li>
             <li><a href="https://forinda.github.io/z-ui/">API reference</a></li>
-            <li><a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MPL-2.0)</li>
+            <li><a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MIT)</li>
           </ul>
         </article>
         <article class="project">
@@ -242,7 +242,7 @@
             <li><a href="/how-it-works/editor-core">The editor core</a></li>
             <li><a href="/how-it-works/regex">Its regex engine</a></li>
             <li><a href="https://github.com/forinda/swala/releases">Releases</a> (Linux, x86_64 and aarch64)</li>
-            <li><a href="https://github.com/forinda/swala">forinda/swala</a> (MPL-2.0)</li>
+            <li><a href="https://github.com/forinda/swala">forinda/swala</a> (MIT)</li>
           </ul>
         </article>
       </div>
