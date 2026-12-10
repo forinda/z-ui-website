@@ -43,6 +43,9 @@ const App = struct {
 - **Every id is answered once**, a cancelled one too.
 - **The body is decompressed** (gzip, deflate) and in the frame's arena, like the headers and the final URL.
 - **A frame that hears answers is built twice**, as for input, so what it changes shows in the same frame.
+- **Requests run on the `Io` given to `run`**, and end with it: those still going when `run` returns are answered
+  `Cancelled` (heard in the next `run`'s first frame). An app that wants them to outlive `run` sets `ui.net.io` to
+  an `Io` of its own first.
 
 The request is copied: `url`, `method`, `headers` and `body` can be the frame's own memory. A request zui can't send
 safely is refused at once with nothing sent: a URL that isn't absolute `http` or `https`, a header with a line break
@@ -82,9 +85,10 @@ already come and wasn't heard yet. This is the only way to stop one; there is no
 
 Headers are sent as given. `User-Agent`, `Accept-Encoding` and `Content-Type` replace the defaults (std's
 `zig/<version> (std.http)`, `gzip, deflate`); `Host`, `Connection`, `Content-Length` and `Transfer-Encoding` are zui's
-to send. Redirects are followed by zui: a 303, and a 301 or 302 after a POST, become a GET without the body or its
-`Content-*` headers, as browsers do; a 307 or 308 sends the same request again. A `Location` with spaces or control
-characters is a bad response.
+to send. Redirects are followed by zui: a 303 (after anything but HEAD), and a 301 or 302 after a POST, become a GET
+without the body or any `Content-*` header, as browsers do; a 301 or 302 after another method, and a 307 or 308, send
+the same request again, body and all. A `Location` with spaces or control characters is a bad response. A scheme is
+read in any case (`HTTPS://` is `https://`).
 
 Once a redirect leaves the request's [origin](https://www.rfc-editor.org/rfc/rfc6454) (its scheme, host and port),
 `Authorization`, `Cookie` and `Proxy-Authorization` are dropped, as the
