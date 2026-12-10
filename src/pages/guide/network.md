@@ -1,6 +1,6 @@
 ---
 title: "Network"
-description: "HTTP requests from frames: f.fetch on a worker, the answer in a later frame, timeouts and limits on by default, cancel by id."
+description: "HTTP requests and downloads from frames: f.fetch and f.download on a worker, the answer in a later frame, timeouts and limits on by default, cancel by id."
 group: "Start"
 order: 9
 ---
@@ -91,6 +91,57 @@ Once a redirect leaves the request's [origin](https://www.rfc-editor.org/rfc/rfc
 [fetch standard](https://fetch.spec.whatwg.org/#http-redirect-fetch) drops `Authorization`. URLs and headers are
 never logged: they carry tokens.
 
+## Downloading a file
+
+`f.download(url, path, opts)` sends a GET whose body goes to a file rather than memory. It returns an id at once; the
+body is written to `path.part`, synced, checked and renamed to `path`, replacing what was there, so a crash leaves the
+old file or the new one, never half of one. While it runs, each frame has its progress; when it ends, a later frame's
+`f.downloaded` has the answer:
+
+```zig
+fn build(app: *App, f: *zui.Frame) !void {
+    for (f.downloaded) |got| if (got.id == app.download) {
+        app.download = 0;
+        const saved = got.result catch |err| return app.failed(err);
+        if (saved.ok()) app.done(saved.size) else app.failed(error.Status); // saved.status: a 404, say
+    };
+    if (app.download != 0) {
+        // null while the size isn't known: an indeterminate bar.
+        const fraction = if (f.progressOf(app.download)) |p| p.fraction() else null;
+        try zui.widgets.progress(f, bar_rect, fraction, .{ .label = "Downloading" });
+    } else if (try zui.widgets.button(f, @src(), button_rect, "Download", .{})) {
+        app.download = try f.download("https://example.com/big.iso", "big.iso", .{
+            .sha256 = try hexSha256("9f86d08188...b0f00a08"),
+            .resumable = true,
+        });
+    }
+}
+
+fn hexSha256(hex: []const u8) ![32]u8 {
+    var out: [32]u8 = undefined;
+    _ = try std.fmt.hexToBytes(&out, hex);
+    return out;
+}
+```
+
+- **Progress** (`f.progressOf(id)`: `received`, `total`, `fraction()`) is read as the frame begins; a frame is asked
+  every 100 ms (`zui.net.progress_ms`) while a download moves, to every window. `total` is null when the server
+  didn't say: draw an indeterminate bar and show `received` in a label of its own, rounded so it changes rarely.
+- **Say when it ends.** A bar that goes away tells a screen reader nothing: show a `Toasts` message when the file is
+  in place and an `infoBar` (`.err`) when it failed, and give a Cancel button (`f.cancel(id)`).
+- **Statuses are answers.** A 2xx with a body puts the file in place (`Saved.ok`); any other status (a 204 too) writes
+  nothing.
+- **A checksum** (`sha256`) is checked before the rename: another gives `error.Checksum`, and nothing is put in place.
+- **Resuming.** With `resumable`, a download that fails or is cancelled keeps its `.part`, and the next download to
+  the same path asks for the rest (`Range`, with the file's strong ETag or Last-Modified in `If-Range`). Only a 206
+  for exactly that range is appended, and the part is hashed again; a 200 (the file changed) starts over. Cancelling
+  a resumable download pauses it; to drop it, download again without `resumable` or delete `path.part`.
+- **Errors**: those of requests, plus `File` (the file couldn't be created, written, synced or renamed: no such folder,
+  no permission, a full disk) and `Checksum`. A path that isn't one is `InvalidPath`; a download to a path already
+  downloading is `PathInUse`.
+- **Defaults.** No total timeout (a big file takes its time; quiet for 5 s still ends it) and a 4 GiB limit on the
+  file; `Accept-Encoding: identity`, and what a server compresses anyway is saved as sent, as curl does.
+
 ## The app's allocator
 
 Requests allocate from other threads, so `Ui`'s allocator must be thread-safe once `f.fetch` is used. std's
@@ -105,7 +156,12 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
   past `idle_ms`, and a head counts as one wait however slowly it comes.
 - **HTTP/1.1 only**, no HTTP/2 or 3; no zstd (not offered to servers).
 - **No proxies** (`http_proxy`), no cookie jar: send `Cookie` yourself.
-- **The body is in memory.** Large files go to disk with downloads (#517).
+- **A request's body is in memory**; large files go to disk with `f.download`.
+- **Resuming is Linux only**: what a part resumes with is kept in an extended attribute (`user.zui.resume`); other
+  systems, and filesystems without user extended attributes, start over. Last-Modified is trusted without RFC
+  9110's one-minute rule; give a `sha256` where that matters.
+- **A 416** on resume downloads the file again rather than finishing a part that was already whole.
+- **The folder isn't synced** after the rename: a crash right after it may bring back the old file.
 - **With libc linked**, a name lookup can't be interrupted: a cancelled or timed-out request is answered when the
   lookup returns.
 - Answers go to the main window's frames.
