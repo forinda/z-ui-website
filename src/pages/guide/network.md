@@ -164,7 +164,7 @@ const sign_in_opts: zui.Ui.SignInOptions = .{
     .url = "https://github.com/login/oauth/authorize",
     .client_id = "Iv1.0123456789abcdef",
     .scope = "read:user",
-    .flow = .{ .loopback = "/callback" }, // the default is "/"
+    .flow = .{ .loopback = "/callback" }, // the default is "/"; no `.` or `..` segments
 };
 
 // In build:
@@ -195,7 +195,8 @@ The redirect comes back one of three ways, in VS Code's order:
   scheme must be declared ([URL schemes](/how-it-works/dbus#url-schemes)); the desktop hands the URI to the running
   app and zui takes it out of `f.activations`. Several sign-ins may share the redirect: the URI ends the one whose
   `state` it carries. Any app can claim a scheme, so a URI whose `state` isn't pending is dropped, and so is one for
-  a sign-in that already ended.
+  a sign-in that already ended. The scheme redirect may be at most 3 KiB: the desktop hands over URIs of up to 4 KiB,
+  and the rest is kept for the callback's query.
 - **The device grant** (`.flow = .{ .device = .{ .token_url = "https://github.com/login/oauth/access_token" } }`,
   `.url` the device authorization endpoint), when no browser can come back to this machine. Show the code:
 
@@ -206,13 +207,17 @@ The redirect comes back one of three ways, in VS Code's order:
   };
   ```
 
-  zui polls the token endpoint at the interval it asks (5 s more after each `slow_down`) and ends with the token
+  zui polls the token endpoint at the interval it asks, never sooner (5 s when it gives none, 5 s more after each
+  `slow_down`), and ends with the token
   response's body (`.token`, only from a 2xx answer), which the app reads with `std.json`. Once the code is shown,
   the sign-in lasts as long as the code (`expires_in`), not `timeout_ms`.
 
-Endpoints must be `https` (`http` only to `127.0.0.1`, `[::1]` or `localhost`, for tests), with no user info or
-fragment. A redirect with an empty `code` or `state` is refused. Pending sign-ins end with `Timeout` after
-`timeout_ms` (5 minutes), and a device code with `Expired` when it expires;
+Endpoints must be `https` (`http` only to the loopback addresses `127.0.0.1` and `[::1]`, for tests: not the name
+`localhost`, which may resolve elsewhere), with no user info or fragment, and their query may not name a field zui
+writes (`client_id`, `state`, ...) or one of `.params`. `.params` are at most 32, each name once. A redirect
+with an empty `code` or `state` is refused; its field names are read percent-decoded. Pending sign-ins end with
+`Timeout` after `timeout_ms` (5 minutes), and a device code with `Expired` when it expires, even when an answer came
+just after and the frame that would hear it was late;
 `f.cancelSignIn(id)` ends one with `Cancelled`; so does `run` returning, as for requests (unless the app set
 `ui.sign_in.io` itself). A code flow needs the OpenURI portal (`ui.connectDesktop`), else
 `NoPortal`; the browser failing to open ends it with `BrowserFailed`. Codes, verifiers, states and tokens are never
