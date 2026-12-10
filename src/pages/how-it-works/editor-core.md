@@ -55,10 +55,15 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 ## On the desktop
 
 - **In the launcher and the task bar.** The release archive installs a desktop entry and swala's logo as its icon;
-  the window names its app id (`io.github.forinda.swala`), so the task bar and Alt+Tab show the logo. Copy the
-  archive's `bin` and `share` into `~/.local`, then run `update-desktop-database ~/.local/share/applications`.
+  the window names its app id (`io.github.forinda.swala`, the entry `io.github.forinda.swala.desktop` without its
+  extension), so the task bar and Alt+Tab show the logo. Copy the archive's `bin` and `share` into `~/.local`, then
+  run `update-desktop-database ~/.local/share/applications`. The entry runs `swala` (`Exec=swala %F`), so
+  `~/.local/bin` must be on the desktop session's `PATH`: Debian's and Ubuntu's `~/.profile` add it at login once it
+  exists (log out and in again); elsewhere add it there yourself.
 - **Screen readers.** When the desktop's accessibility bus is there, Orca reads the window's controls: the find bar,
-  its options and count, the line numbers, the palette and the project panel. The text itself isn't read yet.
+  its options and count, the palette and the project panel. For the text it reads which lines are shown and the
+  caret's line and column ("lines 1-7 of 100; line 1, column 1"); the line numbers themselves aren't read, and
+  neither is the text yet.
 - **Desktop settings,** through the desktop's portals: high contrast (the window's colors), reduced motion, caret
   blink and its pace, and the double-click time. The theme stays the one `config.json` names: swala doesn't switch
   to the desktop's dark or light style.
@@ -70,8 +75,9 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   which screen readers read as a status. Its close button or Escape in the text closes it.
 - **Window size:** at least 240 by 120 pixels, so the find bar's controls stay inside.
 - **No Wayland session?** swala says what's missing, on stderr, and exits with status 1: `XDG_RUNTIME_DIR` not set
-  (over SSH, in a TTY or a container), `WAYLAND_DISPLAY` not set (an X11 session), no socket where it points, or a
-  compositor that stopped answering. Each message says what to do on a second line.
+  (over SSH, in a TTY or a container) while `WAYLAND_DISPLAY` isn't an absolute path, `WAYLAND_DISPLAY` not set and
+  nothing at `wayland-0` (an X11 session; with it unset swala tries `wayland-0`, as libwayland does), no socket
+  where it points, or a compositor that stopped answering. Each message says what to do on a second line.
 
 ## Settings
 
@@ -132,7 +138,8 @@ hides the replacement row.
   isn't valid marks the field and says so in the count.
 - **Count:** "3 of 12" when the selection is a match, "No results" when nothing matches; screen readers announce it
   as it changes. While a big file is still being searched it counts the matches found so far, which show up as
-  they're found.
+  they're found; until the first is found it says "No results", so on a big file that can be early
+  ([z-ui#628](https://github.com/forinda/z-ui/issues/628)).
 - **Matches** are highlighted in the text and marked along the scrollbar.
 - **Replacements** may use the regex's groups: `$1`, `${name}`, `$0` (the whole match), `$$` for a dollar sign.
 
