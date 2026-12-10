@@ -72,6 +72,5 @@ CI runs the same. In the pull request, say what you changed and why.
 
 ## License of contributions
 
-By contributing, you agree that your contribution is licensed under the same terms as the part of the project it goes
-into: code under the [GNU AGPL v3.0 or later](LICENSE), and written content and art under
-[CC BY-SA 4.0](LICENSE-CONTENT).
+By contributing, you agree that your contribution is licensed under the
+[MIT License](LICENSE), as the rest of the site is: code, written content and art.

@@ -74,10 +74,8 @@ behaviour comes with one here, and the two link to each other.
 
 ## License
 
-- **Code** (the site's own source: `src/` apart from the pages, `tests/`, the config) is under the
-  [GNU Affero General Public License v3.0 or later](LICENSE).
-- **Written content and art** (the pages in `src/pages/` and the images in `public/`) are under
-  [Creative Commons Attribution-ShareAlike 4.0](LICENSE-CONTENT).
+The whole site, its code and its written content and art (the pages in `src/pages/`, the images in `public/`), is
+under the [MIT License](LICENSE).
 
 z-ui itself is under [MIT](https://github.com/forinda/z-ui/blob/main/LICENSE) (releases up to v0.5.0 under MPL-2.0);
 code quoted from it on this site keeps that license.
