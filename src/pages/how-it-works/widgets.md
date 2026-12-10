@@ -1181,7 +1181,9 @@ How it works:
   the value in words ([aria-valuetext](https://www.w3.org/TR/wai-aria-1.2/#aria-valuetext), GTK's
   `GTK_ACCESSIBLE_PROPERTY_VALUE_TEXT`; [#621](https://github.com/forinda/z-ui/issues/621)): "3.2 MB of 10 MB" read
   in place of the percent, the range kept; on a bar of unknown length or a spinner it is the value, with still no
-  range. It is never the label, which names the work: round it so it changes rarely, as each change is announced. With `busy`, the
+  range. It is not drawn (an amount on screen is a label laid out beside the bar) and never the label, which names
+  the work. Each change sends a value event, so round it to change rarely; Orca speaks a moving bar's percent, and
+  the words when the bar is read. With `busy`, the
   region the work is for (its node described before: a panel holding the spinner) is marked busy
   ([aria-busy](https://www.w3.org/TR/wai-aria-1.2/#aria-busy)) while the work's length is unknown.
 

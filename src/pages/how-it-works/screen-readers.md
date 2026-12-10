@@ -75,8 +75,8 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
   `;;<Control>Page_Down`, `;;<Control>plus`), which Orca reads out.
 - **Value** on sliders, progress bars, spin buttons and scrollbars: minimum, maximum, step, current value and its
   text, from the node's `range`. The text is the value in words (aria-valuetext: "42%", or a progress bar's
-  `value_text`, "3.2 MB of 10 MB"); it is also the `valuetext` attribute (`GetAttributes`), as GTK 4 gives it, which
-  Orca reads first, so a progress bar of unknown length, which has no range and no Value, is read too
+  `value_text`, "3.2 MB of 10 MB"); a progress bar's is also the `valuetext` attribute (`GetAttributes`), as GTK 4
+  gives it, which Orca reads first, so a bar of unknown length, which has no range and no Value, is read too
   ([#621](https://github.com/forinda/z-ui/issues/621)). Setting `CurrentValue` moves a slider or number field: the widget reads the request
   in its next frame (`Frame.requestedValue`), clamps it and snaps it to its step. Progress bars and scrollbars are
   read-only.
