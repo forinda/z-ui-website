@@ -178,12 +178,13 @@ The redirect comes back one of three ways, in VS Code's order:
   `http://127.0.0.1:<port>/callback` as the redirect URI (register `http://127.0.0.1/callback` with the service; RFC
   8252 says any port must match). It answers the one request with the right path and `state` with a page saying to
   go back to the app, then closes. A request with another `state`, another path or another method gets a 400, 404
-  or 405 and the listener keeps waiting, so a stray local request can't end a sign-in; a client that sends nothing
-  is dropped after 10 s.
+  or 405 and the listener keeps waiting, so a stray local request can't end a sign-in. Connections are read at once
+  (up to 8), so one that sends nothing holds only itself, and is dropped after 10 s.
 - **A scheme of the app's** (`.flow = .{ .scheme = "com.example.App:/callback" }`), when a service wants one: the
   scheme must be declared ([URL schemes](/how-it-works/dbus#url-schemes)); the desktop hands the URI to the running
-  app and zui takes it out of `f.activations`. Any app can claim a scheme, so a URI whose `state` isn't pending is
-  dropped, and so is one for a sign-in that already ended.
+  app and zui takes it out of `f.activations`. Several sign-ins may share the redirect: the URI ends the one whose
+  `state` it carries. Any app can claim a scheme, so a URI whose `state` isn't pending is dropped, and so is one for
+  a sign-in that already ended.
 - **The device grant** (`.flow = .{ .device = .{ .token_url = "https://github.com/login/oauth/access_token" } }`,
   `.url` the device authorization endpoint), when no browser can come back to this machine. Show the code:
 
@@ -195,9 +196,12 @@ The redirect comes back one of three ways, in VS Code's order:
   ```
 
   zui polls the token endpoint at the interval it asks (5 s more after each `slow_down`) and ends with the token
-  response's body (`.token`), which the app reads with `std.json`.
+  response's body (`.token`, only from a 2xx answer), which the app reads with `std.json`. Once the code is shown,
+  the sign-in lasts as long as the code (`expires_in`), not `timeout_ms`.
 
-Pending sign-ins end with `Timeout` after `timeout_ms` (5 minutes), and a device code with `Expired` when it expires;
+Endpoints must be `https` (`http` only to `127.0.0.1`, `[::1]` or `localhost`, for tests), with no user info or
+fragment. A redirect with an empty `code` or `state` is refused. Pending sign-ins end with `Timeout` after
+`timeout_ms` (5 minutes), and a device code with `Expired` when it expires;
 `f.cancelSignIn(id)` ends one with `Cancelled`. A code flow needs the OpenURI portal (`ui.connectDesktop`), else
 `NoPortal`; the browser failing to open ends it with `BrowserFailed`. Codes, verifiers, states and tokens are never
 logged: don't log them either.
