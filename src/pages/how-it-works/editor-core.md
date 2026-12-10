@@ -202,9 +202,12 @@ than without (release build, 1920×1080).
 Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in. With a
 one-line selection, the selection is the query; otherwise the last query is selected, ready to type over.
 
-- **Which files:** those ripgrep would search. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, and so is
-  your global ignore file, below all of them: git's `core.excludesFile` (from `~/.config/git/config`, `~/.gitconfig`
-  or the repository's `.git/config`), else `~/.config/git/ignore`. Hidden files and binary files are skipped, and so
+- **Which files:** those ripgrep would search, nearly. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, and
+  so is your global ignore file, below all of them: git's `core.excludesFile`, else `$XDG_CONFIG_HOME/git/ignore`.
+  `core.excludesFile` is read as git reads it, from `$XDG_CONFIG_HOME/git/config`, `~/.gitconfig`, then the
+  repository's own `config`, the last one winning; `~/.config` stands in when `XDG_CONFIG_HOME` isn't set. In a
+  linked worktree, the repository's `config` and `info/exclude` are the main repository's. Unlike ripgrep, swala
+  reads `core.excludesFile` from the repository's `config` too, so it can leave out a file ripgrep would search. Hidden files and binary files are skipped, and so
   are files `.gitattributes` marks `binary`, `-text`, `linguist-generated` or `linguist-vendored`. The files field
   narrows it: `*.zig` keeps only those, `!vendor` leaves a folder out.
 - **`.gitattributes` elsewhere:** a new line (Enter) gets the file's `eol`, `lf` or `crlf`, else LF; a file marked
