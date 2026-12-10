@@ -105,12 +105,31 @@ optional, and comments and trailing commas are fine:
 
 - **Saved, applied.** swala notices when the file changes: the tab width and line numbers change at once, the font
   and theme the next time swala starts.
-- **Mistakes don't stop it.** A file that isn't valid JSON is reported with its line and column: at start the
-  defaults are used, while swala runs the settings in use stay. A wrong value (a tab width of 0) is reported by its
-  name and its default kept.
+- **Mistakes don't stop it.** A file that isn't valid JSON is reported with its path, line and column, and left out
+  whole: at start the layers below it apply, while swala runs the settings in use stay. A wrong value (a tab width
+  of 0) is reported by its name, and the value below it kept.
 - **From a command.** `swala --remote set_option '{"name": "tab_width", "value": 2}'` changes an option while swala
   runs.
 - `$SWALA_FONT` overrides `font` for one run. `SWALA_THEME` is no longer read: use `theme`.
+
+### Layers
+
+Your `config.json` holds only what you change. Each setting is taken from the most specific layer that sets it:
+
+1. built into swala;
+2. **shipped:** `/usr/share/swala/config.json` (`swala/` in each of `$XDG_DATA_DIRS`), every setting at its default
+   with a comment on each. It belongs to the package: an update of swala replaces it, which is how new defaults
+   reach you, so don't edit it;
+3. **the machine's:** `/etc/xdg/swala/config.json` (`swala/` in each of `$XDG_CONFIG_DIRS`), for distributions and
+   admins;
+4. **yours:** `~/.config/swala/config.json`.
+
+`languages`, `file_types` and `language_servers` merge by their keys: your `"rust"` server replaces the shipped
+one, `null` turns one off, and your file types are matched before the shipped ones. Remove your file, or a setting
+from it, and the one below comes back, while swala runs too: every layer's file is watched. `keymap.json` layers
+the same way, each binding from the most specific file. This is the
+[XDG Base Directory](https://specifications.freedesktop.org/basedir-spec/latest/) layout: each list is read from
+its end, as its first folder is the most important, and relative paths are ignored.
 
 ## Remote commands
 
