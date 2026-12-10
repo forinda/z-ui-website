@@ -129,20 +129,27 @@ fn hexSha256(hex: []const u8) ![32]u8 {
 ```
 
 - **Progress** (`f.progressOf(id)`: `received`, `total`, `fraction()`) is read as the frame begins; a frame is asked
-  every 100 ms (`zui.net.progress_ms`) while a download moves, to every window. `total` is null when the server
+  every 100 ms (`zui.net.progress_ms`) while a download moves or its total comes, to every window. `total` is null when the server
   didn't say: draw an indeterminate bar and show `received` in a label of its own, rounded so it changes rarely.
 - **Say when it ends.** A bar that goes away tells a screen reader nothing: show a `Toasts` message when the file is
-  in place and an `infoBar` (`.err`) when it failed, and give a Cancel button (`f.cancel(id)`).
+  in place and an `infoBar` (`.err`) when it failed, and give a Cancel button (`f.cancel(id)`). A cancel leaves the
+  file at `path` as it was, unless the download had already begun putting its file in place (synced, then renamed):
+  that one goes on and is answered as it ends.
 - **Statuses are answers.** A 2xx with a body puts the file in place (`Saved.ok`); any other status (a 204 too) writes
   nothing.
 - **A checksum** (`sha256`) is checked before the rename: another gives `error.Checksum`, and nothing is put in place.
 - **Resuming.** With `resumable`, a download that fails or is cancelled keeps its `.part`, and the next download to
-  the same path asks for the rest (`Range`, with the file's strong ETag or Last-Modified in `If-Range`). Only a 206
-  for exactly that range is appended, and the part is hashed again; a 200 (the file changed) starts over. Cancelling
-  a resumable download pauses it; to drop it, download again without `resumable` or delete `path.part`.
+  the same path asks for the rest (`Range`, with a strong validator in `If-Range`: the file's ETag, or its
+  Last-Modified only when the response's `Date` is a minute or more later, as RFC 9110 §8.8.2.2 allows; without one
+  it starts over). The range is asked only of the URL the part came from after redirects: a redirect to another
+  target downloads the whole file. Only a 206 for exactly that range, up to the file's known end, is appended, and
+  the part is hashed again; a 200 (the file changed) starts over. A resumed transfer that is cut short or cancelled
+  keeps what came; one whose range doesn't fit is dropped back to the part as it was. Cancelling a resumable
+  download pauses it; to drop it, download again without `resumable` or delete `path.part`.
 - **Errors**: those of requests, plus `File` (the file couldn't be created, written, synced or renamed: no such folder,
-  no permission, a full disk) and `Checksum`. A path that isn't one is `InvalidPath`; a download to a path already
-  downloading is `PathInUse`.
+  no permission, a full disk) and `Checksum`. A path that isn't one is `InvalidPath`; a download whose path or
+  `.part` another download in flight writes is `PathInUse` (`./f` and `f` are the same path; a relative path and its
+  absolute one, or a link, are not told apart).
 - **Defaults.** No total timeout (a big file takes its time; quiet for 5 s still ends it) and a 4 GiB limit on the
   file; `Accept-Encoding: identity`, and what a server compresses anyway is saved as sent, as curl does.
 
@@ -157,7 +164,7 @@ const sign_in_opts: zui.Ui.SignInOptions = .{
     .url = "https://github.com/login/oauth/authorize",
     .client_id = "Iv1.0123456789abcdef",
     .scope = "read:user",
-    .flow = .{ .loopback = "/callback" }, // the default is "/"
+    .flow = .{ .loopback = "/callback" }, // the default is "/"; no `.` or `..` segments
 };
 
 // In build:
@@ -188,7 +195,8 @@ The redirect comes back one of three ways, in VS Code's order:
   scheme must be declared ([URL schemes](/how-it-works/dbus#url-schemes)); the desktop hands the URI to the running
   app and zui takes it out of `f.activations`. Several sign-ins may share the redirect: the URI ends the one whose
   `state` it carries. Any app can claim a scheme, so a URI whose `state` isn't pending is dropped, and so is one for
-  a sign-in that already ended.
+  a sign-in that already ended. The scheme redirect may be at most 3 KiB: the desktop hands over URIs of up to 4 KiB,
+  and the rest is kept for the callback's query.
 - **The device grant** (`.flow = .{ .device = .{ .token_url = "https://github.com/login/oauth/access_token" } }`,
   `.url` the device authorization endpoint), when no browser can come back to this machine. Show the code:
 
@@ -199,13 +207,17 @@ The redirect comes back one of three ways, in VS Code's order:
   };
   ```
 
-  zui polls the token endpoint at the interval it asks (5 s more after each `slow_down`) and ends with the token
+  zui polls the token endpoint at the interval it asks, never sooner (5 s when it gives none, 5 s more after each
+  `slow_down`), and ends with the token
   response's body (`.token`, only from a 2xx answer), which the app reads with `std.json`. Once the code is shown,
   the sign-in lasts as long as the code (`expires_in`), not `timeout_ms`.
 
-Endpoints must be `https` (`http` only to `127.0.0.1`, `[::1]` or `localhost`, for tests), with no user info or
-fragment. A redirect with an empty `code` or `state` is refused. Pending sign-ins end with `Timeout` after
-`timeout_ms` (5 minutes), and a device code with `Expired` when it expires;
+Endpoints must be `https` (`http` only to the loopback addresses `127.0.0.1` and `[::1]`, for tests: not the name
+`localhost`, which may resolve elsewhere), with no user info or fragment, and their query may not name a field zui
+writes (`client_id`, `state`, ...) or one of `.params`. `.params` are at most 32, each name once. A redirect
+with an empty `code` or `state` is refused; its field names are read percent-decoded. Pending sign-ins end with
+`Timeout` after `timeout_ms` (5 minutes), and a device code with `Expired` when it expires, even when an answer came
+just after and the frame that would hear it was late;
 `f.cancelSignIn(id)` ends one with `Cancelled`; so does `run` returning, as for requests (unless the app set
 `ui.sign_in.io` itself). A code flow needs the OpenURI portal (`ui.connectDesktop`), else
 `NoPortal`; the browser failing to open ends it with `BrowserFailed`. Codes, verifiers, states and tokens are never
@@ -239,9 +251,11 @@ for (f.secrets) |a| if (a.id == app.look_up) {
 ```
 
 - A locked keyring is unlocked through the desktop's own prompt; `Dismissed` when the user says no, `Locked` if it
-  stays locked.
-- A look-up's bytes are the frame's only: zui zeroes and frees them when the next frame begins. Copy what you keep
-  and zero the copy when done with it (`std.crypto.secureZero`).
+  stays locked. The prompt shows only once the bus has agreed to tell zui how it ends: if it refuses, the op ends
+  `Failed` with no prompt. The keyring that opened the op leaving the bus while its prompt shows ends it `NoKeyring`;
+  another keyring taking over the name meanwhile doesn't, and every call of an op goes to the keyring that opened it.
+- A look-up's bytes are the frame's only: zui zeroes and frees them when the next frame begins (a rebuild of the
+  same frame too). Copy what you keep and zero the copy when done with it (`std.crypto.secureZero`).
 - Items carry libsecret's attributes, `xdg:schema` (the app id) and `account`, so
   `secret-tool lookup xdg:schema com.example.App account alice` finds them.
 - No keyring service, or no desktop connection (`ui.connectDesktop`), is `NoKeyring`: nothing is kept anywhere else.
@@ -264,8 +278,8 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
 - **No proxies** (`http_proxy`), no cookie jar: send `Cookie` yourself.
 - **A request's body is in memory**; large files go to disk with `f.download`.
 - **Resuming is Linux only**: what a part resumes with is kept in an extended attribute (`user.zui.resume`); other
-  systems, and filesystems without user extended attributes, start over. Last-Modified is trusted without RFC
-  9110's one-minute rule; give a `sha256` where that matters.
+  systems, and filesystems without user extended attributes, start over. Only IMF-fixdate dates are read, so a
+  Last-Modified in an older form never resumes.
 - **A 416** on resume downloads the file again rather than finishing a part that was already whole.
 - **The folder isn't synced** after the rename: a crash right after it may bring back the old file.
 - **With libc linked**, a name lookup can't be interrupted: a cancelled or timed-out request is answered when the
