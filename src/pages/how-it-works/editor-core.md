@@ -26,7 +26,9 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Safe saving.** swala writes a temp file and renames it over the old one, so a failed save never loses the old
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
-- **Find and replace** (Ctrl+F, Ctrl+H), on a worker thread: typing stays smooth on a 1 GB file (below).
+- **Find and replace** (Ctrl+F, Ctrl+H) in zui's find bar, searched on a worker thread: typing stays smooth on a
+  1 GB file (below).
+- **Line numbers** in zui's [gutter](/how-it-works/widgets#gutters): the caret's line number in the text color, a click on a number selects its line.
 - **Project search** (Ctrl+Shift+F): every file in the folder, as ripgrep picks them, on worker threads; replace
   across files with a preview ([below](#project-search)).
 - **Command palette** (Ctrl+Shift+P): type a few letters of a command (`selall` finds `select_all`), see its key,
@@ -45,6 +47,23 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Settings** in a `config.json` you can edit while swala runs: font, theme, tab width, line numbers, per language.
 - **Themes:** dark and light built in, or your own theme file, which can style any capture name a grammar uses
   (`keyword.control.import`) and falls back to its nearest known parent (`keyword`).
+- **On the desktop:** screen readers (Orca) reach the window through zui's AT-SPI bridge; the desktop's high
+  contrast, reduced motion, caret blink and double-click time are followed ([below](#on-the-desktop)).
+
+## On the desktop
+
+- **In the launcher and the task bar.** The release archive installs a desktop entry and swala's logo as its icon;
+  the window names its app id (`io.github.forinda.swala`), so the task bar and Alt+Tab show the logo. Copy the
+  archive's `bin` and `share` into `~/.local`, then run `update-desktop-database ~/.local/share/applications`.
+- **Screen readers.** When the desktop's accessibility bus is there, Orca reads the window's controls: the find bar,
+  its options and count, the line numbers, the palette and the project panel. The text itself isn't read yet.
+- **Desktop settings,** through the desktop's portals: high contrast (the window's colors), reduced motion, caret
+  blink and its pace, and the double-click time. The theme stays the one `config.json` names: swala doesn't switch
+  to the desktop's dark or light style.
+- **Window size:** at least 240 by 120 pixels, so the find bar's controls stay inside.
+- **No Wayland session?** swala says what's missing, on stderr, and exits with status 1: `XDG_RUNTIME_DIR` not set
+  (over SSH, in a TTY or a container), `WAYLAND_DISPLAY` not set (an X11 session), no socket where it points, or a
+  compositor that stopped answering. Each message says what to do on a second line.
 
 ## Settings
 
@@ -97,12 +116,15 @@ Not yet: opening a file this way (project search opens files; swala shows one at
 ## Find and replace
 
 Ctrl+F opens the find bar above the text, with the selection as its query when that's one line; Ctrl+H opens it
-with a replacement field.
+with a replacement field. The bar is zui's [find bar](/how-it-works/widgets#find-bars): the chevron at its start shows or
+hides the replacement row.
 
-- **Options:** match case (`Aa`), whole word (`ab`), regular expression (`.*`). Without `.*` the query is plain
-  text.
-- **Count:** "3 of 12" when the selection is a match. While a big file is still being searched it says "at
-  least", and matches show up as they're found.
+- **Options:** match case, whole word, regular expression, as toggle buttons at the end of the field (Alt+C, Alt+W,
+  Alt+R); screen readers hear whether each is on. Without the regex option the query is plain text. A pattern that
+  isn't valid marks the field and says so in the count.
+- **Count:** "3 of 12" when the selection is a match, "No results" when nothing matches; screen readers announce it
+  as it changes. While a big file is still being searched it counts the matches found so far, which show up as
+  they're found.
 - **Matches** are highlighted in the text and marked along the scrollbar.
 - **Replacements** may use the regex's groups: `$1`, `${name}`, `$0` (the whole match), `$$` for a dollar sign.
 
@@ -110,6 +132,8 @@ with a replacement field.
 |---|---|---|
 | Enter, Shift+Enter | find bar | next, previous match |
 | F3, Shift+F3 | anywhere | next, previous match |
+| Ctrl+G, Ctrl+Shift+G | find bar | next, previous match |
+| Alt+C, Alt+W, Alt+R | find bar | match case, whole word, regular expression |
 | Enter | replacement field | replace this match, go to the next |
 | Ctrl+Alt+Enter | find bar | replace all (one undo step) |
 | Alt+Enter, Ctrl+Shift+L | find bar, text | select every match (many cursors) |
@@ -212,7 +236,13 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
-- Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file.
+- Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file. While
+  a big file is still being searched, the count can't say so: it shows "No results" until the first match is found
+  ([forinda/z-ui#628](https://github.com/forinda/z-ui/issues/628)).
+- Screen readers read the controls, not the text yet ([forinda/swala#54](https://github.com/forinda/swala/issues/54)).
+  Syntax colors don't follow high contrast ([forinda/swala#55](https://github.com/forinda/swala/issues/55)).
+- One file at a time: opening several from a file manager opens the first. Started from the launcher with no file,
+  swala doesn't open a window yet ([forinda/swala#57](https://github.com/forinda/swala/issues/57)).
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
   preview fills groups from the match's line only.
