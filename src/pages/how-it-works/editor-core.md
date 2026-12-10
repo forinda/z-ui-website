@@ -60,6 +60,12 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Desktop settings,** through the desktop's portals: high contrast (the window's colors), reduced motion, caret
   blink and its pace, and the double-click time. The theme stays the one `config.json` names: swala doesn't switch
   to the desktop's dark or light style.
+- **Started with no file** (the launcher with nothing chosen), swala opens an untitled document. Ctrl+S asks where
+  to save it in the desktop's own save dialog (the FileChooser portal); from then on it's that file. Without the
+  portal, or when the dialog or the save fails, a bar above the text says why; the text stays. While it has
+  changes, a project search result doesn't take its place: swala asks you to save it first.
+- **Several files** (chosen in a file manager): swala opens the first and a bar above the text names the others,
+  which screen readers read as a status. Its close button or Escape in the text closes it.
 - **Window size:** at least 240 by 120 pixels, so the find bar's controls stay inside.
 - **No Wayland session?** swala says what's missing, on stderr, and exits with status 1: `XDG_RUNTIME_DIR` not set
   (over SSH, in a TTY or a container), `WAYLAND_DISPLAY` not set (an X11 session), no socket where it points, or a
@@ -241,8 +247,10 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
   ([forinda/z-ui#628](https://github.com/forinda/z-ui/issues/628)).
 - Screen readers read the controls, not the text yet ([forinda/swala#54](https://github.com/forinda/swala/issues/54)).
   Syntax colors don't follow high contrast ([forinda/swala#55](https://github.com/forinda/swala/issues/55)).
-- One file at a time: opening several from a file manager opens the first. Started from the launcher with no file,
-  swala doesn't open a window yet ([forinda/swala#57](https://github.com/forinda/swala/issues/57)).
+- One file at a time: opening several from a file manager opens the first and names the rest in the window
+  ([forinda/swala#57](https://github.com/forinda/swala/issues/57)). An untitled document saved under a name keeps
+  the colors it started with (none) until swala starts again, and swala doesn't ask before closing with unsaved
+  changes yet ([forinda/swala#60](https://github.com/forinda/swala/issues/60)).
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
   preview fills groups from the match's line only.
