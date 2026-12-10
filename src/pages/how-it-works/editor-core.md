@@ -26,7 +26,9 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Safe saving.** swala writes a temp file and renames it over the old one, so a failed save never loses the old
   file. If someone else changed the file on disk since swala read it, the save refuses instead of overwriting.
 - **Right-to-left text.** On lines with Hebrew or Arabic, carets, selections and clicks land where the letters are.
-- **Find and replace** (Ctrl+F, Ctrl+H), on a worker thread: typing stays smooth on a 1 GB file (below).
+- **Find and replace** (Ctrl+F, Ctrl+H) in zui's find bar, searched on a worker thread: typing stays smooth on a
+  1 GB file (below).
+- **Line numbers** in zui's [gutter](/how-it-works/widgets#gutters): the caret's line number in the text color, a click on a number selects its line.
 - **Project search** (Ctrl+Shift+F): every file in the folder, as ripgrep picks them, on worker threads; replace
   across files with a preview ([below](#project-search)).
 - **Decorations:** agents and tools underline ranges (errors, warnings, notes, hints), highlight them, and add a
@@ -47,6 +49,35 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Settings** in a `config.json` you can edit while swala runs: font, theme, tab width, line numbers, per language.
 - **Themes:** dark and light built in, or your own theme file, which can style any capture name a grammar uses
   (`keyword.control.import`) and falls back to its nearest known parent (`keyword`).
+- **On the desktop:** screen readers (Orca) reach the window through zui's AT-SPI bridge; the desktop's high
+  contrast, reduced motion, caret blink and double-click time are followed ([below](#on-the-desktop)).
+
+## On the desktop
+
+- **In the launcher and the task bar.** The release archive installs a desktop entry and swala's logo as its icon;
+  the window names its app id (`io.github.forinda.swala`, the entry `io.github.forinda.swala.desktop` without its
+  extension), so the task bar and Alt+Tab show the logo. Copy the archive's `bin` and `share` into `~/.local`, then
+  run `update-desktop-database ~/.local/share/applications`. The entry runs `swala` (`Exec=swala %F`), so
+  `~/.local/bin` must be on the desktop session's `PATH`: Debian's and Ubuntu's `~/.profile` add it at login once it
+  exists (log out and in again); elsewhere add it there yourself.
+- **Screen readers.** When the desktop's accessibility bus is there, Orca reads the window's controls: the find bar,
+  its options and count, the palette and the project panel. For the text it reads which lines are shown and the
+  caret's line and column ("lines 1-7 of 100; line 1, column 1"); the line numbers themselves aren't read, and
+  neither is the text yet.
+- **Desktop settings,** through the desktop's portals: high contrast (the window's colors), reduced motion, caret
+  blink and its pace, and the double-click time. The theme stays the one `config.json` names: swala doesn't switch
+  to the desktop's dark or light style.
+- **Started with no file** (the launcher with nothing chosen), swala opens an untitled document. Ctrl+S asks where
+  to save it in the desktop's own save dialog (the FileChooser portal); from then on it's that file. Without the
+  portal, or when the dialog or the save fails, a bar above the text says why; the text stays. While it has
+  changes, a project search result doesn't take its place: swala asks you to save it first.
+- **Several files** (chosen in a file manager): swala opens the first and a bar above the text names the others,
+  which screen readers read as a status. Its close button or Escape in the text closes it.
+- **Window size:** at least 240 by 120 pixels, so the find bar's controls stay inside.
+- **No Wayland session?** swala says what's missing, on stderr, and exits with status 1: `XDG_RUNTIME_DIR` not set
+  (over SSH, in a TTY or a container) while `WAYLAND_DISPLAY` isn't an absolute path, `WAYLAND_DISPLAY` not set and
+  nothing at `wayland-0` (an X11 session; with it unset swala tries `wayland-0`, as libwayland does), no socket
+  where it points, or a compositor that stopped answering. Each message says what to do on a second line.
 
 ## Settings
 
@@ -99,12 +130,16 @@ Not yet: opening a file this way (project search opens files; swala shows one at
 ## Find and replace
 
 Ctrl+F opens the find bar above the text, with the selection as its query when that's one line; Ctrl+H opens it
-with a replacement field.
+with a replacement field. The bar is zui's [find bar](/how-it-works/widgets#find-bars): the chevron at its start shows or
+hides the replacement row.
 
-- **Options:** match case (`Aa`), whole word (`ab`), regular expression (`.*`). Without `.*` the query is plain
-  text.
-- **Count:** "3 of 12" when the selection is a match. While a big file is still being searched it says "at
-  least", and matches show up as they're found.
+- **Options:** match case, whole word, regular expression, as toggle buttons at the end of the field (Alt+C, Alt+W,
+  Alt+R); screen readers hear whether each is on. Without the regex option the query is plain text. A pattern that
+  isn't valid marks the field and says so in the count.
+- **Count:** "3 of 12" when the selection is a match, "No results" when nothing matches; screen readers announce it
+  as it changes. While a big file is still being searched it counts the matches found so far, which show up as
+  they're found; until the first is found it says "No results", so on a big file that can be early
+  ([z-ui#628](https://github.com/forinda/z-ui/issues/628)).
 - **Matches** are highlighted in the text and marked along the scrollbar.
 - **Replacements** may use the regex's groups: `$1`, `${name}`, `$0` (the whole match), `$$` for a dollar sign.
 
@@ -112,6 +147,8 @@ with a replacement field.
 |---|---|---|
 | Enter, Shift+Enter | find bar | next, previous match |
 | F3, Shift+F3 | anywhere | next, previous match |
+| Ctrl+G, Ctrl+Shift+G | find bar | next, previous match |
+| Alt+C, Alt+W, Alt+R | find bar | match case, whole word, regular expression |
 | Enter | replacement field | replace this match, go to the next |
 | Ctrl+Alt+Enter | find bar | replace all (one undo step) |
 | Alt+Enter, Ctrl+Shift+L | find bar, text | select every match (many cursors) |
@@ -346,7 +383,15 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 - Decorations: hints go after the line's end, not between characters (inlay hints wait for text layout). They put
   no marks on the scrollbar, and one tooltip shows at a time, on one line. With line numbers off there are no gutter
   icons. Decorations aren't tied to a file or a version: they go to the file shown, at the offsets given.
-- Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file.
+- Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file. While
+  a big file is still being searched, the count can't say so: it shows "No results" until the first match is found
+  ([forinda/z-ui#628](https://github.com/forinda/z-ui/issues/628)).
+- Screen readers read the controls, not the text yet ([forinda/swala#54](https://github.com/forinda/swala/issues/54)).
+  Syntax colors don't follow high contrast ([forinda/swala#55](https://github.com/forinda/swala/issues/55)).
+- One file at a time: opening several from a file manager opens the first and names the rest in the window
+  ([forinda/swala#57](https://github.com/forinda/swala/issues/57)). An untitled document saved under a name keeps
+  the colors it started with (none) until swala starts again, and swala doesn't ask before closing with unsaved
+  changes yet ([forinda/swala#60](https://github.com/forinda/swala/issues/60)).
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
   preview fills groups from the match's line only.
