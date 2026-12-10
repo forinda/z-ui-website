@@ -64,7 +64,7 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   its options and count, the palette and the project panel. For the text it reads which lines are shown and the
   caret's line and column ("lines 1-7 of 100; line 1, column 1"); the line numbers themselves aren't read, and
   neither is the text yet.
-- **Desktop settings,** through the desktop's portals: high contrast (the window's colors), reduced motion, caret
+- **Desktop settings,** through the desktop's portals: high contrast (the window's colors, and the syntax colors raised to 7:1 keeping their hue), reduced motion, caret
   blink and its pace, and the double-click time. The theme stays the one `config.json` names: swala doesn't switch
   to the desktop's dark or light style.
 - **Started with no file** (the launcher with nothing chosen), swala opens an untitled document. Ctrl+S asks where
@@ -373,7 +373,8 @@ Pick one with `theme` in config.json: `dark` (the default), `light`, or the name
   `type`, `heading`...) or any capture name. Colors are `#rrggbb` or `#rrggbbaa`.
 
 A mistake in the file (a key swala doesn't know, a bad color) is logged with its place, `syntax.string`, and
-left out; the rest still applies. A file that isn't JSON falls back to dark, with a warning.
+left out; the rest still applies. A file that isn't JSON falls back to dark, with a warning. A syntax color that
+reads at less than 4.5:1 on the theme's background (WCAG 1.4.3) is logged with its name, both colors and the ratio.
 
 ## Limits
 
@@ -387,7 +388,6 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
   a big file is still being searched, the count can't say so: it shows "No results" until the first match is found
   ([forinda/z-ui#628](https://github.com/forinda/z-ui/issues/628)).
 - Screen readers read the controls, not the text yet ([forinda/swala#54](https://github.com/forinda/swala/issues/54)).
-  Syntax colors don't follow high contrast ([forinda/swala#55](https://github.com/forinda/swala/issues/55)).
 - One file at a time: opening several from a file manager opens the first and names the rest in the window
   ([forinda/swala#57](https://github.com/forinda/swala/issues/57)). An untitled document saved under a name keeps
   the colors it started with (none) until swala starts again, and swala doesn't ask before closing with unsaved
