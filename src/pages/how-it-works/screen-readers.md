@@ -74,7 +74,10 @@ The bridge keeps nothing of the tree between calls: it answers from the last fra
   the accelerator in GTK's syntax with keys by their keysym names (`;;<Control><Shift>s` for "Ctrl+Shift+S",
   `;;<Control>Page_Down`, `;;<Control>plus`), which Orca reads out.
 - **Value** on sliders, progress bars, spin buttons and scrollbars: minimum, maximum, step, current value and its
-  text, from the node's `range`. Setting `CurrentValue` moves a slider or number field: the widget reads the request
+  text, from the node's `range`. The text is the value in words (aria-valuetext: "42%", or a progress bar's
+  `value_text`, "3.2 MB of 10 MB"); it is also the `valuetext` attribute (`GetAttributes`), as GTK 4 gives it, which
+  Orca reads first, so a progress bar of unknown length, which has no range and no Value, is read too
+  ([#621](https://github.com/forinda/z-ui/issues/621)). Setting `CurrentValue` moves a slider or number field: the widget reads the request
   in its next frame (`Frame.requestedValue`), clamps it and snaps it to its step. Progress bars and scrollbars are
   read-only.
 - **Text** (reading) on labels, text fields and text areas, documents, status messages, alerts, tooltips and
@@ -140,7 +143,9 @@ sends it ([gtkatspicontext.c](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gtk
   1 MiB a field and 4 MiB in all; past that a field's change goes as `accessible-value`.
 - **Focus:** `StateChanged focused` off on the node that had it and on for the one that has it, then `Focus`.
 - **States:** `StateChanged` for each that changed: checked, pressed, expanded, enabled, invalid, selected...
-- **Name, description, value:** `PropertyChange` with the new text.
+- **Name, description, value:** `PropertyChange` with the new text (a value in a range as a number). A value is
+  sent when its text changes or, in a range, when it moves a whole percent: a bar whose words stay the same is still
+  heard moving, and a bar creeping a sliver a frame sends nothing until a percent has gone by.
 - **Children:** `ChildrenChanged` `add` or `remove` on the parent, once at the top of a subtree that comes or goes.
   A node with an id that moves, to another parent or among its siblings, is removed where it was and added where it
   is.

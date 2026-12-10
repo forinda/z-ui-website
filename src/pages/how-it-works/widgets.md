@@ -1152,6 +1152,8 @@ try w.progressRing(f, ring, done / total, .{ .label = "Upload" });
 // Unknown length: the results panel is busy while they load.
 try w.progress(f, bar, null, .{ .label = "Searching", .busy = results_id });
 try w.spinner(f, square, .{ .label = "Loading", .busy = results_id });
+// How far it has got, in words, for screen readers.
+try w.progress(f, bar, null, .{ .label = "Downloading", .value_text = "3.2 MB received" });
 ```
 
 How it works:
@@ -1175,7 +1177,11 @@ How it works:
   still state.
 - **For screen readers** ([progressbar](https://www.w3.org/TR/wai-aria-1.2/#progressbar)): the bar and the ring are a
   `progressbar` with a range of 0 to 100 and a value ("42%"); an indeterminate bar is a `progressbar` with no value,
-  and a spinner a `progressbar` with no value that is busy, as GTK's and libadwaita's spinners are. With `busy`, the
+  and a spinner a `progressbar` with no value that is busy, as GTK's and libadwaita's spinners are. `value_text` says
+  the value in words ([aria-valuetext](https://www.w3.org/TR/wai-aria-1.2/#aria-valuetext), GTK's
+  `GTK_ACCESSIBLE_PROPERTY_VALUE_TEXT`; [#621](https://github.com/forinda/z-ui/issues/621)): "3.2 MB of 10 MB" read
+  in place of the percent, the range kept; on a bar of unknown length or a spinner it is the value, with still no
+  range. It is never the label, which names the work: round it so it changes rarely, as each change is announced. With `busy`, the
   region the work is for (its node described before: a panel holding the spinner) is marked busy
   ([aria-busy](https://www.w3.org/TR/wai-aria-1.2/#aria-busy)) while the work's length is unknown.
 

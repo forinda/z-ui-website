@@ -106,15 +106,27 @@ fn build(app: *App, f: *zui.Frame) !void {
         if (saved.ok()) app.done(saved.size) else app.failed(error.Status); // saved.status: a 404, say
     };
     if (app.download != 0) {
+        const p = f.progressOf(app.download);
         // null while the size isn't known: an indeterminate bar.
-        const fraction = if (f.progressOf(app.download)) |p| p.fraction() else null;
-        try zui.widgets.progress(f, bar_rect, fraction, .{ .label = "Downloading" });
+        const fraction = if (p) |q| q.fraction() else null;
+        try zui.widgets.progress(f, bar_rect, fraction, .{
+            .label = "Downloading",
+            .value_text = if (p) |q| try sizeText(f.arena, q) else "",
+        });
     } else if (try zui.widgets.button(f, @src(), button_rect, "Download", .{})) {
         app.download = try f.download("https://example.com/big.iso", "big.iso", .{
             .sha256 = try hexSha256("9f86d08188...b0f00a08"),
             .resumable = true,
         });
     }
+}
+
+/// "3.2 MB of 10 MB", or "3.2 MB received" while the size isn't known: to
+/// a tenth of a megabyte, so a screen reader isn't told every frame.
+fn sizeText(arena: std.mem.Allocator, p: zui.net.Progress) ![]const u8 {
+    const got = @as(f64, @floatFromInt(p.received)) / 1e6;
+    const total = p.total orelse return std.fmt.allocPrint(arena, "{d:.1} MB received", .{got});
+    return std.fmt.allocPrint(arena, "{d:.1} MB of {d:.1} MB", .{ got, @as(f64, @floatFromInt(total)) / 1e6 });
 }
 
 fn hexSha256(hex: []const u8) ![32]u8 {
@@ -126,7 +138,9 @@ fn hexSha256(hex: []const u8) ![32]u8 {
 
 - **Progress** (`f.progressOf(id)`: `received`, `total`, `fraction()`) is read as the frame begins; a frame is asked
   every 100 ms (`zui.net.progress_ms`) while a download moves, to every window. `total` is null when the server
-  didn't say: draw an indeterminate bar and show `received` in a label of its own, rounded so it changes rarely.
+  didn't say: draw an indeterminate bar. Either way, say `received` in the bar's `value_text` ("3.2 MB of 10 MB",
+  "3.2 MB received"), rounded so it changes rarely: a screen reader hears it in place of a percent, and hears each
+  change. Never in the bar's `label`, which names the download.
 - **Say when it ends.** A bar that goes away tells a screen reader nothing: show a `Toasts` message when the file is
   in place and an `infoBar` (`.err`) when it failed, and give a Cancel button (`f.cancel(id)`).
 - **Statuses are answers.** A 2xx with a body puts the file in place (`Saved.ok`); any other status (a 204 too) writes
