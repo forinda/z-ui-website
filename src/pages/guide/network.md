@@ -206,7 +206,8 @@ The redirect comes back one of three ways, in VS Code's order:
 Endpoints must be `https` (`http` only to `127.0.0.1`, `[::1]` or `localhost`, for tests), with no user info or
 fragment. A redirect with an empty `code` or `state` is refused. Pending sign-ins end with `Timeout` after
 `timeout_ms` (5 minutes), and a device code with `Expired` when it expires;
-`f.cancelSignIn(id)` ends one with `Cancelled`. A code flow needs the OpenURI portal (`ui.connectDesktop`), else
+`f.cancelSignIn(id)` ends one with `Cancelled`; so does `run` returning, as for requests (unless the app set
+`ui.sign_in.io` itself). A code flow needs the OpenURI portal (`ui.connectDesktop`), else
 `NoPortal`; the browser failing to open ends it with `BrowserFailed`. Codes, verifiers, states and tokens are never
 logged: don't log them either.
 
