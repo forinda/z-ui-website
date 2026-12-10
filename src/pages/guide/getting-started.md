@@ -229,7 +229,7 @@ Anything else your app links (a C library, its own fonts) brings its own notices
 ## License
 
 [MIT](https://github.com/forinda/z-ui/blob/main/LICENSE). Use it in open or closed, commercial or personal
-projects; keep the copyright notice. Releases up to v0.5.0 are under MPL-2.0.
+projects; keep the copyright and permission notices (the `LICENSE` text) with the code. Releases up to v0.5.0 are under MPL-2.0.
 
 The bundled fonts in `src/ui/font/bundled/` (JetBrains Mono, Inter) are third-party works under the
 [SIL Open Font License 1.1](https://github.com/forinda/z-ui/blob/main/src/ui/font/bundled/JetBrainsMono-OFL.txt), not
