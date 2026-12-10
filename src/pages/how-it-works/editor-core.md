@@ -10,6 +10,10 @@ order: 1
 swala's editor runs without a window: the text, every change made to it, and positions that follow the text. The
 window only draws it. Tests, agents and (later) remote collaborators drive the same core.
 
+This page is how swala works inside. How to install, use, configure and build it is swala's
+[README](https://github.com/forinda/swala#readme): every command, setting and key binding, kept in step with the code
+by a test.
+
 ## Highlights
 
 - **Huge files.** A file is mapped, not read. It opens at once and memory follows what's on screen and what was
