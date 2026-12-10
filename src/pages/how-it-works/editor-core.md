@@ -131,18 +131,23 @@ in high contrast too:
 |---|---|
 | `error` | a wavy underline in the theme's error color |
 | `warning` | a wavy underline in the warning color |
-| `info` (the default) | a wavy underline in the accent |
+| `info` (the default) | a dashed wavy underline in the accent |
 | `hint` | a straight, muted underline |
-| `highlight` | a background behind the text, under find matches and selections |
+| `highlight` | a light warning-colored background behind the text, under find matches and selections |
 
-- **Message:** shown in a tooltip when the pointer rests on the decoration, and read by screen readers with the
-  caret in it ("error: expected ';'").
+- **Message:** shown in a tooltip when the pointer rests on the decoration ("Error: expected ';'", the worst one
+  under the pointer, cut to 120 characters), and, with the caret in it, drawn muted after the line and read by
+  screen readers ("error: expected ';'").
+- **F8, Shift+F8** (`next_problem`, `previous_problem`): select the next or previous error, warning or info,
+  wrapping.
 - **Hint:** short muted text after the end of the line (`= 42`).
-- **Gutter:** a line with an error, a warning or an info gets an icon beside its number (the worst one), a button
-  named "Error on line 12"; clicking it selects the decoration.
+- **Gutter:** a line with an error, a warning or an info gets an icon beside its number (the worst one, by shape
+  and color), a button named "Error on line 12: expected ';'"; clicking it selects the decoration.
 - **They follow edits.** Typing before a decoration moves it; typing at its edges doesn't grow it; deleting its text
-  leaves it empty where the text was.
-- **Untrusted.** Ranges are byte offsets, put in order and clamped to the text. At most 32 sources and 10,000
+  leaves it empty where the text was. A source whose set would take too long to move through a huge edit (a replace
+  of thousands of matches) has it dropped, to send again.
+- **Untrusted.** Ranges are byte offsets, put in order, clamped to the text and moved off the middle of a
+  character. At most 32 sources and 10,000
   decorations each; messages are cut at 4096 bytes and hints at 256, made valid UTF-8 on one line.
 
 ```sh
@@ -152,7 +157,7 @@ swala --remote decorate '{"source": "lint", "items": [
 swala --remote clear_decorations '{"source": "lint"}'
 ```
 
-Typing on a 1 MB file with 10,000 decorations, each moved by every keystroke, takes a frame about 0.35 ms longer
+Typing on a 1 MB file with 10,000 decorations, each moved by every keystroke, takes a frame about 0.4 ms longer
 than without (release build, 1920×1080).
 
 ## Project search
@@ -251,7 +256,7 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 - Right-to-left lines over 4096 bytes still place carets by column.
 - Decorations: hints go after the line's end, not between characters (inlay hints wait for text layout). They put
   no marks on the scrollbar, and one tooltip shows at a time, on one line. With line numbers off there are no gutter
-  icons.
+  icons. Decorations aren't tied to a file or a version: they go to the file shown, at the offsets given.
 - Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file.
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
