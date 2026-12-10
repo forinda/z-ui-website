@@ -142,6 +142,66 @@ fn hexSha256(hex: []const u8) ![32]u8 {
 - **Defaults.** No total timeout (a big file takes its time; quiet for 5 s still ends it) and a 4 GiB limit on the
   file; `Accept-Encoding: identity`, and what a server compresses anyway is saved as sent, as curl does.
 
+## Signing in
+
+`f.signIn` signs in to a service the one safe way for a desktop app (RFC 8252): in the system browser, never a web
+view, with PKCE (S256) and a random `state` every time. zui opens the browser, catches the redirect and hands the
+app the code; the app exchanges it for tokens with `f.fetch`, as the token endpoint is the app's business.
+
+```zig
+const sign_in_opts: zui.Ui.SignInOptions = .{
+    .url = "https://github.com/login/oauth/authorize",
+    .client_id = "Iv1.0123456789abcdef",
+    .scope = "read:user",
+    .flow = .{ .loopback = "/callback" }, // the default is "/"
+};
+
+// In build:
+if (w.button(f, rect, "Sign in", .{}).clicked) app.sign_in = try f.signIn(sign_in_opts);
+for (f.signed_in) |s| if (s.id == app.sign_in) {
+    const code = (s.result catch |e| return app.failed(e)).code; // Denied, Timeout, BrowserFailed...
+    app.token_req = try f.fetch(.{
+        .url = "https://github.com/login/oauth/access_token",
+        .method = .POST,
+        .headers = &.{
+            .{ .name = "Accept", .value = "application/json" },
+            .{ .name = "Content-Type", .value = "application/x-www-form-urlencoded" },
+        },
+        .body = try code.exchangeBody(f.arena, sign_in_opts.client_id),
+    });
+};
+```
+
+The redirect comes back one of three ways, in VS Code's order:
+
+- **Loopback** (the default): zui listens on `127.0.0.1` on a free port and sends
+  `http://127.0.0.1:<port>/callback` as the redirect URI (register `http://127.0.0.1/callback` with the service; RFC
+  8252 says any port must match). It answers the one request with the right path and `state` with a page saying to
+  go back to the app, then closes. A request with another `state`, another path or another method gets a 400, 404
+  or 405 and the listener keeps waiting, so a stray local request can't end a sign-in; a client that sends nothing
+  is dropped after 10 s.
+- **A scheme of the app's** (`.flow = .{ .scheme = "com.example.App:/callback" }`), when a service wants one: the
+  scheme must be declared ([URL schemes](/how-it-works/dbus#url-schemes)); the desktop hands the URI to the running
+  app and zui takes it out of `f.activations`. Any app can claim a scheme, so a URI whose `state` isn't pending is
+  dropped, and so is one for a sign-in that already ended.
+- **The device grant** (`.flow = .{ .device = .{ .token_url = "https://github.com/login/oauth/access_token" } }`,
+  `.url` the device authorization endpoint), when no browser can come back to this machine. Show the code:
+
+  ```zig
+  if (f.signInOf(app.sign_in)) |p| if (p.device) |d| {
+      // A selectable label with d.user_code, and a button opening d.verification_uri (f.openUri);
+      // a status node, so screen readers hear the code when it comes.
+  };
+  ```
+
+  zui polls the token endpoint at the interval it asks (5 s more after each `slow_down`) and ends with the token
+  response's body (`.token`), which the app reads with `std.json`.
+
+Pending sign-ins end with `Timeout` after `timeout_ms` (5 minutes), and a device code with `Expired` when it expires;
+`f.cancelSignIn(id)` ends one with `Cancelled`. A code flow needs the OpenURI portal (`ui.connectDesktop`), else
+`NoPortal`; the browser failing to open ends it with `BrowserFailed`. Codes, verifiers, states and tokens are never
+logged: don't log them either.
+
 ## The app's allocator
 
 Requests allocate from other threads, so `Ui`'s allocator must be thread-safe once `f.fetch` is used. std's
@@ -165,3 +225,7 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
 - **With libc linked**, a name lookup can't be interrupted: a cancelled or timed-out request is answered when the
   lookup returns.
 - Answers go to the main window's frames.
+- **Sign-in**: no retries (a device poll that fails on the network ends the sign-in); no OpenID Connect (`nonce`,
+  `id_token`) or RFC 9207 `iss` checks; the loopback listener is IPv4 only; after a loopback redirect the window
+  isn't raised (the browser gives no activation token); the browser's page is in English; a scheme sign-in's portal
+  answers and redirects go to the main window's frames.
