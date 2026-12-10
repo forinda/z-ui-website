@@ -204,8 +204,13 @@ one-line selection, the selection is the query; otherwise the last query is sele
 
 - **Which files:** those ripgrep would search. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, and so is
   your global ignore file, below all of them: git's `core.excludesFile` (from `~/.config/git/config`, `~/.gitconfig`
-  or the repository's `.git/config`), else `~/.config/git/ignore`. Hidden files and binary files are skipped. The files field narrows it: `*.zig` keeps only those, `!vendor` leaves a
-  folder out.
+  or the repository's `.git/config`), else `~/.config/git/ignore`. Hidden files and binary files are skipped, and so
+  are files `.gitattributes` marks `binary`, `-text`, `linguist-generated` or `linguist-vendored`. The files field
+  narrows it: `*.zig` keeps only those, `!vendor` leaves a folder out.
+- **`.gitattributes` elsewhere:** a new line (Enter) gets the file's `eol`, `lf` or `crlf`, else LF; a file marked
+  `binary` or `-text` opens with a warning that editing it may damage it. Each folder's file applies below it, from
+  the repository's top down, and `.git/info/attributes` comes last. Lines swala can't read (negative or quoted
+  patterns, macros, unknown values) are skipped with a warning naming the file and line.
 - **Options:** match case, whole word and regular expressions, as in the find bar.
 - **Results** stream in as worker threads find them, grouped by file, each with its line. Typing starts a new search
   and stops the old one, so the window never waits. Files you have open are searched as you see them, unsaved edits
@@ -380,6 +385,7 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
+- A file's own line endings aren't looked at: a CRLF file with no `eol` in `.gitattributes` gets LF lines.
 - Right-to-left lines over 4096 bytes still place carets by column.
 - Decorations: hints go after the line's end, not between characters (inlay hints wait for text layout). They put
   no marks on the scrollbar, and one tooltip shows at a time, on one line. With line numbers off there are no gutter
