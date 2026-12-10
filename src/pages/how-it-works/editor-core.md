@@ -51,7 +51,7 @@ by a test.
   which colors comments, strings and numbers on the lines shown. If a grammar ever crashes swala, the next start
   colors that language with the lexer too, and says which file to delete to try the grammar again.
 - **Settings** in a `config.json` you can edit while swala runs: font, theme, tab width, line numbers, per language.
-- **Themes:** dark and light built in, or your own theme file, which can style any capture name a grammar uses
+- **Themes** in light and dark pairs, following the desktop's color scheme: dark and light built in, or your own theme files, which can style any capture name a grammar uses
   (`keyword.control.import`) and falls back to its nearest known parent (`keyword`).
 - **On the desktop:** screen readers (Orca) reach the window through zui's AT-SPI bridge; the desktop's high
   contrast, reduced motion, caret blink and double-click time are followed ([below](#on-the-desktop)).
@@ -69,8 +69,8 @@ by a test.
   caret's line and column ("lines 1-7 of 100; line 1, column 1"); the line numbers themselves aren't read, and
   neither is the text yet.
 - **Desktop settings,** through the desktop's portals: high contrast (the window's colors, and the syntax colors raised to 7:1 keeping their hue), reduced motion, caret
-  blink and its pace, and the double-click time. The theme stays the one `config.json` names: swala doesn't switch
-  to the desktop's dark or light style.
+  blink and its pace, and the double-click time. The desktop's light or dark color scheme picks which variant of
+  the theme is drawn, switched while swala runs ([Themes](#themes)).
 - **Started with no file** (the launcher with nothing chosen), swala opens an untitled document. Ctrl+S asks where
   to save it in the desktop's own save dialog (the FileChooser portal); from then on it's that file. Without the
   portal, or when the dialog or the save fails, a bar above the text says why; the text stays. While it has
@@ -95,7 +95,7 @@ optional, and comments and trailing commas are fine:
 ```jsonc
 {
   "font": "JetBrains Mono, monospace", // tried left to right per character
-  "theme": "light", // dark, light, or a theme file (below)
+  "theme": "default", // default (follows the desktop), dark, light, or a theme (below)
   "tab_width": 4, // 1 to 16
   "line_numbers": true,
   "languages": { "markdown": { "tab_width": 2 } },
@@ -104,7 +104,7 @@ optional, and comments and trailing commas are fine:
 ```
 
 - **Saved, applied.** swala notices when the file changes: the tab width and line numbers change at once, the font
-  and theme the next time swala starts.
+  and theme the next time swala starts (the theme's light and dark variants switch with the desktop at once).
 - **Mistakes don't stop it.** A file that isn't valid JSON is reported with its path, line and column, and left out
   whole: at start the layers below it apply, while swala runs the settings in use stay. A wrong value (a tab width
   of 0) is reported by its name, and the value below it kept.
@@ -385,8 +385,22 @@ Piping the selections through a shell command is [swala#53](https://github.com/f
 
 ## Themes
 
-Pick one with `theme` in config.json: `dark` (the default), `light`, or the name of a file in
-`~/.config/swala/themes/` (`$XDG_CONFIG_HOME/swala/themes/` when that's set). `"theme": "mine"` reads `mine.json`:
+A theme has a light and a dark variant, and swala draws the one the desktop's color scheme asks for, switching as it
+changes (dark when the desktop has no preference). Only the colors change: what the highlighters worked out stays.
+
+Pick one with `theme` in config.json:
+
+- `default` (the default): swala's light theme in the light scheme, its dark one in the dark.
+- `dark` or `light`: that one always.
+- a theme's name: `"theme": "mine"` reads `mine-light.json` and `mine-dark.json` from `~/.config/swala/themes/`
+  (`$XDG_CONFIG_HOME/swala/themes/` when that's set). A single `mine.json` serves both, and swala says so once.
+- `{ "light": "paper", "dark": "night" }`: a theme for each.
+
+Themes are also read from `themes/` beside the shipped and the machine's `config.json` (`/usr/share/swala/themes/`,
+`/etc/xdg/swala/themes/`), yours first: a file of yours with the same name replaces theirs, and a file can inherit
+one from another folder. A name swala can't use falls back to `default`'s variant, with a warning.
+
+A theme file:
 
 ```json
 {
@@ -402,6 +416,7 @@ Pick one with `theme` in config.json: `dark` (the default), `light`, or the name
 ```
 
 - `inherits`: `dark`, `light` or another theme file; everything the file doesn't set comes from it.
+- `variant`: `light` or `dark`, which of a pair the file is; left out, it's what it inherits.
 - `palette`: names for colors, usable anywhere a color goes.
 - `ui`: the window's colors: `background`, `surface`, `text`, `text_muted`, `accent`, `caret`, `selection`,
   `selection_unfocused`, `border`, `control`, `control_hover`, `on_accent`, `scrollbar`, `scrollbar_hot`.
@@ -410,7 +425,8 @@ Pick one with `theme` in config.json: `dark` (the default), `light`, or the name
 
 A mistake in the file (a key swala doesn't know, a bad color) is logged with its place, `syntax.string`, and
 left out; the rest still applies. A file that isn't JSON falls back to dark, with a warning. A syntax color that
-reads at less than 4.5:1 on the theme's background (WCAG 1.4.3) is logged with its name, both colors and the ratio.
+reads at less than 4.5:1 on the theme's background (WCAG 1.4.3) is logged with the variant, its name, both colors and
+the ratio: `theme sea (dark): syntax.keyword: #7a2bd9 on #111111 is 2.9:1`.
 
 ## Limits
 
