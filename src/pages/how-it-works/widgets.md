@@ -1304,8 +1304,7 @@ How it works:
   [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
   wheel while dragging); no list of every tab for a crowded strip (AdwTabBar has none either; AdwTabOverview is a
-  separate view); a close and a move landing in one frame keep only the first kind; one click a frame is heard
-  ([#534](https://github.com/forinda/z-ui/issues/534)).
+  separate view); a close and a move landing in one frame keep only the first kind.
 - A menu's scrollbar overlays its items' right ends, as GTK's overlay scrollbars do, and can't be clicked on its track
   to jump.
 - Spinners and indeterminate bars run off the frame clock, not from when they appeared: one may come in mid-turn, and
@@ -1335,7 +1334,7 @@ How it works:
   so a message changed in place isn't announced again.
 - Comboboxes: options are text only (no icons or details beside them); chips aren't focus stops (a removal by the
   keyboard goes through the list or Backspace); which options are picked is found by comparing texts each frame,
-  fine for hundreds; one click a frame is heard ([#534](https://github.com/forinda/z-ui/issues/534)).
+  fine for hundreds.
 - Preference rows are one height: the title and subtitle are a line each, cut with an ellipsis. An entry row's title
   sits beside its field, not inside it as libadwaita's floating title. An expander row is told how many sub-rows it
   has, and holds one level of them. A combo row's menu opens under the whole row, not at its value.
