@@ -71,6 +71,10 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
   to save it in the desktop's own save dialog (the FileChooser portal); from then on it's that file. Without the
   portal, or when the dialog or the save fails, a bar above the text says why; the text stays. While it has
   changes, a project search result doesn't take its place: swala asks you to save it first.
+- **Closing with unsaved changes** (the window's close button, Alt+F4): swala asks "Save Changes?", naming the
+  changed files, those project search opened too. Cancel or Escape keeps the window; Discard closes it; Save saves
+  every changed file (an untitled one through the save dialog) and then closes. A save that fails says why in the
+  bar above the text and the window stays. With nothing unsaved the window closes at once.
 - **Several files** (chosen in a file manager): swala opens the first and a bar above the text names the others,
   which screen readers read as a status. Its close button or Escape in the text closes it.
 - **Window size:** at least 240 by 120 pixels, so the find bar's controls stay inside.
@@ -390,8 +394,7 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
   Syntax colors don't follow high contrast ([forinda/swala#55](https://github.com/forinda/swala/issues/55)).
 - One file at a time: opening several from a file manager opens the first and names the rest in the window
   ([forinda/swala#57](https://github.com/forinda/swala/issues/57)). An untitled document saved under a name keeps
-  the colors it started with (none) until swala starts again, and swala doesn't ask before closing with unsaved
-  changes yet ([forinda/swala#60](https://github.com/forinda/swala/issues/60)).
+  the colors it started with (none) until swala starts again.
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
   preview fills groups from the match's line only.
