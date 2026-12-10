@@ -21,7 +21,7 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="release">
-          <a href="https://github.com/forinda/z-ui/releases">zui v0.3.0</a>
+          <a href="https://github.com/forinda/z-ui/releases">zui v0.5.0</a>
           <span>Linux (Wayland) today. Windows and macOS with v1.0.</span>
         </p>
         <h1 id="hero-title">Native desktop UI, from the window down to the glyph.</h1>
@@ -227,7 +227,9 @@
             <li><a href="/guide/getting-started">Getting started</a></li>
             <li><a href="/design/features">Features and status</a></li>
             <li><a href="https://forinda.github.io/z-ui/">API reference</a></li>
-            <li><a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MPL-2.0)</li>
+            <li>
+              <a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MIT after v0.5.0; v0.5.0 and earlier MPL-2.0)
+            </li>
           </ul>
         </article>
         <article class="project">
@@ -242,7 +244,7 @@
             <li><a href="/how-it-works/editor-core">The editor core</a></li>
             <li><a href="/how-it-works/regex">Its regex engine</a></li>
             <li><a href="https://github.com/forinda/swala/releases">Releases</a> (Linux, x86_64 and aarch64)</li>
-            <li><a href="https://github.com/forinda/swala">forinda/swala</a> (MPL-2.0)</li>
+            <li><a href="https://github.com/forinda/swala">forinda/swala</a> (MIT after v0.1.0; v0.1.0 MPL-2.0)</li>
           </ul>
         </article>
       </div>

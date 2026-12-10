@@ -54,7 +54,7 @@ control beat time-to-market.
   highlighting the visible lines a fraction of one, a parse noticed a cancel within 0.01 ms (cancelling is
   cooperative: the parser checks between steps), and it reads the rope in place. Trees took about 35 times the
   text in memory, so big files will get a size cap and a simple fallback.
-- License: MPL-2.0 (file-level copyleft, notices must be kept, commercial use allowed).
+- License: MIT (notices must be kept, commercial and closed use allowed), from the release after v0.5.0; earlier releases are under MPL-2.0.
 
 ## Approaches considered
 

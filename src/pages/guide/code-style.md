@@ -12,7 +12,7 @@ for a reader who knows Zig but not this layer.
 
 **Files.** In this order:
 
-1. The MPL header (see [License](/guide/contributing#license)).
+1. The license header (see [License](/guide/contributing#license)).
 2. A `//!` header: what the file does, the idea behind it in a few sentences, and a link to the spec it follows
    (Wayland protocol, OpenType table, Unicode annex, RFC).
 3. Imports, then for a struct file `const Name = @This();` and its fields.

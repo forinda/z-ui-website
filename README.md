@@ -79,7 +79,7 @@ behaviour comes with one here, and the two link to each other.
 - **Written content and art** (the pages in `src/pages/` and the images in `public/`) are under
   [Creative Commons Attribution-ShareAlike 4.0](LICENSE-CONTENT).
 
-z-ui itself is under [MPL-2.0](https://github.com/forinda/z-ui/blob/main/LICENSE); code quoted from it on this site
-keeps that license.
+z-ui itself is under [MIT](https://github.com/forinda/z-ui/blob/main/LICENSE) (releases up to v0.5.0 under MPL-2.0);
+code quoted from it on this site keeps that license.
 
 Copyright © 2026 Felix Orinda.

@@ -76,18 +76,16 @@ what `zig fmt` can't check.
 
 - [ ] Tests added or updated, and `zig build test` passes
 - [ ] `zig fmt --check src tools examples test build.zig` is clean
-- [ ] Public declarations have `///` doc comments; new files have a `//!` header and the MPL header
+- [ ] Public declarations have `///` doc comments; new files have a `//!` header and the license header
 - [ ] Docs updated if a design decision changed ([Design](/design), README), with a matching pull request on the
   [website](https://github.com/forinda/z-ui-website) if behaviour changed (see [Writing docs](/guide/writing-docs))
 - [ ] The title reads as a changelog line; `!` and a change file in `.changes/` if it breaks apps
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [Mozilla Public License 2.0](https://github.com/forinda/z-ui/blob/main/LICENSE).
+By contributing, you agree that your contributions are licensed under the [MIT License](https://github.com/forinda/z-ui/blob/main/LICENSE).
 New source files start with:
 
 ```zig
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// SPDX-License-Identifier: MIT
 ```
