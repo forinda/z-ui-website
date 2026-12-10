@@ -251,9 +251,11 @@ for (f.secrets) |a| if (a.id == app.look_up) {
 ```
 
 - A locked keyring is unlocked through the desktop's own prompt; `Dismissed` when the user says no, `Locked` if it
-  stays locked.
-- A look-up's bytes are the frame's only: zui zeroes and frees them when the next frame begins. Copy what you keep
-  and zero the copy when done with it (`std.crypto.secureZero`).
+  stays locked. The prompt shows only once the bus has agreed to tell zui how it ends: if it refuses, the op ends
+  `Failed` with no prompt. The keyring that opened the op leaving the bus while its prompt shows ends it `NoKeyring`;
+  another keyring taking over the name meanwhile doesn't, and every call of an op goes to the keyring that opened it.
+- A look-up's bytes are the frame's only: zui zeroes and frees them when the next frame begins (a rebuild of the
+  same frame too). Copy what you keep and zero the copy when done with it (`std.crypto.secureZero`).
 - Items carry libsecret's attributes, `xdg:schema` (the app id) and `account`, so
   `secret-tool lookup xdg:schema com.example.App account alice` finds them.
 - No keyring service, or no desktop connection (`ui.connectDesktop`), is `NoKeyring`: nothing is kept anywhere else.
