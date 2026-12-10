@@ -29,6 +29,8 @@ window only draws it. Tests, agents and (later) remote collaborators drive the s
 - **Find and replace** (Ctrl+F, Ctrl+H), on a worker thread: typing stays smooth on a 1 GB file (below).
 - **Project search** (Ctrl+Shift+F): every file in the folder, as ripgrep picks them, on worker threads; replace
   across files with a preview ([below](#project-search)).
+- **Decorations:** agents and tools underline ranges (errors, warnings, notes, hints), highlight them, and add a
+  short hint after the line; the message shows on hover and is read with the caret ([below](#decorations)).
 - **Command palette** (Ctrl+Shift+P): type a few letters of a command (`selall` finds `select_all`), see its key,
   press Enter to run it.
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
@@ -117,6 +119,46 @@ with a replacement field.
 
 The same actions are commands (`find`, `find_next`, `replace_all`, ...), so `swala --remote` and `keymap.json`
 reach them too; `open_find` and `open_replace` bind keys to the bar.
+
+## Decorations
+
+Anything driving swala (an agent, a linter, later a language server) can mark ranges of the text. Each source sends
+its whole set at once, as a language server publishes diagnostics: a new `decorate` from the same `source` replaces
+its set, other sources' stay. A decoration has a tone, never a color, so the theme picks it and keeps its contrast,
+in high contrast too:
+
+| Tone | Drawn as |
+|---|---|
+| `error` | a wavy underline in the theme's error color |
+| `warning` | a wavy underline in the warning color |
+| `info` (the default) | a dashed wavy underline in the accent |
+| `hint` | a straight, muted underline |
+| `highlight` | a light warning-colored background behind the text, under find matches and selections |
+
+- **Message:** shown in a tooltip when the pointer rests on the decoration ("Error: expected ';'", the worst one
+  under the pointer, cut to 120 characters), and, with the caret in it, drawn muted after the line and read by
+  screen readers ("error: expected ';'").
+- **F8, Shift+F8** (`next_problem`, `previous_problem`): select the next or previous error, warning or info,
+  wrapping.
+- **Hint:** short muted text after the end of the line (`= 42`).
+- **Gutter:** a line with an error, a warning or an info gets an icon beside its number (the worst one, by shape
+  and color), a button named "Error on line 12: expected ';'"; clicking it selects the decoration.
+- **They follow edits.** Typing before a decoration moves it; typing at its edges doesn't grow it; deleting its text
+  leaves it empty where the text was. A source whose set would take too long to move through a huge edit (a replace
+  of thousands of matches) has it dropped, to send again.
+- **Untrusted.** Ranges are byte offsets, put in order, clamped to the text and moved off the middle of a
+  character. At most 32 sources and 10,000
+  decorations each; messages are cut at 4096 bytes and hints at 256, made valid UTF-8 on one line.
+
+```sh
+swala --remote decorate '{"source": "lint", "items": [
+  {"from": 120, "to": 126, "tone": "error", "message": "expected ';'"},
+  {"from": 300, "to": 300, "tone": "hint", "hint": "= 42"}]}'
+swala --remote clear_decorations '{"source": "lint"}'
+```
+
+Typing on a 1 MB file with 10,000 decorations, each moved by every keystroke, takes a frame about 0.4 ms longer
+than without (release build, 1920×1080).
 
 ## Project search
 
@@ -301,6 +343,9 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
 - Right-to-left lines over 4096 bytes still place carets by column.
+- Decorations: hints go after the line's end, not between characters (inlay hints wait for text layout). They put
+  no marks on the scrollbar, and one tooltip shows at a time, on one line. With line numbers off there are no gutter
+  icons. Decorations aren't tied to a file or a version: they go to the file shown, at the offsets given.
 - Find: selecting every match and replacing all search the whole file at once, which pauses on a huge file.
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
