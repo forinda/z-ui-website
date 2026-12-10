@@ -202,9 +202,18 @@ than without (release build, 1920×1080).
 Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in. With a
 one-line selection, the selection is the query; otherwise the last query is selected, ready to type over.
 
-- **Which files:** those ripgrep would search. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, hidden
-  files and binary files are skipped. The files field narrows it: `*.zig` keeps only those, `!vendor` leaves a
-  folder out.
+- **Which files:** those ripgrep would search, nearly. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, and
+  so is your global ignore file, below all of them: git's `core.excludesFile`, else `$XDG_CONFIG_HOME/git/ignore`.
+  `core.excludesFile` is read as git reads it, from `$XDG_CONFIG_HOME/git/config`, `~/.gitconfig`, then the
+  repository's own `config`, the last one winning; `~/.config` stands in when `XDG_CONFIG_HOME` isn't set. In a
+  linked worktree, the repository's `config` and `info/exclude` are the main repository's. Unlike ripgrep, swala
+  reads `core.excludesFile` from the repository's `config` too, so it can leave out a file ripgrep would search. Hidden files and binary files are skipped, and so
+  are files `.gitattributes` marks `binary`, `-text`, `linguist-generated` or `linguist-vendored`. The files field
+  narrows it: `*.zig` keeps only those, `!vendor` leaves a folder out.
+- **`.gitattributes` elsewhere:** a new line (Enter) gets the file's `eol`, `lf` or `crlf`, else LF; a file marked
+  `binary` or `-text` opens with a warning that editing it may damage it. Each folder's file applies below it, from
+  the repository's top down, and `.git/info/attributes` comes last. Lines swala can't read (negative or quoted
+  patterns, macros, unknown values) are skipped with a warning naming the file and line.
 - **Options:** match case, whole word and regular expressions, as in the find bar.
 - **Results** stream in as worker threads find them, grouped by file, each with its line. Typing starts a new search
   and stops the old one, so the window never waits. Files you have open are searched as you see them, unsaved edits
@@ -380,6 +389,7 @@ reads at less than 4.5:1 on the theme's background (WCAG 1.4.3) is logged with i
 
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
+- A file's own line endings aren't looked at: a CRLF file with no `eol` in `.gitattributes` gets LF lines.
 - Right-to-left lines over 4096 bytes still place carets by column.
 - Decorations: hints go after the line's end, not between characters (inlay hints wait for text layout). They put
   no marks on the scrollbar, and one tooltip shows at a time, on one line. With line numbers off there are no gutter
