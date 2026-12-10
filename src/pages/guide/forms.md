@@ -212,9 +212,12 @@ for (f.fetched) |got| {
   spinner in room kept at the control's end (`textInput`'s `trailing`), and a `status` node ("Checking the
   username…") so screen readers say it. The control is marked busy. `form.pending(path)` and `form.checking()` say
   the same for code; a Send button can be marked busy too (`w.button`'s `busy`, not drawn).
-- `submit` starts the checks that didn't run (fields set by code) and gives false while any waits; press Send again once
-  they're answered. `next` waits for the step's checks and moves on inside `answer` once they all pass, or stays with
-  the errors shown; `back`, `go` or an edit drop the move. `reset` forgets every check.
+- `submit` starts the checks that didn't run (fields set by code) and gives false while any waits; an answer doesn't
+  send the form, so press Send again once they're answered. `next` waits for the step's checks and moves on once they
+  all pass (inside `answer`, or at the next frame when the answer comes in a frame with input, so that input lands on
+  the step it was typed in first), or stays with the errors shown; a `back` or `go` in a later frame, or an edit to
+  any of the step's checked values, drops the move. `reset` forgets every check.
+- A delayed check that can't start (`start` failing) asks a frame, so its error shows without waiting for input.
 
 The `form` example checks a username against a stand-in server that answers after 600 ms.
 
@@ -352,10 +355,11 @@ after a submit, and a server's always).
 
 A step whose fields have [async checks](#async-checks) waits for them: `next` gives false and starts what isn't
 checked, the step's progress is `busy` (the indicator tells screen readers), and the step moves on inside `answer` once
-they all pass (one move, even with another Next in that frame). An invalid or failed answer stays on the step with its
+they all pass (one move, even with another Next in that frame; at the next frame when the answer comes with input).
+An invalid or failed answer stays on the step with its
 error shown, its field focused if focus is still where the Next left it; the step indicator describes a waiting step
-"Checking". `back`, `go` or an
-edit drop the waiting move. `nextOnEnter` works the same way.
+"Checking". A `back` or `go` in a later frame (one in the Next's own frame is a second move, which does nothing) or
+an edit drops the waiting move. `nextOnEnter` works the same way.
 
 ### The step indicator
 
