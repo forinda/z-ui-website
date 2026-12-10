@@ -120,12 +120,38 @@ zig build bench > results.jsonl      # keep the numbers
   `Ui.last_frame`), with the file's lines already counted.
 - **Warm-up runs, then samples.** Each benchmark reports the median of its samples (one slow run moves it
   little), the fastest and slowest, and the spread: how much the samples agree.
-- **One JSON line per result** on stdout (`name`, `metric`, `value`, `unit`, `runs`, `min`, `max`, `spread`), a table
-  on stderr. Budgets in CI will read the JSON.
+- **One JSON line per result** on stdout (`name`, `metric`, `value`, `unit`, `runs`, `min`, `max`, `spread`,
+  `allocs`, `peak_kb`), a table on stderr.
+- **Memory is counted:** everything the benchmarks allocate goes through a counting allocator, so each result has its
+  allocations per operation and its peak heap in KiB.
 - **Inputs are generated:** text files of 1 MB, 100 MB and 1 GB, and a tree of 5,000 files, kept in
   `.zig-cache/bench` so later runs skip making them.
 - **Each benchmark checks it did its work:** characters typed, pages scrolled, every file of the tree found. A
   benchmark that measures nothing fails instead.
+
+### swala's budgets in CI
+
+The CI job `bench` (ubuntu-latest) runs `zig build bench -- --check src/bench/budgets.zon` and fails past any
+budget, naming it ([swala#27](https://github.com/forinda/swala/issues/27)). Each benchmark has a budget for its best
+sample, its allocations per operation and its peak heap, held as tightly as the number is steady on a shared runner:
+
+- **Allocations and peak heap are close:** a quarter over what was measured (the peak rounded up to 64 KiB). They're
+  counted, not timed, so they barely move between machines: 4 threads or 12 changed only a few allocations in a start
+  or a project search. Find allocates nothing, so its budget is 0.
+- **Times are wide:** the fastest sample within 10 times a desktop's, throughput's best within a tenth. Noise only
+  makes a run slower, so the best of several samples is the steadiest a loaded runner gives; the margin catches a step
+  change (an O(n²), a cache that stopped hitting), not a few percent. The warm start's own 31 ms (see
+  [the budget](#the-budget)) is checked on a desktop; CI holds it, like every time, to 10 times its fastest run there.
+- **Bytes held** (`memory_*`, one exact count) are a quarter over, like memory.
+- **The file stays in step:** a benchmark without a budget fails the check, and so does a budget for a benchmark
+  that's gone; `zig build test` checks the file names every benchmark of a full run. A startup's phases are parts of
+  a budgeted whole and need none.
+- **Every number beside its budget** goes into the job summary (`--summary`, a Markdown table); the JSON and the table
+  are kept as the `bench` artifact.
+
+A change that moves a number past its budget on purpose changes `budgets.zon` in the same pull request:
+`zig build bench -- --propose` prints budgets for the numbers just measured. Instruction counts aren't gated yet:
+shared runners often refuse `perf_event_open`.
 
 ### What's measured
 
@@ -163,8 +189,8 @@ The time from `main` to the first frame shown with a file open
 #### The budget
 
 **31 ms warm, cold reported**, for a 1 MB file in the headless benchmark (`startup_warm_1MB`): the first
-measurement, 63.4 ms on an AMD Ryzen 5 5600G (12 threads), halved, rounded down. Today's warm start is 19.7 ms. Not gated in CI until swala's budgets are
-([swala#27](https://github.com/forinda/swala/issues/27)).
+measurement, 63.4 ms on an AMD Ryzen 5 5600G (12 threads), halved, rounded down. Today's warm start is 19.7 ms. In CI it's held with the
+other times ([swala's budgets in CI](#swalas-budgets-in-ci)).
 
 Two cuts got there, each landed for the phase it showed in:
 
