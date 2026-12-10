@@ -618,6 +618,15 @@ formatter. The swatches are a [focus group](#focus-groups): a radio group, one T
 `w.ColorSwatch`, named by its `name` ("Red"), else its hex; the chosen one is ringed in the text and surface colours,
 so the mark shows on white and on black. The picker is named by `.label`, "Color" when there is none.
 
+Where the desktop can pick colors from the screen (the Screenshot portal's `PickColor`:
+[Picking a color from the screen](/how-it-works/dbus#picking-a-color-from-the-screen)), an eyedropper button
+(Lucide's pipette, named and tooltipped "Pick Color From Screen") follows the field. It asks the desktop's own
+picker; the colour picked comes in a later frame and is set before that frame's edits, opacity kept. Cancelled or
+failed, nothing changes; a disabled picker drops it. The button's description is the colour, so a screen reader on
+it hears the colour picked, and it is busy while a pick is on its way. In a color button the desktop's picker
+usually closes the popup; the pick then opens it again as it was, the focus on the eyedropper, and Escape still
+puts back the colour it first opened with.
+
 A color button is a button with `has_popup`; its colour is its description ("#3584e4"). A click, Space or Enter
 opens the picker in a popup under it with saturation focused. The popup is a dialog: Tab and Shift+Tab stay inside it
 and wrap. Escape closes it and puts back the colour it opened with; a press outside closes it and keeps the changes.
@@ -1279,8 +1288,8 @@ How it works:
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
   longer grow with the window.
 - Sliders and progress bars are horizontal only.
-- Color pickers: no eyedropper yet ([#569](https://github.com/forinda/z-ui/issues/569), the Screenshot portal's
-  `PickColor`), no OKLCH or HSL fields, no undo inside an open popup but Escape, and the swatches are the app's: the user can't add or keep any. The area is
+- Color pickers: the eyedropper only in the main window, and only on Linux with the Screenshot portal; no OKLCH or
+  HSL fields, no undo inside an open popup but Escape, and the swatches are the app's: the user can't add or keep any. The area is
   sampled 64 × 64, so between samples it is within 3 levels of the exact colour. Swatches sit in one row; those past
   its width aren't shown.
 - Date and time pickers: English names, ISO text and weeks from Monday until locales

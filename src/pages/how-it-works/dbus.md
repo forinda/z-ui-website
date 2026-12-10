@@ -136,6 +136,30 @@ gets paths under the document portal (`/run/user/<uid>/doc/…`), which are loca
 one unless `multiple`. An answer with nothing left is `failed`, and so is one that arrives when there is no memory to
 keep its paths: a dialog is never left without an answer.
 
+## Picking a color from the screen
+
+The color picker's eyedropper ([Color pickers](/how-it-works/widgets#color-pickers)) asks the desktop's own picker
+through `org.freedesktop.portal.Screenshot`'s `PickColor`: the desktop takes the pointer, the user clicks anywhere on
+screen, and the color comes back. An app can do the same from a frame:
+
+```zig
+if (try f.canPickColor() and pick_clicked) app.pick_id = try f.pickColor();
+for (f.picked_colors) |p| if (p.id == app.pick_id) switch (p.result) {
+    .picked => app.ink = p.color, // opaque
+    .cancelled, .failed => {},
+};
+```
+
+`canPickColor` is false until the portal says it can: the first call asks for the Screenshot interface's `version`
+(`Properties.Get`, nothing waited for), and its answer brings a frame; version 2 or later can pick. No portal, an
+older one, an error or a reply of another type: false, logged at info, and not asked again. Only the main window's
+frames hear picks, so `canPickColor` is false and `pickColor` `error.NoPortal` in other windows.
+
+**How it works.** As for a file dialog: the match rule for `Request.Response` first, then `PickColor` with no
+options, whose reply names the Request object; its `Response` (0 picked, 1 cancelled, else failed) is taken only from
+the portal that answered, on that path. **The answer is untrusted:** `color` must be a `(ddd)` of finite numbers in 0
+to 1, or the pick failed.
+
 ## Keeping awake
 
 While an app works (a build, an export, a video playing) it can keep the screen on and the computer from suspending,
@@ -375,6 +399,7 @@ frames.
 - [OpenURI portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.OpenURI.html) and
   [Request](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Request.html)
 - [FileChooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html)
+- [Screenshot portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html)
 - [Inhibit portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)
 - [Notification portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Notification.html)
   and the [Desktop Notifications specification](https://specifications.freedesktop.org/notification-spec/latest/)
@@ -398,6 +423,9 @@ frames.
   behind it. No `choices` (extra checkboxes and combos), `current_filter` or `current_file`, and the filter the
   user picked isn't reported. Only local files: a remote location the dialog offers comes back without a path and
   is left out. Checked against a fake portal only; the live dialog on GNOME and KDE is still to be checked by hand.
+- Picking a color: the `version` is the portal frontend's, so a backend without `PickColor` (some wlroots setups)
+  still offers it, and every pick fails. The picker isn't tied to the window (no `parent_window`). Other windows
+  than the main one can't pick. Checked against a fake portal only; GNOME and KDE are still to be checked by hand.
 - Keeping awake: the portal only. A desktop whose portal has no Inhibit (wlroots' `xdg-desktop-portal-wlr`) holds
   nothing; Wayland's `idle-inhibit-unstable-v1` on the window would cover idle there while the window shows. A new
   reason with the same flags isn't sent.
