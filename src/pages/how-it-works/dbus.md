@@ -252,6 +252,53 @@ name, which is also a valid D-Bus name.
 - **Anything else** (no session bus, an id that isn't one, a running instance that doesn't answer within 2 s):
   `first`, logged at info. The app runs as an instance of its own.
 
+### URL schemes
+
+A sign-in that comes back as `com.example.app:/callback`, or a link that opens the app at a place, needs the desktop
+to launch the app with the URL and the running copy to receive it. The app declares the schemes it handles before
+`singleInstance`:
+
+```zig
+ui.url_schemes = &.{"com.example.App"}; // reverse DNS names you control (RFC 8252 §7.1)
+if (try ui.singleInstance(init.environ_map, "com.example.App", args) == .handed_off) return;
+// A first launch's own argv: a URI of the app's scheme, or a file?
+for (args) |a| if (zui.portal.application.isAppUri(a, ui.url_schemes)) try app.go(a) else try app.open(a);
+
+// In build: a later launch's URI comes in `files` as it was sent.
+for (f.activations) |a| if (a.kind == .open) for (a.files) |x| {
+    if (x[0] == '/') try app.open(x) else try app.go(x); // a path starts with `/`, a URI never does
+};
+```
+
+A scheme is declared only in reverse DNS form (a dot, RFC 3986's scheme characters: letters, digits, `+`, `-`,
+`.`): `vscode:` style names without a dot are ignored, logged at warn. Matching ignores case, and the app receives
+the scheme in lowercase (RFC 3986's canonical form: `com.example.app:/cb`), the rest as it came. A second launch
+passes an argument with a declared scheme on as it is instead of making it a file path (one with a space or a control
+character is dropped, never made a path, and not logged: it may carry a code), and the running app keeps such a URI
+from `Open` (at most 4096 bytes, no control characters or spaces, UTF-8); every other scheme is still left out. `f.openUri` still refuses app schemes: the app receives them, it doesn't open them.
+
+The desktop finds the app for a scheme through its `.desktop` file, named after the app id
+(`~/.local/share/applications/com.example.App.desktop`):
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Example
+Exec=example %U
+MimeType=x-scheme-handler/com.example.app;
+```
+
+Write the MIME type in lowercase: desktop tools lowercase it. Then register it and try it:
+
+```sh
+update-desktop-database ~/.local/share/applications
+xdg-mime default com.example.App.desktop x-scheme-handler/com.example.app
+xdg-open 'com.example.App:/x'   # the running app hears it in f.activations
+```
+
+Any app can register the same scheme (RFC 8252 §8.6), so what comes with one is untrusted: check it as you would any
+input (a sign-in checks its `state`).
+
 **Coming to the front.** The launcher (the dash, a file manager) gives a new process an xdg-activation token in
 `XDG_ACTIVATION_TOKEN`. The second launch passes it on as the `activation-token` platform data, and `run` hands it
 to the window (`xdg_activation_v1.activate` with the window's surface), so the compositor may raise and focus it.
@@ -359,7 +406,8 @@ frames.
   escaped as markup for every server, so one without `body-markup` may show `&amp;`. At most 32 live notifications
   have their actions heard (the oldest is forgotten past that), and 32 actions wait between frames. A Snap talks to
   the notification server, like a host app.
-- Single instance: Linux only. The activation token is only the launcher's (`XDG_ACTIVATION_TOKEN`); a second launch
+- Single instance: Linux only. URL schemes in reverse DNS form only; a first launch's own URL is the app's to read
+  from its argv (`isAppUri`), not put in `f.activations`. The activation token is only the launcher's (`XDG_ACTIVATION_TOKEN`); a second launch
   from a terminal has none, so the running window may not come to the front.
   An action's parameter is kept only when it is one string. A running instance that hangs makes a second launch
   wait 2 s, then run on its own.

@@ -176,6 +176,51 @@ form keeps a copy of them, `sent`, until `finish`): an error at a value edited s
 fix typed while the answer was on its way isn't marked wrong. A path that leads nowhere (a field the struct doesn't
 have) stays until the next `setErrors` or `reset`; one about the whole form goes when anything changes.
 
+## Async checks
+
+Some checks need an answer from elsewhere: is the username taken? An async rule names the path and a function that
+starts the check (an [`f.fetch`](/guide/network), say) and gives its id. The answer comes back through `form.answer`:
+
+```zig
+const async_rules = [_]F.AsyncRule{
+    F.asyncRule("username", askServer, "Couldn't check the username. Try again."),
+};
+var form = try F.init(gpa, .{}, .{ .rules = &rules, .async_rules = &async_rules, .ctx = app });
+
+fn askServer(ctx: ?*anyopaque, f: *zui.Ui.Frame, name: []const u8) anyerror!u32 {
+    const app: *App = @ptrCast(@alignCast(ctx.?));
+    return f.fetch(.{ .url = try app.availableUrl(f.arena, name) }); // the fetch's id
+}
+
+// each frame: the fetches' answers (an id that isn't a check's gives false)
+for (f.fetched) |got| {
+    const ans: F.AsyncAnswer = if (got.result) |r|
+        if (r.ok()) .ok else if (r.status == 409) .{ .invalid = "That username is taken." } else .failed
+    else |_| .failed;
+    _ = try form.answer(f, got.id, ans);
+}
+```
+
+- A check starts only once the path's own rules pass and the value isn't empty, and only for an edit: as soon as the
+  field is left, or 300 ms (`zui.form.check_delay_ms`) after the last keystroke while it has focus.
+- **The latest wins.** An answer for an older check, or for a value edited since, is dropped (`answer` gives false),
+  and the value as it is now is checked in turn.
+- `.invalid` is the field's error, shown like a rule's. `.failed` (no network, a server error, or `start` returning an
+  error) shows the rule's `failed_message` at the field the same way: a check that couldn't run never passes.
+  `submit` and `next` ask again.
+- While a check is on its way (not during the 300 ms after typing), the field's `Bound.pending` is true: draw a
+  spinner in room kept at the control's end (`textInput`'s `trailing`), and a `status` node ("Checking the
+  username…") so screen readers say it. The control is marked busy. `form.pending(path)` and `form.checking()` say
+  the same for code; a Send button can be marked busy too (`w.button`'s `busy`, not drawn).
+- `submit` starts the checks that didn't run (fields set by code) and gives false while any waits; an answer doesn't
+  send the form, so press Send again once they're answered. `next` waits for the step's checks and moves on once they
+  all pass (inside `answer`, or at the next frame when the answer comes in a frame with input, so that input lands on
+  the step it was typed in first), or stays with the errors shown; a `back` or `go` in a later frame, or an edit to
+  any of the step's checked values, drops the move. `reset` forgets every check.
+- A delayed check that can't start (`start` failing) asks a frame, so its error shows without waiting for input.
+
+The `form` example checks a username against a stand-in server that answers after 600 ms.
+
 ## Which error a field shows
 
 Every error is kept (`form.errors(f)`), and a field shows its path's first, by source:
@@ -308,14 +353,13 @@ after a submit, and a server's always).
 
 ### A check that asks a server
 
-Some steps need an answer from a server before moving on: a username taken, a payment made. zui has no async checks
-yet ([E36](https://github.com/forinda/z-ui/issues/515)). Until then, ask before calling `next`, and when the answer
-comes, either call `next` or give the error with `setErrors`. A server's error at a step's path stops that step's
-Next, and it clears once the value changes.
-
-On such a step, don't call `nextOnEnter`: it calls `next` at once. Start the same request from Enter (a text field's
-`submitted`) as from the Next button, and while it's on its way, move on with neither. Keep the value you sent: when
-the answer comes and the field holds something else, don't move on with it; ask again for what it holds now.
+A step whose fields have [async checks](#async-checks) waits for them: `next` gives false and starts what isn't
+checked, the step's progress is `busy` (the indicator tells screen readers), and the step moves on inside `answer` once
+they all pass (one move, even with another Next in that frame; at the next frame when the answer comes with input).
+An invalid or failed answer stays on the step with its
+error shown, its field focused if focus is still where the Next left it; the step indicator describes a waiting step
+"Checking". A `back` or `go` in a later frame (one in the Next's own frame is a second move, which does nothing) or
+an edit drops the waiting move. `nextOnEnter` works the same way.
 
 ### The step indicator
 
@@ -388,9 +432,13 @@ pub fn Form(comptime T: type) type
 | `back(f)`, `go(f, id)` | move without checking; true when they moved |
 | `nextOnEnter(f)` | Enter pressed this frame means Next; true when it moved on |
 | `steps(f)` | the visible steps' progress (`zui.form.StepProgress`) |
+| `F.asyncRule(path, start, failed_message)` | a check that asks elsewhere for the value at `path` (one value, no `[]`) |
+| `answer(f, id, answer)` | check `id`'s answer: `.ok`, `.invalid` (a message) or `.failed`; false when dropped |
+| `pending(path)`, `checking()` | a check of `path`, or any, waits to start or for its answer |
 
 **Options** (`F.Options`): `rules` (`[]const F.PathRules`), `checks` (`[]const F.Check`), `show` (`.blur`), `steps`
-(`[]const F.Step`, at most `zui.form.max_steps`, 64).
+(`[]const F.Step`, at most `zui.form.max_steps`, 64), `async_rules` (`[]const F.AsyncRule`), `ctx` (given to
+each async rule's `start`).
 
 **Step indicator** (`w.stepIndicator(f, src, rect, form, options)`): options `style`, `key`, `label` (the list's
 name, "Steps").
@@ -413,6 +461,7 @@ label beside the control, in a grid's label column).
 - **Steps are skipped, not branched**: a step shows or doesn't; there are no paths that lead to different steps.
 - **At most 64 steps.** Every earlier step of the indicator is a Tab stop of its own, and the indicator is a row only
   (no sidebar yet); a title too long for its share ends in an ellipsis.
-- **Not yet:** checks that wait for a server (E36; see [A check that asks a server](#a-check-that-asks-a-server)),
-  widgets chosen by a value's type, and data whose shape is known only at run time (zod's `safeParse` on unknown
+- **An async rule checks one value**, not every row's (`"lines[].sku"`).
+- **A Send refused while a check waits isn't remembered**: it's pressed again once the check is answered.
+- **Not yet:** widgets chosen by a value's type, and data whose shape is known only at run time (zod's `safeParse` on unknown
   data).
