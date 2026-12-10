@@ -171,9 +171,12 @@ if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" }
 ```
 
 - **Tooltips:** a short text below a widget once the pointer has rested on it, or Tab has focused it, for half a
-  second. A press, moving on, or a popup opened over the widget hides it. Escape alone (not with Shift, Ctrl, Alt or Super) hides it too, shown by the pointer
+  second. A press, moving on, or a popup opened over the widget hides it. Shown by the pointer, it is hoverable: the
+  pointer may leave the widget for the tooltip, across the gap between them, and it stays (someone reading a long one
+  under a screen magnifier). There its box takes the hover and clicks from what lies beneath; a press or the wheel on it
+  hides it. Shown by the focus alone, it takes nothing and goes with the focus. Escape alone (not with Shift, Ctrl, Alt or Super) hides it too, shown by the pointer
   or the focus, without moving either ([WCAG 2.2's Content on Hover or Focus, 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)): it stays hidden until
-  whatever showed it ends: the pointer leaving the widget and, if the focus showed it too, the focus moving, and Tab back to the widget shows it again. A tooltip takes the key
+  whatever showed it ends: the pointer leaving the widget (and the tooltip) and, if the focus showed it too, the focus moving, and Tab back to the widget shows it again. A tooltip takes the key
   only when its own widget has the focus (a dialog it's in stays open; the next Escape closes it); shown by the
   pointer over another widget, it hides and the key goes on to the focused one (a field, a popup, a dialog), as GTK
   and Qt pass a key on. With no tooltip showing, Escape goes to the focused widget as always. The text also
@@ -1260,8 +1263,9 @@ How it works:
 - Find bars: the bar is a group, not ARIA's search landmark (zui has no such role yet); Escape on a toggle whose
   tooltip shows closes the bar rather than only the tooltip; no history of past queries (VS Code's Up and Down in the
   field).
-- Tooltips: moving the pointer from the widget onto its tooltip hides it ([WCAG 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)'s "hoverable" isn't met
-  yet); a tooltip found by its rect (no `.widget`) on a disabled widget shows by the pointer's place and describes
+- Tooltips: the gap to a tooltip is bridged by its rows, not a grace time, so a pointer leaving the widget sideways
+  before heading down hides it; the wheel on a tooltip hides it, its first notch spent there; a press on a tooltip
+  reaching past a popup it's in closes the popup; a tooltip found by its rect (no `.widget`) on a disabled widget shows by the pointer's place and describes
   nothing.
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
