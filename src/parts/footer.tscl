@@ -38,9 +38,8 @@
     </nav>
   </div>
   <p class="zfoot-legal">
-    <a href="https://github.com/forinda/z-ui">z-ui</a> by Felix Orinda. Site pages and art:
-    <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Site code:
-    <a href="https://github.com/forinda/z-ui-website/blob/main/LICENSE">GNU AGPL v3.0 or later</a>. z-ui itself:
+    <a href="https://github.com/forinda/z-ui">z-ui</a> by Felix Orinda. This site:
+    <a href="https://github.com/forinda/z-ui-website/blob/main/LICENSE">MIT</a>. z-ui itself:
     <a href="https://github.com/forinda/z-ui/blob/main/LICENSE">MIT</a>.
   </p>
 </footer>
