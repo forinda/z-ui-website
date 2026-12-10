@@ -272,6 +272,7 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
   answers and redirects go to the main window's frames.
 - **Secrets**: the Secret Service only; the Secret portal isn't used yet, so a Flatpak without
   `--talk-name=org.freedesktop.secrets` gets `NoKeyring`. The session is "plain": the secret crosses the session bus
-  in clear (only the same user can read it there). A keyring without a default collection is `NoKeyring`. An op
+  in clear (only the same user can read it there). A keyring without a default collection is `NoKeyring`. A store goes to the default collection; with the same key in another collection too (KeePassXC with several
+  databases), a look-up may read that one. An op
   waits as long as the keyring or its prompt does: no timeout, no cancel. The prompt isn't tied to the app's window.
   Copies left in buffers that grew aren't zeroed, and memory isn't kept from swap.
