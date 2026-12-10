@@ -243,6 +243,7 @@
           <ul>
             <li><a href="/how-it-works/editor-core">The editor core</a></li>
             <li><a href="/how-it-works/regex">Its regex engine</a></li>
+            <li><a href="https://github.com/forinda/swala#readme">Install and use it</a>: the README</li>
             <li><a href="https://github.com/forinda/swala/releases">Releases</a> (Linux, x86_64 and aarch64)</li>
             <li><a href="https://github.com/forinda/swala">forinda/swala</a> (MIT after v0.1.0; v0.1.0 MPL-2.0)</li>
           </ul>

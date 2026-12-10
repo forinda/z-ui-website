@@ -17,7 +17,8 @@ still change between 0.x releases, and the changelog says how. Progress is track
 :::
 
 This repository holds the framework (`zui`, `src/ui/`) and its examples. swala, the editor, lives in its own:
-[forinda/swala](https://github.com/forinda/swala).
+[forinda/swala](https://github.com/forinda/swala), whose [README](https://github.com/forinda/swala#readme) says how
+to install, use, configure and build it.
 
 ## Build
 
