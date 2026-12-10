@@ -271,10 +271,11 @@ for (f.activations) |a| if (a.kind == .open) for (a.files) |x| {
 ```
 
 A scheme is declared only in reverse DNS form (a dot, RFC 3986's scheme characters: letters, digits, `+`, `-`,
-`.`): `vscode:` style names without a dot are ignored, logged at warn. Matching ignores case. A second launch passes
-an argument with a declared scheme on as it is instead of making it a file path, and the running app keeps such a URI
-from `Open` as it came (at most 4096 bytes, no control characters or spaces, UTF-8); every other scheme is still left
-out. `f.openUri` still refuses app schemes: the app receives them, it doesn't open them.
+`.`): `vscode:` style names without a dot are ignored, logged at warn. Matching ignores case, and the app receives
+the scheme in lowercase (RFC 3986's canonical form: `com.example.app:/cb`), the rest as it came. A second launch
+passes an argument with a declared scheme on as it is instead of making it a file path (one with a space or a control
+character is dropped, never made a path, and not logged: it may carry a code), and the running app keeps such a URI
+from `Open` (at most 4096 bytes, no control characters or spaces, UTF-8); every other scheme is still left out. `f.openUri` still refuses app schemes: the app receives them, it doesn't open them.
 
 The desktop finds the app for a scheme through its `.desktop` file, named after the app id
 (`~/.local/share/applications/com.example.App.desktop`):
