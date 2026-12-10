@@ -187,6 +187,94 @@ swala --remote project_results   # {"done": false, ...}: still searching, ask ag
 swala --remote project_results   # {"done": true, "searched": 412, "more": 0, "matches": [...]}
 ```
 
+## Language servers
+
+swala runs a [language server](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)
+for the files you open, one per language, and shows what it says:
+
+- Errors, warnings and infos are underlined in the text and marked in the gutter; F8 and Shift+F8 go from one to the
+  next. They follow your typing until the server sends new ones.
+- F12 goes to the definition of what's at the caret, in this file or another (opened).
+- The pointer resting on a name shows the first line of what the server says about it, by the name; Ctrl+K Ctrl+I
+  shows all of it in a popup at the caret (again: the keys go into it, to select and copy; Escape closes it).
+- Ctrl+Shift+M shows the problems of every open file in a panel below the text, from servers and from agents
+  (`decorate`); Enter or a click goes to one.
+- While a server starts, F12 and Ctrl+K Ctrl+I say so; a definition that comes after you moved on is said, not
+  gone to.
+
+Zig files get `zls` when it's on your `PATH`. Other languages are set in `config.json` under `language_servers`, by
+LSP language id: the command, and which files it takes (`file_types`, as in config.json's own `file_types`; without
+it, the files swala knows to be that language). `null` turns a language's server off, the built-in `zls` too. A server runs with your rights and may run the
+project's own code (`zls` builds its `build.zig` to find packages), so turn it off before opening a folder you don't
+trust:
+
+```json
+{
+  "language_servers": {
+    "rust": { "command": ["rust-analyzer"], "file_types": [".rs"] },
+    "typescript": { "command": ["typescript-language-server", "--stdio"], "file_types": [".ts", ".tsx"] },
+    "zig": null
+  }
+}
+```
+
+The commands are `go_to_definition`, `show_hover`, `toggle_problems` and `problems`, which lists the problems as
+JSON (path, line and column from 1, columns in characters, severity, message, source):
+
+```sh
+swala --remote problems   # [{"path":"src/a.zig","line":3,"column":12,"severity":"error","message":"expected ';'","source":"lsp:zig"}]
+```
+
+What a server sends is read with limits, so a broken or hostile one can't take swala down: messages over 16 MiB,
+bad framing or JSON end it, as does a server that stops reading what swala sends. A server that stops is started
+again after 1, 2, 4… up to 60 seconds; after five stops in three minutes it stays off until swala starts again. Its
+standard error goes to swala's.
+
+## Selection commands
+
+Commands that work on every selection at once, as Kakoune's and Helix's do. Run them from the palette
+(Ctrl+Shift+P), a key, or `swala --remote`. Each is one undo step, works at any number of carets, and says what it
+did ("Replaced 41", "Upper-cased 3", "2 selections, now 30") in a toast; one that would leave no selection, or too many, changes
+nothing and says why.
+
+- **Patterns:** select the matches inside the selections, split them at the matches, keep or drop the selections
+  that match. Patterns are case-sensitive regular expressions; left empty, they mean the find bar's query. Matching
+  stops at a selection's end, but sees the text before it, so `\b` and `^` work.
+- **Replace in selections** with `$1` and `${name}` groups, as find's replacements do. While you type, the prompt
+  counts what it would replace.
+- **Text:** upper, lower and title case, trim whitespace.
+- **Order:** sort (bytes, or by a leading number), unique, reverse, rotate.
+- **Layout:** split into lines, align (pad each line's carets to the same column), number (start, step, width).
+- **One selection** works on its lines: sort, unique and reverse reorder them.
+
+| Keys | Does |
+|---|---|
+| Ctrl+K S | select matches (asks for the pattern) |
+| Ctrl+K Shift+S | split selections at a pattern |
+| Shift+Alt+I | split selections into lines |
+| Ctrl+K K, Ctrl+K Shift+K | keep, drop the selections that match |
+| Ctrl+K R | replace in selections (pattern, then replacement) |
+| Ctrl+K U, Ctrl+K L, Ctrl+K T | upper, lower, title case |
+
+The prompt's field says what it does ("Keep selections matching") and starts with the last pattern, selected. Enter
+or the button runs it (in a replace's pattern, Enter moves on to the replacement) and Escape closes. A pattern that
+doesn't compile, or none with no find query, says why under the field when you press Enter, not while you type.
+A replace counts what it would change, with the first change ("Would replace 2: a to _"), unless the selections hold
+more than 4 MB. A key bound in `keymap.json` with a pattern runs at once:
+`"alt+d": { "select_matches": { "pattern": "\\d+" } }`.
+
+Agents get each command with its arguments and an answer saying what it did. `preview` lists the edits a replace
+would make (at most 100) without making them:
+
+```sh
+swala --remote split_lines
+# {"selections_before":1,"selections":30,"changed":0,"text":"1 selection, now 30"}
+swala --remote replace_in_selections '{"pattern": "(\\w+)=(\\d+)", "with": "$2=$1", "preview": true}'
+# {..., "changed":2, "text":"Would replace 2", "preview":[{"from":0,"to":3,"old":"a=1","new":"1=a"}, ...]}
+```
+
+Piping the selections through a shell command is [swala#53](https://github.com/forinda/swala/issues/53).
+
 ## Key bindings
 
 `keymap.json`, beside `config.json`, changes the default keys: name the keys, then what they do.
@@ -208,6 +296,7 @@ swala --remote project_results   # {"done": true, "searched": 412, "more": 0, "m
 - A binding swala can't use (keys it doesn't know, a command that doesn't exist, wrong arguments) is reported and
   left out; the rest still apply. So is a binding that could never run: with `ctrl+k ctrl+c` bound, `ctrl+k` alone
   waits for the next key.
+  The defaults bind `ctrl+k ctrl+i` (`show_hover`), so a plain `ctrl+k` of yours needs `"ctrl+k ctrl+i": null` too.
 
 ## Themes
 
@@ -255,6 +344,9 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
   preview fills groups from the match's line only.
   Scrollbar marks are placed by byte, so they drift on files whose lines differ much in length.
+- Language servers: Linux only, at most 8 at once, one workspace folder (where swala was started). Files over
+  16 MiB aren't sent to them. Hover text shows as the server wrote it (Markdown's marks too), and the tooltip shows
+  its first line only. No completion, rename or code actions yet.
 - Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
   plain. Colors come from the theme, but its bold and italic aren't drawn yet, and lines with
   right-to-left text are drawn plain.
