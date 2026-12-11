@@ -499,19 +499,23 @@ the ratio: `theme sea (dark): syntax.keyword: #7a2bd9 on #111111 is 2.9:1`.
 swala reads git repositories itself ([swala#20](https://github.com/forinda/swala/issues/20)), with no libgit2 and
 without running `git`:
 
-- **Finding one:** from a folder, the nearest `.git` at or above it. It can be a folder, or a file saying
-  `gitdir: <path>`, as linked worktrees and submodules have. A worktree's `commondir` names the repository that
+- **Finding one:** from a folder, the nearest `.git` at or above it. It can be a folder with a `HEAD` and an
+  `objects` folder, or a file saying `gitdir: <path>`, as linked worktrees and submodules have. A worktree's `commondir` names the repository that
   holds its objects and branches.
 - **Refs:** HEAD and branches, loose files over `packed-refs`, symbolic refs followed five deep, as git does. A
-  ref's name is checked before any file is opened, so a hostile `HEAD` can't point outside the repository.
+  ref's name is checked before any file is opened, so a hostile `HEAD` can't name a path outside the repository.
+  A ref file that is itself a link is followed, as git follows it.
 - **Objects:** from packs first, through their `.idx` files (version 2), then loose files. A delta is followed
   back to its base and applied up again. Bases met on the way are kept in a small cache, as git keeps them, since
-  neighbouring objects share them. Packs are mapped, not read.
+  neighbouring objects share them. Packs are mapped rather than read, except on Windows
+  or past 64 packs, where they are read whole.
 - **The index:** versions 2, 3 and 4, with version 4's compressed paths and the extended flags.
 
-Everything is read as untrusted: lengths and offsets are checked, and a damaged file is an error, never a crash.
-The tests read a repository made by git and hash every object back to its id. They also flip every byte of packs,
-indexes and deltas.
+Everything is read as untrusted: lengths and offsets are checked, each pack entry's zlib checksum and the index's
+SHA-1 too, so damage there is an error, never a crash or wrong bytes. A pack's own SHA-1 isn't checked, and objects
+aren't hashed back to their ids as they are read, which git doesn't do either. The tests read a repository made by
+git and hash every object back to its id. They also flip bytes of packs, indexes and deltas, and every object read
+from a damaged pack is either an error or hashes to its id.
 
 **Speed.** The bar is git itself. Reading HEAD's tree and every blob, from a fresh start each time
 (`git_read_head`), against `git cat-file --batch` given the same objects and against `git archive HEAD`, best of
@@ -519,9 +523,9 @@ five on an AMD Ryzen 5 5600G:
 
 | Repository | Objects | swala | `git cat-file --batch` | `git archive` |
 |---|---|---|---|---|
-| angular (685 MB `.git`) | 14,472 | 385 ms | 408 ms | 389 ms |
-| vite (77 MB) | 3,754 | 34 ms | 60 ms | 50 ms |
-| swala (12 MB) | 217 | 18 ms | 31 ms | 30 ms |
+| angular (685 MB `.git`) | 14,472 | 404 ms | 408 ms | 389 ms |
+| vite (77 MB) | 3,754 | 36 ms | 60 ms | 50 ms |
+| swala (12 MB) | 217 | 19 ms | 31 ms | 30 ms |
 
 Pack entries are inflated with Zig's standard library, straight into the result. zui's inflate was a quarter
 slower than git on angular, so swala doesn't use it for packs until it catches up.
