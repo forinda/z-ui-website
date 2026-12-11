@@ -166,6 +166,7 @@ shared runners often refuse `perf_event_open`.
 | `project_search_5000_files` | [Project search](/how-it-works/editor-core#project-search) over 100 MB in 5,000 files, to done. |
 | `highlight_edit_1MB` | A 1 MB Zig file parsed again after one edit (on a worker thread). |
 | `git_read_head` | [Git](/how-it-works/editor-core#git): swala's own repository opened, HEAD's commit read, then every tree and blob under it (`--git <folder>` reads another's; a folder in no repository is an error). |
+| `git_status` | [Git status](/how-it-works/editor-core#status): swala's own repository opened and its status worked out: the index against HEAD, every tracked file's stat data, untracked files walked (`--git <folder>` another's). |
 
 ### Startup
 
