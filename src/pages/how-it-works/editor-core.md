@@ -494,7 +494,72 @@ left out; the rest still applies. A file that isn't JSON falls back to dark, wit
 reads at less than 4.5:1 on the theme's background (WCAG 1.4.3) is logged with the variant, its name, both colors and
 the ratio: `theme sea (dark): syntax.keyword: #7a2bd9 on #111111 is 2.9:1`.
 
+## Git
+
+swala reads git repositories itself ([swala#20](https://github.com/forinda/swala/issues/20)), with no libgit2 and
+without running `git`:
+
+- **Finding one:** from a folder, the nearest `.git` at or above it. It can be a folder with a `HEAD` and an
+  `objects` folder, or a file saying `gitdir: <path>`, as linked worktrees and submodules have. A worktree's `commondir` names the repository that
+  holds its objects and branches.
+- **Refs:** HEAD and branches, loose files over `packed-refs`, symbolic refs followed five deep, as git does. A
+  ref's name is checked before any file is opened, so a hostile `HEAD` can't name a path outside the repository.
+  A ref file that is itself a link is followed, as git follows it.
+- **Objects:** from packs first, through their `.idx` files (version 2), then loose files. A delta is followed
+  back to its base and applied up again. Bases met on the way are kept in a small cache, as git keeps them, since
+  neighbouring objects share them. Packs are mapped rather than read, except on Windows
+  or past 64 packs, where they are read whole.
+- **The index:** versions 2, 3 and 4, with version 4's compressed paths and the extended flags.
+
+Everything is read as untrusted: lengths and offsets are checked, each pack entry's zlib checksum and the index's
+SHA-1 too, so damage there is an error, never a crash or wrong bytes. A pack's own SHA-1 isn't checked, and objects
+aren't hashed back to their ids as they are read, which git doesn't do either. The tests read a repository made by
+git and hash every object back to its id. They also flip bytes of packs, indexes and deltas, and every object read
+from a damaged pack is either an error or hashes to its id.
+
+**Speed.** The bar is git itself. Reading HEAD's tree and every blob, from a fresh start each time
+(`git_read_head`), against `git cat-file --batch` given the same objects and against `git archive HEAD`, best of
+five on an AMD Ryzen 5 5600G:
+
+| Repository | Objects | swala | `git cat-file --batch` | `git archive` |
+|---|---|---|---|---|
+| angular (685 MB `.git`) | 14,472 | 404 ms | 408 ms | 389 ms |
+| vite (77 MB) | 3,754 | 36 ms | 60 ms | 50 ms |
+| swala (12 MB) | 217 | 19 ms | 31 ms | 30 ms |
+
+Pack entries are inflated with Zig's standard library, straight into the result. zui's inflate was a quarter
+slower than git on angular, so swala doesn't use it for packs until it catches up.
+
+### Status
+
+What changed is worked out as `git status --porcelain -uall` would say it
+([swala#21](https://github.com/forinda/swala/issues/21)), each path with a staged and an unstaged change:
+
+- **Staged:** HEAD's tree, flattened, against the index: added, deleted, modified (another blob or mode), type
+  changed (a file became a link or back), unmerged (a merge left stages).
+- **Unstaged:** each tracked file looked at with `lstat`. If its size, times, inode and executable bit are what the
+  index recorded, it hasn't changed and isn't read. A file written no earlier than the index itself may have
+  changed within the same tick ("racily clean", as git calls it), so it is hashed and compared, as is any file whose
+  stat data differs. The files are checked on worker threads.
+- **Untracked:** the project walk in git's view: `.gitignore` files, `info/exclude` and the global ignore file, but
+  not `.ignore` files, and links listed. Files the index tracks are skipped before any ignore rule is tried, as git
+  skips them.
+
+The tests make a repository with git that has a change of every kind, write its work tree, and compare swala's
+output with git's line for line. Against git on real repositories, best of several runs on the same machine, with
+the file cache warm:
+
+| Repository | Tracked files | swala | `git status --porcelain -uall` |
+|---|---|---|---|
+| angular | 11,729 | 35 ms | 46 ms |
+| vite | 2,841 | 9.6 ms | 17.6 ms |
+| swala | 199 | 1.4 ms | 7.3 ms |
+
 ## Limits
+
+- Git status: no clean or smudge filters and no line-ending conversion, so a file git converts on checkout reads as
+  modified. Submodules aren't looked into. The index isn't refreshed, so files whose stat data changed are hashed
+  again each time. Every untracked file is listed, never a folder standing for all of them.
 
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
@@ -517,6 +582,8 @@ the ratio: `theme sea (dark): syntax.keyword: #7a2bd9 on #111111 is 2.9:1`.
 - Language servers: Linux only, at most 8 at once, one workspace folder (where swala was started). Files over
   16 MiB aren't sent to them. Hover text shows as the server wrote it (Markdown's marks too), and the tooltip shows
   its first line only. No completion, rename or code actions yet.
+- Git: reading only, so far: no status, diffs or gutter marks yet. SHA-256 repositories, alternates, split and
+  sparse indexes and reftable aren't read, and pack index version 1 (git before 1.5.2) isn't either.
 - Highlighting knows JSON, Zig and Markdown only. The Zig grammar lags Zig 0.17, so some newer syntax shows as
   plain. Colors come from the theme, but its bold and italic aren't drawn yet, and lines with
   right-to-left text are drawn plain.
