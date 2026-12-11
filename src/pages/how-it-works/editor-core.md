@@ -530,7 +530,36 @@ five on an AMD Ryzen 5 5600G:
 Pack entries are inflated with Zig's standard library, straight into the result. zui's inflate was a quarter
 slower than git on angular, so swala doesn't use it for packs until it catches up.
 
+### Status
+
+What changed is worked out as `git status --porcelain -uall` would say it
+([swala#21](https://github.com/forinda/swala/issues/21)), each path with a staged and an unstaged change:
+
+- **Staged:** HEAD's tree, flattened, against the index: added, deleted, modified (another blob or mode), type
+  changed (a file became a link or back), unmerged (a merge left stages).
+- **Unstaged:** each tracked file looked at with `lstat`. If its size, times, inode and executable bit are what the
+  index recorded, it hasn't changed and isn't read. A file written no earlier than the index itself may have
+  changed within the same tick ("racily clean", as git calls it), so it is hashed and compared, as is any file whose
+  stat data differs. The files are checked on worker threads.
+- **Untracked:** the project walk in git's view: `.gitignore` files, `info/exclude` and the global ignore file, but
+  not `.ignore` files, and links listed. Files the index tracks are skipped before any ignore rule is tried, as git
+  skips them.
+
+The tests make a repository with git that has a change of every kind, write its work tree, and compare swala's
+output with git's line for line. Against git on real repositories, best of several runs on the same machine, with
+the file cache warm:
+
+| Repository | Tracked files | swala | `git status --porcelain -uall` |
+|---|---|---|---|
+| angular | 11,729 | 35 ms | 46 ms |
+| vite | 2,841 | 9.6 ms | 17.6 ms |
+| swala | 199 | 1.4 ms | 7.3 ms |
+
 ## Limits
+
+- Git status: no clean or smudge filters and no line-ending conversion, so a file git converts on checkout reads as
+  modified. Submodules aren't looked into. The index isn't refreshed, so files whose stat data changed are hashed
+  again each time. Every untracked file is listed, never a folder standing for all of them.
 
 - No settings file yet: key bindings and fonts are set in code or environment variables.
 - A file changed on disk can't be reloaded or merged yet.
