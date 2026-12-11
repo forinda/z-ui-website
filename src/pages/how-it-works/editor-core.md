@@ -39,6 +39,10 @@ by a test.
   short hint after the line; the message shows on hover and is read with the caret ([below](#decorations)).
 - **Command palette** (Ctrl+Shift+P): type a few letters of a command (`selall` finds `select_all`), see its key,
   press Enter to run it.
+- **Menu bar:** File, Edit, Selection, View and Go along the top of the window. Each item runs as its shortcut would
+  and shows the keys bound to it, your `keymap.json` included; View › Problems is checked while the panel shows. F10
+  or Alt alone reach the menus, Alt and a menu's underlined letter open it, Escape goes back to the text. File › Quit
+  asks first when something is unsaved.
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
