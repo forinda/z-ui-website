@@ -69,8 +69,9 @@ by a test.
   caret's line and column ("lines 1-7 of 100; line 1, column 1"); the line numbers themselves aren't read, and
   neither is the text yet.
 - **Desktop settings,** through the desktop's portals: high contrast (the window's colors, and the syntax colors raised to 7:1 keeping their hue), reduced motion, caret
-  blink and its pace, and the double-click time. The desktop's light or dark color scheme picks which variant of
-  the theme is drawn, switched while swala runs ([Themes](#themes)).
+  blink and its pace, and the double-click time. For a theme that follows the desktop (`default`, or a theme with
+  both variants), the desktop's light or dark color scheme picks which variant is drawn, switched while swala runs;
+  `dark` and `light` stay as they are ([Themes](#themes)).
 - **Started with no file** (the launcher with nothing chosen), swala opens an untitled document. Ctrl+S asks where
   to save it in the desktop's own save dialog (the FileChooser portal); from then on it's that file. Without the
   portal, or when the dialog or the save fails, a bar above the text says why; the text stays. While it has
@@ -122,7 +123,7 @@ Your `config.json` holds only what you change. Each setting is taken from the mo
    reach you, so don't edit it;
 3. **the machine's:** `/etc/xdg/swala/config.json` (`swala/` in each of `$XDG_CONFIG_DIRS`), for distributions and
    admins;
-4. **yours:** `~/.config/swala/config.json`.
+4. **yours:** `$XDG_CONFIG_HOME/swala/config.json`, `~/.config/swala/config.json` when that isn't set.
 
 `languages`, `file_types` and `language_servers` merge by their keys: your `"rust"` server replaces the shipped
 one, `null` turns one off, and your file types are matched before the shipped ones. Remove your file, or a setting
