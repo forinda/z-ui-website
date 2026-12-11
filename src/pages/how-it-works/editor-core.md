@@ -131,6 +131,26 @@ the same way, each binding from the most specific file. This is the
 [XDG Base Directory](https://specifications.freedesktop.org/basedir-spec/latest/) layout: each list is read from
 its end, as its first folder is the most important, and relative paths are ignored.
 
+### The settings window
+
+Ctrl+Comma (or `open_settings` from the palette) opens a window of its own with the settings most people change,
+built from zui's preference rows:
+
+- **Editor:** tab width and line numbers.
+- **Appearance:** the theme (`Default`, or any theme with both a light and a dark file) and its style: following
+  the desktop's color scheme, always light or always dark.
+- **Font:** the families, tried left to right for each character; Enter saves them.
+
+Each row's subtitle says where its value comes from: built in, shipped with swala, set for this machine, or set by
+you. A value of yours has a Reset row that takes the key out of your file, so the layer below shows again. The
+theme and font apply the next time swala starts.
+
+A change is written at once into your `config.json`, and only that key: set where it is or added after the last
+one, so your other settings and comments stay. The file is written to a temporary file, then renamed over the old one. A
+`config.json` of yours that isn't a JSON object is never written over: the window says so and offers to open it in
+the editor. swala makes `~/.config/swala/` at startup when it isn't there, so the window always has a place to
+write.
+
 ## Remote commands
 
 Other programs (a script, an agent, another terminal) can drive a running swala, the way `nvim --remote` and
