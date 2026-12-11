@@ -123,7 +123,8 @@ Your `config.json` holds only what you change. Each setting is taken from the mo
    reach you, so don't edit it;
 3. **the machine's:** `/etc/xdg/swala/config.json` (`swala/` in each of `$XDG_CONFIG_DIRS`), for distributions and
    admins;
-4. **yours:** `$XDG_CONFIG_HOME/swala/config.json`, `~/.config/swala/config.json` when that isn't set.
+4. **yours:** `$XDG_CONFIG_HOME/swala/config.json`, or `~/.config/swala/config.json` when that variable is unset,
+   empty or not an absolute path.
 
 `languages`, `file_types` and `language_servers` merge by their keys: your `"rust"` server replaces the shipped
 one, `null` turns one off, and your file types are matched before the shipped ones. Remove your file, or a setting
@@ -149,8 +150,8 @@ theme and font apply the next time swala starts.
 A change is written at once into your `config.json`, and only that key: set where it is or added after the last
 one, so your other settings and comments stay. The file is written to a temporary file, then renamed over the old one. A
 `config.json` of yours that isn't a JSON object is never written over: the window says so and offers to open it in
-the editor. swala makes `~/.config/swala/` at startup when it isn't there, so the window always has a place to
-write.
+the editor. swala makes your folder (layer 4's) at startup when it isn't there, so a change is read back at once;
+if it can't be made then, the first change makes it, and what you set applies from the next start.
 
 ## Remote commands
 
