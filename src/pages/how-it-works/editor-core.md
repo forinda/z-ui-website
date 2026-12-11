@@ -337,6 +337,50 @@ bad framing or JSON end it, as does a server that stops reading what swala sends
 again after 1, 2, 4… up to 60 seconds; after five stops in three minutes it stays off until swala starts again. Its
 standard error goes to swala's.
 
+A server's `settings` in `config.json` (`language_servers.<id>.settings`) are sent to it as `initializationOptions`.
+
+## Plugins
+
+A plugin is a folder holding a `plugin.json`, named for its id: yours in `~/.local/share/swala/plugins/<id>/`
+(`$XDG_DATA_HOME/swala/plugins/` when that's an absolute path), a distribution's in `swala/plugins/` in each of
+`$XDG_DATA_DIRS`. The same id in both: yours is used. Adding a plugin is adding its folder; removing it is deleting
+the folder. For now a plugin brings language servers and file types; themes, icon sets, formatters and linters
+come with later stories of [E40](https://github.com/forinda/swala/issues/85).
+
+```jsonc
+{
+  "schema": 1,
+  "id": "rust",                        // the folder's name: a-z, 0-9 and -, up to 64
+  "name": "Rust",
+  "version": "1.2.0",
+  "authors": ["Ada Lovelace <ada@example.org>"],
+  "tags": ["rust", "language-server"],
+  "swala": ">=0.3.0",                  // the swala versions it works with
+  "contributes": {
+    "file_types": { ".ron": "json" },  // for languages swala has a grammar for
+    "language_servers": [
+      { "name": "rust-analyzer", "language": "rust", "file_types": [".rs"],
+        "command": ["rust-analyzer"],  // on PATH, or "bin/<name>" in the plugin's folder
+        "settings": { "checkOnSave": true } }   // sent as initializationOptions
+    ]
+  }
+}
+```
+
+- **Where they sit:** between the machine's settings and yours. A plugin's server replaces the shipped or machine
+  one for its language; yours replaces the plugin's, and `null` still turns it off.
+- **Clashes:** two plugins with a server for one language, or one file type: the first by id is used, and the log
+  names both and how to pick the other by its full name, `"language_servers": { "rust": "other-rust:ra" }` (a short
+  name works while only one plugin has it).
+- **Turning one off:** `"plugins": { "disabled": ["rust"] }` in `config.json`, while swala runs too. Your own list
+  is read before plugins apply; a higher layer's list replaces a lower one's.
+- **Untrusted:** the manifest is read with limits (256 KiB, bounded counts). A command is a program on `PATH` or
+  `bin/<name>` inside the plugin's folder, never another path. A plugin whose manifest is wrong, whose id isn't
+  its folder's name, or whose `swala` range leaves this version out is left out whole, and the log says why;
+  a wrong item in it is left out alone. Links and folders starting with a dot are skipped.
+
+The plugins in use are logged when swala starts.
+
 ## Selection commands
 
 Commands that work on every selection at once, as Kakoune's and Helix's do. Run them from the palette
