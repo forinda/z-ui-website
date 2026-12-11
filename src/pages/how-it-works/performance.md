@@ -165,6 +165,7 @@ shared runners often refuse `perf_event_open`.
 | `find_literal_<size>`, `find_regex_<size>` | Find's search through the whole text, in MB/s. |
 | `project_search_5000_files` | [Project search](/how-it-works/editor-core#project-search) over 100 MB in 5,000 files, to done. |
 | `highlight_edit_1MB` | A 1 MB Zig file parsed again after one edit (on a worker thread). |
+| `git_read_head` | [Git](/how-it-works/editor-core#git): swala's own repository opened, HEAD's commit read, then every tree and blob under it (`--git <folder>` reads another's). |
 
 ### Startup
 
