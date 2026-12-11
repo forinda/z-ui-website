@@ -57,6 +57,8 @@ try zui.testing.golden.expectMatchesFile(w.bitmap(), "goldens/main_window.png");
   before committing it.
 - **A difference:** `main_window.actual.png` (what was drawn) and `main_window.diff.png` (the golden dimmed, the
   pixels that differ in red) are written beside it, and the test fails naming them and the first different pixel.
+  When the sizes differ there is no diff to draw: only `.actual.png` is written (a stale `.diff.png` removed), and
+  the test says both sizes.
 - **A match:** stale `.actual` and `.diff` images are removed.
 - **A change on purpose:** run the tests with `ZUI_UPDATE_GOLDENS=1`; differing and missing goldens are written over
   and the tests pass. Review the images in your diff before committing.
@@ -64,9 +66,16 @@ try zui.testing.golden.expectMatchesFile(w.bitmap(), "goldens/main_window.png");
 Add `*.actual.png` and `*.diff.png` to your `.gitignore`.
 
 The path is relative to where the tests run, so run them in your project's folder. Golden tests depend on the
-environment too, so have them run every time:
+environment too, so have them run every time. In the `build.zig` of [Getting started](/guide/getting-started), after
+the executable:
 
 ```zig
+const tests = b.addTest(.{ .root_module = b.createModule(.{
+    .root_source_file = b.path("src/main.zig"),
+    .target = target,
+    .optimize = optimize,
+    .imports = &.{.{ .name = "zui", .module = zui }},
+}) });
 const run_tests = b.addRunArtifact(tests);
 run_tests.setCwd(b.path("."));
 run_tests.has_side_effects = true; // ZUI_UPDATE_GOLDENS changes what they do
@@ -78,7 +87,16 @@ system's; zui's software renderer, which gives the same pixels bit for bit whate
 desktop's settings out of it: a headless window has no theme, accent or font from the desktop unless the test sets
 them.
 
-`zui.png.encode` writes any `Bitmap` as a PNG, for saving frames yourself (screenshots for docs, say); `zui.png.decode`
-reads one back.
+`zui.png.encode(gpa, bitmap)` turns any `Bitmap` into PNG bytes, for saving frames yourself (screenshots for docs,
+say): it returns them allocated, the caller writes them to a file and frees them. `zui.png.decode(gpa, bytes)` reads
+PNG bytes back into an image the caller frees (`deinit`); reading the file is the caller's too.
 
 zui's own tests use the same checks: see [Contributing](/guide/contributing).
+
+## Limits
+
+- A headless window has no compositor: popups (menus, tooltips, the palette) are layers drawn inside its frame, not
+  surfaces of their own, so where a desktop would place, flip or close them isn't tested here, nor anything else the
+  compositor decides (focus, frame pacing, a window hidden behind another).
+- Golden images are exact, pixel for pixel: a change to zui's rendering (a font, a widget's spacing) changes them, and
+  `ZUI_UPDATE_GOLDENS=1` is how they're accepted again.
