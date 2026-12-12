@@ -474,7 +474,9 @@ for (r.changes) |c| switch (c) {
 - **The count** says "3 of 12", "12 results" when the app is at none, or "No results". It is a `status` node whose name
   changes, which screen readers hear. With no match for a query, or an error from the app (`problem`: a regular
   expression that doesn't compile), the field is marked invalid and edged in the error colour, as GNOME Text Editor
-  does, and the error shows in the count's place.
+  does, and the error shows in the count's place. An app searching in the background sets `count.searching`: the
+  count reads "Searching" while nothing is found yet (the field not marked invalid) and "3 of at least 120" as matches
+  come in ([#628](https://github.com/forinda/z-ui/issues/628)).
 - **Showing and hiding.** It slides in and out as the [info bar](#info-bars) does (the same GtkRevealer slide), its
   height the part shown. While it slides nothing in it takes a click or Tab; a field focused by `show` still takes
   typing, so what's typed right after Ctrl+F lands in it. Under reduced motion it's there, and gone, at once.
