@@ -41,7 +41,10 @@ by a test.
   press Enter to run it.
 - **Menu bar:** File, Edit, Selection, View and Go along the top of the window. Each item runs as its shortcut would
   and shows the keys bound to it, your `keymap.json` included; View › Problems is checked while the panel shows. F10
-  or Alt alone reach the menus, Alt and a menu's underlined letter open it, Escape goes back to the text. File › Quit
+  or Alt alone reach the menus, Alt and a menu's underlined letter open it, Escape closes the menu alone (a find bar or
+  panel behind it stays). A binding in `keymap.json` wins over a menu's letter: bind Alt+E and Edit loses its underline.
+  Edit's Cut, Copy, Paste, Select All, Undo and Redo act on the text: while another field (find) has the keys they are
+  disabled, and that field's own keys do them. Selection's items ending in "…" ask for a pattern first. File › Quit
   asks first when something is unsaved.
 - **Tabs:** every open file has a tab under the menu bar, in the order opened: each file named on the command line,
   a project search result, a definition in another file. A click, Ctrl+Tab or Ctrl+PageDown shows the next, and
