@@ -486,7 +486,9 @@ for (r.changes) |c| switch (c) {
   come in ([#628](https://github.com/forinda/z-ui/issues/628)).
 - **Showing and hiding.** It slides in and out as the [info bar](#info-bars) does (the same GtkRevealer slide), its
   height the part shown. While it slides nothing in it takes a click or Tab; a field focused by `show` still takes
-  typing, so what's typed right after Ctrl+F lands in it. Under reduced motion it's there, and gone, at once.
+  typing, so what's typed right after Ctrl+F lands in it: send it there with `f.focusAfter(w.findBarField(...), k)`
+  at the shortcut's event, even in the frame that opens the bar
+  ([#631](https://github.com/forinda/z-ui/issues/631)). Under reduced motion it's there, and gone, at once.
 - **Showing the matches** is the app's too: the widgets example draws them as [spans](#styled-spans-in-text-areas)
   with a background, the current one stronger, and selects the current match with `TextAreaOptions.select`, which
   scrolls it into view. Its Code tab has a plain substring search, case and whole word honoured, and refuses regular
