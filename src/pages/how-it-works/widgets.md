@@ -475,9 +475,11 @@ for (r.changes) |c| switch (c) {
   replaces one, and Ctrl+Alt+Enter in either field replaces all while the replace row shows
   ([#630](https://github.com/forinda/z-ui/issues/630)); Escape closes. F3 and Ctrl+G
   while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them. An app that routes
-  the frame's keys to its own shortcuts before building the bar asks `w.findBarOwns(f, src, opts, target)` whether a
-  key's target is the bar's (the field, the replace field or a button) and `w.findBarTakes(key, place, &find, opts)` whether
-  the bar acts on it there, as the `Find` and options have it now; `w.findBarField` gives the field's id before the bar's first frame
+  the frame's keys to its own shortcuts before building the bar asks `w.findBarTakes(f, src, opts, &find, n)` whether
+  the bar acts on the frame's event `n`: its target is the bar's and the key is one of its own there, with the replace
+  row as it is at that event (a click on the chevron later in the frame doesn't count yet), the same rule the bar
+  follows. `w.findBarOwns(f, src, opts, target)` says whether a widget is the bar's (the field, the replace field or a
+  button), and `w.findBarField` gives the field's id before the bar's first frame
   ([#629](https://github.com/forinda/z-ui/issues/629)).
 - **What happened** comes back as a list, in the order of the events: typing then Enter in one frame is `query` then
   `next`, so the app searches before it steps. A replace carries the query and the replacement exactly as they were
