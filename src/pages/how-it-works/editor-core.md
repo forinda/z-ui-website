@@ -49,6 +49,10 @@ by a test.
   unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
   tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
   "●", which screen readers read as "black circle" until zui's tabs take a description.
+- **New and Open:** File › New (Ctrl+N) opens an untitled file in a tab of its own; saving it asks where. File ›
+  Open… (Ctrl+O) shows the desktop's own open dialog (through xdg-desktop-portal), where several files can be
+  picked; each opens in a tab, the last shown. Without the portal, Open is greyed out and Ctrl+O says so: name files
+  on the command line instead.
 - **Quick open:** Ctrl+P (or Go › Go to File) lists the project's files in the palette, as project search finds them:
   ignore rules apply, hidden files are left out. Typing matches paths fuzzily; Enter opens the one chosen in a tab,
   where a file already open keeps its selections. The list is walked each time it opens (48 ms for angular's 11,729
@@ -588,9 +592,7 @@ the file cache warm:
   a big file is still being searched, the count can't say so: it shows "No results" until the first match is found
   ([forinda/z-ui#628](https://github.com/forinda/z-ui/issues/628)).
 - Screen readers read the controls, not the text yet ([forinda/swala#54](https://github.com/forinda/swala/issues/54)).
-- One file at a time: opening several from a file manager opens the first and names the rest in the window
-  ([forinda/swala#57](https://github.com/forinda/swala/issues/57)). An untitled document saved under a name keeps
-  the colors it started with (none) until swala starts again.
+- An untitled document saved under a name keeps the colors it started with (none) until swala starts again.
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
   preview fills groups from the match's line only.
