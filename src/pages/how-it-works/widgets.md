@@ -453,6 +453,7 @@ for (r.changes) |c| switch (c) {
     .previous => app.step(-1),
     .replace => |t| app.replaceOne(t.query, t.replacement),
     .replace_all => |t| app.replaceAll(t.query, t.replacement),
+    .select_all => |t| app.selectAll(t.query),
     .closed => {},
 };
 // The text below the part shown: r.height (w.findBarContent for a layout).
@@ -463,10 +464,20 @@ for (r.changes) |c| switch (c) {
   than the bar's other icons so their letters stay open at 16 px; pressed while on), the count, previous and next, and
   close. Under it, while `replacing`, a replace field with Replace and Replace All. The app keeps the texts and
   options in a `Find`; `show` opens it with the field focused and the old query selected, so typing replaces it.
+  In a narrow bar what doesn't fit is left out, its keys still working: a long error is cut first, then the count
+  goes (as GNOME Text Editor's), then the toggles, previous and next, the chevron and close; in the replace row
+  Replace All, then Replace. The fields always stay, and nothing is placed outside the bar
+  ([#627](https://github.com/forinda/z-ui/issues/627)).
 - **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
   Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
-  screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
-  while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them.
+  screen readers); Alt+Enter in the find field selects every match (`select_all`, as VS Code's); in the replace field
+  Enter replaces one, and Ctrl+Alt+Enter in either field replaces all
+  ([#630](https://github.com/forinda/z-ui/issues/630)); Escape closes. F3 and Ctrl+G
+  while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them. An app that routes
+  the frame's keys to its own shortcuts before building the bar asks `w.findBarOwns(f, src, opts, target)` whether a
+  key's target is the bar's (the field, the replace field or a button) and `w.findBarTakes(key, place)` whether the
+  bar acts on it there; `w.findBarField` gives the field's id before the bar's first frame
+  ([#629](https://github.com/forinda/z-ui/issues/629)).
 - **What happened** comes back as a list, in the order of the events: typing then Enter in one frame is `query` then
   `next`, so the app searches before it steps. A replace carries the query and the replacement exactly as they were
   at its key or click (`Texts`), even with typing in both fields before and after it in the same frame. Next,
@@ -477,10 +488,14 @@ for (r.changes) |c| switch (c) {
 - **The count** says "3 of 12", "12 results" when the app is at none, or "No results". It is a `status` node whose name
   changes, which screen readers hear. With no match for a query, or an error from the app (`problem`: a regular
   expression that doesn't compile), the field is marked invalid and edged in the error colour, as GNOME Text Editor
-  does, and the error shows in the count's place.
+  does, and the error shows in the count's place. An app searching in the background sets `count.searching`: the
+  count reads "Searching" while nothing is found yet (the field not marked invalid) and "3 of at least 120" as matches
+  come in ([#628](https://github.com/forinda/z-ui/issues/628)).
 - **Showing and hiding.** It slides in and out as the [info bar](#info-bars) does (the same GtkRevealer slide), its
   height the part shown. While it slides nothing in it takes a click or Tab; a field focused by `show` still takes
-  typing, so what's typed right after Ctrl+F lands in it. Under reduced motion it's there, and gone, at once.
+  typing, so what's typed right after Ctrl+F lands in it: send it there with `f.focusAfter(w.findBarField(...), k)`
+  at the shortcut's event, even in the frame that opens the bar
+  ([#631](https://github.com/forinda/z-ui/issues/631)). Under reduced motion it's there, and gone, at once.
 - **Showing the matches** is the app's too: the widgets example draws them as [spans](#styled-spans-in-text-areas)
   with a background, the current one stronger, and selects the current match with `TextAreaOptions.select`, which
   scrolls it into view. Its Code tab has a plain substring search, case and whole word honoured, and refuses regular
