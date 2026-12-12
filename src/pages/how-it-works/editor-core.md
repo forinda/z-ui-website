@@ -119,8 +119,9 @@ optional, and comments and trailing commas are fine:
 }
 ```
 
-- **Saved, applied.** swala notices when the file changes: the tab width and line numbers change at once, the font
-  and theme the next time swala starts (the theme's light and dark variants switch with the desktop at once).
+- **Saved, applied.** swala notices when the file changes, and everything in it applies at once: tab width, line
+  numbers, the theme (its colors and the syntax colors of every open file, still following the desktop's light or
+  dark) and the font. While `$SWALA_FONT` is set, it decides the font for that run.
 - **Mistakes don't stop it.** A file that isn't valid JSON is reported with its path, line and column, and left out
   whole: at start the layers below it apply, while swala runs the settings in use stay. A wrong value (a tab width
   of 0) is reported by its name, and the value below it kept.
@@ -159,8 +160,8 @@ built from zui's preference rows:
 - **Font:** the families, tried left to right for each character; Enter saves them.
 
 Each row's subtitle says where its value comes from: built in, shipped with swala, set for this machine, or set by
-you. A value of yours has a Reset row that takes the key out of your file, so the layer below shows again. The
-theme and font apply the next time swala starts.
+you. A value of yours has a Reset row that takes the key out of your file, so the layer below shows again. Every
+change applies at once, the theme and font included.
 
 A change is written at once into your `config.json`, and only that key: set where it is or added after the last
 one, so your other settings and comments stay. The file is written to a temporary file, then renamed over the old one. A
