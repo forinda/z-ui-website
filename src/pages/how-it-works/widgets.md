@@ -446,6 +446,7 @@ for (r.changes) |c| switch (c) {
     .previous => app.step(-1),
     .replace => |t| app.replaceOne(t.query, t.replacement),
     .replace_all => |t| app.replaceAll(t.query, t.replacement),
+    .select_all => |t| app.selectAll(t.query),
     .closed => {},
 };
 // The text below the part shown: r.height (w.findBarContent for a layout).
@@ -462,7 +463,9 @@ for (r.changes) |c| switch (c) {
   ([#627](https://github.com/forinda/z-ui/issues/627)).
 - **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
   Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
-  screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
+  screen readers); Alt+Enter in the find field selects every match (`select_all`, as VS Code's); in the replace field
+  Enter replaces one, and Ctrl+Alt+Enter in either field replaces all
+  ([#630](https://github.com/forinda/z-ui/issues/630)); Escape closes. F3 and Ctrl+G
   while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them. An app that routes
   the frame's keys to its own shortcuts before building the bar asks `w.findBarOwns(f, src, opts, target)` whether a
   key's target is the bar's (the field, the replace field or a button) and `w.findBarTakes(key, place)` whether the
