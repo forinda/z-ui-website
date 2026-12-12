@@ -43,6 +43,12 @@ by a test.
   and shows the keys bound to it, your `keymap.json` included; View › Problems is checked while the panel shows. F10
   or Alt alone reach the menus, Alt and a menu's underlined letter open it, Escape goes back to the text. File › Quit
   asks first when something is unsaved.
+- **Tabs:** every open file has a tab under the menu bar, in the order opened: each file named on the command line,
+  a project search result, a definition in another file. A click, Ctrl+Tab or Ctrl+PageDown shows the next, and
+  Ctrl+Shift+Tab or Ctrl+PageUp the previous, wrapping round. The x, a middle click or Ctrl+W closes one; a file with
+  unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
+  tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
+  "●", which screen readers read as "black circle" until zui's tabs take a description.
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
