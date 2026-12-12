@@ -86,9 +86,11 @@ field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alo
 `asfx` (word starts and runs of letters count for more).
 
 The palette and the combobox rank again only when what's typed or an item changes, so a palette over a project's
-files costs nothing while it sits open. Ranking 12,000 paths takes about 6 ms a keystroke (`zig build bench`,
-`rank_paths`): items the query can't match are passed over before they're scored. `Frame.rank` keeps a ranking the
-same way for a widget of your own.
+files doesn't rerank while it sits open (a frame then only checks the labels against the kept ranking: 0.23 ms for
+12,000). Items the query can't match are passed over before they're scored: ranking 12,000 synthetic paths takes
+6.4 ms a keystroke (median; up to about 16 ms on a one-letter query, which nearly every path matches) on a Ryzen 5
+5600G, in zui's own benchmarks (`zig build bench -- --filter rank_paths` in the z-ui repository). `Frame.rank`
+keeps a ranking the same way for a widget of your own.
 
 - **Number field:** a text field holding a number. Typing sets it, kept within its minimum and maximum; Up and Down,
   and the wheel while it has the focus, step it. Text that isn't a number stays as typed, marked invalid by a 2 px
