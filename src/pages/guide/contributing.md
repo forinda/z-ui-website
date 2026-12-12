@@ -36,6 +36,7 @@ zig fmt src tools examples test build.zig
 |---|---|
 | `src/ui/` | zui, the framework |
 | `src/ui/platform/wayland/` | Wayland client from scratch: `wire.zig` (wire format), `Connection.zig` (socket, fd passing), `Window.zig` (toplevel window) |
+| `src/ui/platform/dbus/` | D-Bus client from scratch: `wire.zig` (wire format), `address.zig` (bus addresses), `auth.zig` (SASL EXTERNAL), `Connection.zig` (calls, signals, fds) |
 | `src/ui/render/` | software renderer: colors and sRGB, pixel buffer and blending, coverage rasterizer, draw list, PNG and golden-image tests |
 | `src/ui/font/` | font engine: OpenType parsing, glyph rasterizing and cache, system font discovery, bundled fonts |
 | `src/ui/text/` | UTF-8, grapheme clusters (UAX #29), measuring and drawing text |
@@ -57,7 +58,9 @@ what `zig fmt` can't check.
    pass. Bug fixes always start with a test that reproduces the bug. Tests live next to the code (`test "..." {}`).
    Rendering tests can compare against a golden image with `golden.expectMatches(bitmap, "name")`: the first run
    writes `src/ui/render/testdata/golden/name.png` and fails so you look at it before committing; a mismatch writes
-   `name.actual.png` beside it. To accept a changed rendering, delete the golden and rerun.
+   `name.actual.png` and `name.diff.png` (the different pixels in red) beside it (only `.actual.png` when the sizes
+   differ). To accept a changed rendering,
+   run the tests with `ZUI_UPDATE_GOLDENS=1`. Apps use the same checks: [Testing](/guide/testing).
 4. Run `zig fmt` and `zig build test`. Both must be clean. Platform code you can't unit test (a window opening, a key
    press) gets checked by hand on a real system: say which in the PR.
 5. Commit with [Conventional Commits](https://www.conventionalcommits.org) and a scope: `feat(wayland):`,
@@ -75,18 +78,16 @@ what `zig fmt` can't check.
 
 - [ ] Tests added or updated, and `zig build test` passes
 - [ ] `zig fmt --check src tools examples test build.zig` is clean
-- [ ] Public declarations have `///` doc comments; new files have a `//!` header and the MPL header
+- [ ] Public declarations have `///` doc comments; new files have a `//!` header and the license header
 - [ ] Docs updated if a design decision changed ([Design](/design), README), with a matching pull request on the
   [website](https://github.com/forinda/z-ui-website) if behaviour changed (see [Writing docs](/guide/writing-docs))
 - [ ] The title reads as a changelog line; `!` and a change file in `.changes/` if it breaks apps
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [Mozilla Public License 2.0](https://github.com/forinda/z-ui/blob/main/LICENSE).
+By contributing, you agree that your contributions are licensed under the [MIT License](https://github.com/forinda/z-ui/blob/main/LICENSE).
 New source files start with:
 
 ```zig
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// SPDX-License-Identifier: MIT
 ```

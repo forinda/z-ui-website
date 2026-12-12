@@ -11,13 +11,14 @@ z-ui is a lean, composable, cross-platform desktop UI framework in Zig, built fr
 **swala**, a code editor built on top of it.
 
 ::: warning Status
-Pre-1.0: zui v0.1.0 is the first release, usable on Linux (Wayland); Windows and macOS come with v1.0. The API will
+Pre-1.0: zui is released (v0.5.0, the latest), usable on Linux (Wayland); Windows and macOS come with v1.0. The API will
 still change between 0.x releases, and the changelog says how. Progress is tracked in [milestones](https://github.com/forinda/z-ui/milestones) and
 [issues](https://github.com/forinda/z-ui/issues).
 :::
 
 This repository holds the framework (`zui`, `src/ui/`) and its examples. swala, the editor, lives in its own:
-[forinda/swala](https://github.com/forinda/swala).
+[forinda/swala](https://github.com/forinda/swala), whose [README](https://github.com/forinda/swala#readme) says how
+to install, use, configure and build it.
 
 ## Build
 
@@ -51,10 +52,11 @@ Start a project and add zui to it, at its latest release (the
 ```sh
 mkdir hello && cd hello
 zig init --minimal
-zig fetch --save git+https://github.com/forinda/z-ui#v0.1.0
+zig fetch --save git+https://github.com/forinda/z-ui#v0.5.0
 ```
 
-Leave out `#v0.1.0` to follow the main branch instead; `zig fetch` records the commit it got either way, so your build
+Leave out `#v0.5.0` to follow the main branch instead; these docs follow main, so what came after v0.5.0 needs it;
+`zig fetch` records the commit it got either way, so your build
 stays put until you fetch again. Zig keeps fetched packages in `zig-pkg/` in your project: add it to `.gitignore`.
 
 In `build.zig`, build an executable that imports the `zui` module:
@@ -91,15 +93,14 @@ const zui = @import("zui");
 /// zui logs every Wayland message at `debug`; keep the terminal quiet.
 pub const std_options: std.Options = .{ .log_level = .info };
 
-const App = struct {
+pub const App = struct {
     clicks: u32 = 0,
 
     pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        const w = zui.widgets;
         f.title = "hello";
-        const pad = f.theme.spacing.xl * f.scale;
-        const h = zui.widgets.controlHeight(f);
-        // The window less its title bar, when zui draws one.
-        const c = f.content;
+        // zui draws only what's built: the window's background first.
+        try f.add(.{ .rect = .{ .rect = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
 
         var buf: [64]u8 = undefined;
         const text = switch (app.clicks) {
@@ -107,12 +108,23 @@ const App = struct {
             1 => "Clicked once.",
             else => try std.fmt.bufPrint(&buf, "Clicked {d} times.", .{app.clicks}),
         };
-        try zui.widgets.label(f, .{ .x = c.x + pad, .y = c.y + pad, .w = c.w - 2 * pad, .h = h }, text, .{});
 
-        // `@src()` gives the button a stable identity across frames, so
-        // zui can tell it's the one pressed (and keep its hover, focus).
-        const button: zui.DrawList.Rect = .{ .x = c.x + pad, .y = c.y + pad + h + pad / 2, .w = 120 * f.scale, .h = h };
-        if (try zui.widgets.button(f, @src(), button, "Click me", .{ .kind = .primary })) app.clicks += 1;
+        // A column, padded from the window's edges: the text, then the
+        // button, each as big as its content (`labelContent`,
+        // `buttonContent`). `solve` places them in `f.content`: the
+        // window less its title bar, when zui draws one.
+        const pad = f.theme.spacing.xl * f.scale;
+        var l: zui.layout.Layout = .init(f.arena);
+        const column = try l.node(.none, .{ .dir = .column, .padding = .all(pad), .gap = pad });
+        const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{}) });
+        const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
+        l.solve(f.content);
+
+        // Then each widget is drawn at its node's rect. `@src()` gives
+        // the button a stable identity across frames, so zui can tell
+        // it's the one pressed (and keep its hover, focus).
+        try w.label(f, l.rect(label), text, .{});
+        if (try w.button(f, @src(), l.rect(button), "Click me", .{ .kind = .primary })) app.clicks += 1;
     }
 };
 
@@ -125,7 +137,7 @@ pub fn main(init: std.process.Init) !void {
     var faces = [_]zui.text.Face{.{ .font = &sans, .id = try ui.glyphs.addFont(sans) }};
     ui.faces = &faces;
 
-    var window = try zui.Window.openFromEnv(gpa, init.environ_map, "hello");
+    var window = try zui.Window.openFromEnv(gpa, init.environ_map, "hello", null);
     defer window.close();
 
     var app: App = .{};
@@ -143,8 +155,13 @@ What the code does:
   between frames (hover, focus, a text field's caret).
 - **Identity.** `@src()` names the button by its place in your code, so zui knows it's the same button from frame to
   frame. Widgets built in a loop also take a `key` option.
+- **Layout.** The text and the button are nodes of a `zui.layout.Layout`: a column with padding and a gap between
+  its children, each as big as its content (`labelContent`, `buttonContent`). `solve` places them, then each widget
+  is drawn at its node's `rect`. Rows, columns, grids and sizes that grow are in
+  [Layout](/how-it-works/text-and-frames#layout).
 - **Content.** `f.content` is where your app goes: the whole window, less the title bar when zui draws one (GNOME
   leaves that to apps; KDE and Sway draw their own).
+- **Background.** zui draws only what you build, so the window's background is the first thing drawn.
 - **Pixels.** Rectangles are in pixels. The theme's spacings and text sizes are logical, so multiply them by
   `f.scale` (2 on a HiDPI screen); `controlHeight` already does.
 - **Fonts.** Widgets draw text with `ui.faces`. zui bundles Inter (`fonts.sans`) and JetBrains Mono (`fonts.mono`)
@@ -157,8 +174,8 @@ Next: the [widgets](/how-it-works/widgets) there are, and how [frames and layout
 ## On the desktop
 
 Desktops show an app's name and icon, and group its windows with its launcher, through its **app id**: a reverse DNS
-name like `org.example.Hello`. Give the window yours after opening it, before `ui.run` (from zui 0.2.0, the next
-release; on Linux, like the rest of zui for now):
+name like `org.example.Hello`. Give the window yours after opening it, before `ui.run` (zui 0.2.0 and later; on
+Linux, like the rest of zui for now):
 
 ```zig
 try window.setAppId("org.example.Hello");
@@ -184,7 +201,7 @@ full layout, file by file, and the rules the code follows.
 
 zui compiles third-party data into your binary: tables from the Unicode Character Database, X11's keysym names, and
 the Inter and JetBrains Mono fonts. Their licenses ask that the notices go along with it. zui gathers them in one
-folder (from zui 0.2.0, the next release: fetch `#v0.2.0`). In `build.zig`, keep the dependency in a name of its own
+folder (zui 0.2.0 and later). In `build.zig`, keep the dependency in a name of its own
 and install that folder with your app, in `share/licenses/<your app>`:
 
 ```zig
@@ -212,9 +229,9 @@ Anything else your app links (a C library, its own fonts) brings its own notices
 
 ## License
 
-[MPL-2.0](https://github.com/forinda/z-ui/blob/main/LICENSE). Use it in open or closed, commercial or personal
-projects. Changes to z-ui files must stay under MPL-2.0 and copyright notices must be kept.
+[MIT](https://github.com/forinda/z-ui/blob/main/LICENSE). Use it in open or closed, commercial or personal
+projects; keep the copyright and permission notices (the `LICENSE` text) with the code. Releases up to v0.5.0 are under MPL-2.0.
 
 The bundled fonts in `src/ui/font/bundled/` (JetBrains Mono, Inter) are third-party works under the
 [SIL Open Font License 1.1](https://github.com/forinda/z-ui/blob/main/src/ui/font/bundled/JetBrainsMono-OFL.txt), not
-MPL-2.0; their license texts sit beside them.
+MIT; their license texts sit beside them.

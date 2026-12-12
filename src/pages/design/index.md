@@ -35,7 +35,7 @@ control beat time-to-market.
 
 ## Non-goals (for now)
 - Native OS look (we draw everything ourselves).
-- Complex-script shaping (Arabic, Indic), colour emoji, bidi.
+- Indic shaping; COLRv1 and sbix colour emoji (Arabic shaping, bidi, and CBDT/CBLC and COLRv0 colour emoji are built).
 - GPU rendering (later epic), WebAssembly (later epic), mobile.
 
 ## Anti-goals
@@ -54,7 +54,7 @@ control beat time-to-market.
   highlighting the visible lines a fraction of one, a parse noticed a cancel within 0.01 ms (cancelling is
   cooperative: the parser checks between steps), and it reads the rope in place. Trees took about 35 times the
   text in memory, so big files will get a size cap and a simple fallback.
-- License: MPL-2.0 (file-level copyleft, notices must be kept, commercial use allowed).
+- License: MIT (notices must be kept, commercial and closed use allowed), from the release after v0.5.0; earlier releases are under MPL-2.0.
 
 ## Approaches considered
 
@@ -121,14 +121,15 @@ input. We own every pixel and the widget tree, so no screen scraping:
 - **Debug server** (opt-in, `-Ddebug-server`, never in release builds by
   default): JSON-RPC 2.0 on a Unix socket, exposed as MCP tools:
   `screenshot` (PNG of the framebuffer), `tree` (semantic tree as JSON),
-  `click`, `type`, `key`, `scroll`, `wait_idle`. Binds to a socket only
+  `click`, `type`, `key`, `scroll`, `wait_idle`, `stats` (performance numbers). Binds to a socket only
   the user can open; no network listener.
 - **OS accessibility** (E12) exports the same tree to AT-SPI, UIA and
   NSAccessibility, so generic desktop agents see it too.
 
 ## Left to the builder
 Module/file layout inside `src/`, exact API names, test layout, story order
-within an epic. Roadmap: [Roadmap](/design/roadmap).
+within an epic. Roadmap: [Roadmap](/design/roadmap). Reviews check the UI against the
+[Desktop UI review checklist](/design/ui-checklist).
 
 ## Background and references
 
