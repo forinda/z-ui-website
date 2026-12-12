@@ -253,6 +253,9 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   window asks for no frames. It holds still too when the desktop turns blinking off, the window isn't focused, or text
   is selected. The blink asks for a frame only at each change (`f.redraw_in`), never every frame. GTK 4 blinks under
   reduced motion too (it reads only `gtk-cursor-blink`), and so does zui: turning blinking off is its own setting.
+  A text area's carets blink the same way, all together. An app drawing its own caret (a code view) blinks it alike
+  with `w.caretBlink(f, &blink, focused, input, selected)`, a `w.CaretBlink` kept in its state: true when the caret
+  shows this frame ([#642](https://github.com/forinda/z-ui/issues/642)).
 - **Password mode.** `.password = true` hides the text as GTK's password entry does: a bullet (•) is drawn for each
   character; the semantic tree gets the bullets as the value and the role `password_input`, which screen readers see
   as AT-SPI's password text, so the text itself never leaves the field. Copy and cut do nothing, there is no undo
@@ -313,7 +316,9 @@ _ = try w.textArea(f, @src(), rect, gpa, &app.code, .{ .read_only = true, .spans
   selection), then underlines. A span over a wrapped line or a change of direction is drawn piece by piece, as a
   selection is (`hit.selection`). Underlines sit where the font's `post` table says (underline position and
   thickness), else a tenth of the size below the baseline; a wavy one is a path of curves a thickness up and down,
-  kept inside its line.
+  kept inside its line. An app drawing its own text draws the same underlines: `w.underlineMetrics(f, size)` gives
+  the metrics in whole pixels (`zui.text.underlineFor(faces, size)` unrounded) and `w.drawUnderline(f, kind, x0, x1,
+  baseline, line_bottom, u, color)` draws one ([#625](https://github.com/forinda/z-ui/issues/625)).
 - **Damage.** A span changed on one line changes only that line's draw commands, so only that line is drawn again.
 - **Input methods.** While a preedit is shown at the caret, spans after it move past it.
 
@@ -910,6 +915,11 @@ How it works:
   while open, slid open over the kit's transition, the part not shown yet taking no input and no Tab. The row says
   `expandable`, `expanded`, and `controls` the sub-rows' group.
 - **Disabled rows** are drawn muted and take no click, keys or Tab.
+- **A button at the end.** `.suffix = .{ .icon = zui.icons.lucide.rotate_ccw, .label = "Reset" }` puts an icon button
+  before the control of an action, switch, combo, entry or spin row (libadwaita's suffix widgets); `g.suffixPressed()`
+  after the row says it was pressed. It is its own Tab stop after the control, Space and Enter press it, and a click on
+  it never acts on the row. It is a `button` named by its label (inside the row's node where the row is the control),
+  its tooltip (`.tooltip`, else the label) its description ([#638](https://github.com/forinda/z-ui/issues/638)).
 
 The about dialog is libadwaita's [`AdwAboutDialog`](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.AboutDialog.html):
 
