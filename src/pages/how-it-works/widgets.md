@@ -463,7 +463,11 @@ for (r.changes) |c| switch (c) {
 - **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
   Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
   screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
-  while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them.
+  while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them. An app that routes
+  the frame's keys to its own shortcuts before building the bar asks `w.findBarOwns(f, src, opts, target)` whether a
+  key's target is the bar's (the field, the replace field or a button) and `w.findBarTakes(key, place)` whether the
+  bar acts on it there; `w.findBarField` gives the field's id before the bar's first frame
+  ([#629](https://github.com/forinda/z-ui/issues/629)).
 - **What happened** comes back as a list, in the order of the events: typing then Enter in one frame is `query` then
   `next`, so the app searches before it steps. A replace carries the query and the replacement exactly as they were
   at its key or click (`Texts`), even with typing in both fields before and after it in the same frame. Next,
