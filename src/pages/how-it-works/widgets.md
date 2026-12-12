@@ -456,6 +456,10 @@ for (r.changes) |c| switch (c) {
   than the bar's other icons so their letters stay open at 16 px; pressed while on), the count, previous and next, and
   close. Under it, while `replacing`, a replace field with Replace and Replace All. The app keeps the texts and
   options in a `Find`; `show` opens it with the field focused and the old query selected, so typing replaces it.
+  In a narrow bar what doesn't fit is left out, its keys still working: a long error is cut first, then the count
+  goes (as GNOME Text Editor's), then the toggles, previous and next, the chevron and close; in the replace row
+  Replace All, then Replace. The fields always stay, and nothing is placed outside the bar
+  ([#627](https://github.com/forinda/z-ui/issues/627)).
 - **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
   Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
   screen readers); in the replace field Enter replaces one and Ctrl+Alt+Enter all; Escape closes. F3 and Ctrl+G
