@@ -466,8 +466,8 @@ for (r.changes) |c| switch (c) {
   options in a `Find`; `show` opens it with the field focused and the old query selected, so typing replaces it.
   In a narrow bar what doesn't fit is left out, its keys still working: a long error is cut first, then the count
   goes (as GNOME Text Editor's), then the toggles, previous and next, the chevron and close; in the replace row
-  Replace All, then Replace. The fields always stay, and nothing is placed outside the bar
-  ([#627](https://github.com/forinda/z-ui/issues/627)).
+  Replace All, then Replace. The fields always stay (a focused button left out hands the focus to the find field),
+  and nothing is placed outside the bar ([#627](https://github.com/forinda/z-ui/issues/627)).
 - **Keys**, to anything in the bar: Enter in the field is next and Shift+Enter previous; F3 and Ctrl+G next, with
   Shift previous; Alt+C, Alt+W and Alt+R flip the options (VS Code's keys, given in the toggles' tooltips and to
   screen readers); Alt+Enter in the find field selects every match (`select_all`, as VS Code's); in the replace field
@@ -493,8 +493,9 @@ for (r.changes) |c| switch (c) {
   come in ([#628](https://github.com/forinda/z-ui/issues/628)).
 - **Showing and hiding.** It slides in and out as the [info bar](#info-bars) does (the same GtkRevealer slide), its
   height the part shown. While it slides nothing in it takes a click or Tab; a field focused by `show` still takes
-  typing, so what's typed right after Ctrl+F lands in it: send it there with `f.focusAfter(w.findBarField(...), k)`
-  at the shortcut's event, even in the frame that opens the bar
+  typing, so what's typed right after Ctrl+F lands in it: open it with `w.findBarShow(f, src, opts, &app.find,
+  false, k)` at the shortcut's event `k`, even before the bar is first built; it keeps the widget focused then for
+  the focus to go back to on close
   ([#631](https://github.com/forinda/z-ui/issues/631)). Under reduced motion it's there, and gone, at once.
 - **Showing the matches** is the app's too: the widgets example draws them as [spans](#styled-spans-in-text-areas)
   with a background, the current one stronger, and selects the current match with `TextAreaOptions.select`, which
