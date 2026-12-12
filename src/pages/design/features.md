@@ -159,7 +159,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 | Split pane, tabs, panel, status bar | <span class="status done">Done</span> | Draggable, focusable divider; tabs by click or arrows. | [#58](https://github.com/forinda/z-ui/issues/58) · [#279](https://github.com/forinda/z-ui/pull/279) |
 | Virtualized list and tree view | <span class="status done">Done</span> | Only rows in view built; select by click or keys, Enter activates; tree rows indent and open/close. Fixed row height, single selection. | [#59](https://github.com/forinda/z-ui/issues/59) |
 | Dropdown, context menu, menu bar, modal, tooltip | <span class="status done">Done</span> | Menus with shortcuts, checks and separators, driven by keys or pointer; a dropdown; a menu bar; modal dialogs that keep the focus; tooltips after a short wait, for the pointer or keyboard focus. No submenus yet. | [#60](https://github.com/forinda/z-ui/issues/60) · zui v0.1.0 |
-| Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.text.fuzzy`, after fzy), matched letters highlighted; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) |
+| Command palette | <span class="status done">Done</span> | Fuzzy filter and sort (`zui.text.fuzzy`, after fzy), matched letters highlighted; ranked again only when the query or items change (`Frame.rank`), about 6 ms a keystroke over 12,000 paths; swala's Ctrl+Shift+P runs commands that need no arguments. | [#61](https://github.com/forinda/z-ui/issues/61) · [#649](https://github.com/forinda/z-ui/issues/649) |
 
 ## Accessibility
 

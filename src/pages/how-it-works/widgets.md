@@ -50,6 +50,11 @@ Up and Down move through the matches while typing; Enter or a click chooses; Esc
 field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
 
+The palette and the combobox rank again only when what's typed or an item changes, so a palette over a project's
+files costs nothing while it sits open. Ranking 12,000 paths takes about 6 ms a keystroke (`zig build bench`,
+`rank_paths`): items the query can't match are passed over before they're scored. `Frame.rank` keeps a ranking the
+same way for a widget of your own.
+
 - **Text area:** the text field's editing over wrapped lines. Up and Down keep the column the caret had, Page Up and
   Page Down move by what fits, and the area scrolls to keep the caret in view. Enter starts a new line and Ctrl+Enter
   submits. Give it a `TextHistory` and Ctrl+Z undoes, with typed words undone one at a time. It can be read-only, have
