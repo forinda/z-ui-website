@@ -49,6 +49,11 @@ by a test.
   unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
   tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
   "●", which screen readers read as "black circle" until zui's tabs take a description.
+- **The project:** the folder swala was started in, or the one named on its command line (`swala ~/code/app`).
+  File › Open Folder… (Ctrl+K Ctrl+O) asks the desktop's folder dialog for another and makes it the project while
+  swala runs: project search, quick open and the explorer follow it, and the language servers stop and start again in
+  it. Open tabs stay open, so nothing unsaved is at stake and nothing is asked. Without a file dialog
+  (xdg-desktop-portal) the item is disabled and the keys say so.
 - **Explorer:** Ctrl+B (or View › Explorer) shows the project's folders and files in a side bar on the left, its
   edge dragged to resize it. It lists what project search reads: ignore rules apply and `.git` is left out, but
   hidden files show. Folders come first, then files, by name. A click on a folder (or Right and Left) opens and
@@ -273,7 +278,7 @@ than without (release build, 1920×1080).
 
 ## Project search
 
-Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in. With a
+Ctrl+Shift+F opens a panel below the text that searches every file in the project's folder. With a
 one-line selection, the selection is the query; otherwise the last query is selected, ready to type over.
 
 - **Which files:** those ripgrep would search, nearly. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, and
