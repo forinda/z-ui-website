@@ -39,6 +39,30 @@ by a test.
   short hint after the line; the message shows on hover and is read with the caret ([below](#decorations)).
 - **Command palette** (Ctrl+Shift+P): type a few letters of a command (`selall` finds `select_all`), see its key,
   press Enter to run it.
+- **Menu bar:** File, Edit, Selection, View and Go along the top of the window. Each item runs as its shortcut would
+  and shows the keys bound to it, your `keymap.json` included; View › Problems is checked while the panel shows. F10
+  or Alt alone reach the menus, Alt and a menu's underlined letter open it, Escape goes back to the text. File › Quit
+  asks first when something is unsaved.
+- **Tabs:** every open file has a tab under the menu bar, in the order opened: each file named on the command line,
+  a project search result, a definition in another file. A click, Ctrl+Tab or Ctrl+PageDown shows the next, and
+  Ctrl+Shift+Tab or Ctrl+PageUp the previous, wrapping round. The x, a middle click or Ctrl+W closes one; a file with
+  unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
+  tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
+  "●", which screen readers read as "black circle" until zui's tabs take a description.
+- **Explorer:** Ctrl+B (or View › Explorer) shows the project's folders and files in a side bar on the left, its
+  edge dragged to resize it. It lists what project search reads: ignore rules apply and `.git` is left out, but
+  hidden files show. Folders come first, then files, by name. A click on a folder (or Right and Left) opens and
+  closes it; a click on a file, or Enter, opens it in a tab. The tree is read when the bar is shown and doesn't follow
+  the disk while it shows: hide it and show it again to catch up. Empty folders aren't listed.
+- **New and Open:** File › New (Ctrl+N) opens an untitled file in a tab of its own; saving it asks where. File ›
+  Open… (Ctrl+O) shows the desktop's own open dialog (through xdg-desktop-portal), where several files can be
+  picked; each opens in a tab, the last shown. Without the portal, Open is greyed out and Ctrl+O says so: name files
+  on the command line instead.
+- **Quick open:** Ctrl+P (or Go › Go to File) lists the project's files in the palette, as project search finds them:
+  ignore rules apply, hidden files are left out. Typing matches paths fuzzily; Enter opens the one chosen in a tab,
+  where a file already open keeps its selections. The list is walked each time it opens (48 ms for angular's 11,729
+  files); on trees that big, ranking every path takes longer than a frame per keystroke until zui's palette ranks
+  only on change ([z-ui#649](https://github.com/forinda/z-ui/issues/649)).
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
@@ -104,8 +128,9 @@ optional, and comments and trailing commas are fine:
 }
 ```
 
-- **Saved, applied.** swala notices when the file changes: the tab width and line numbers change at once, the font
-  and theme the next time swala starts (the theme's light and dark variants switch with the desktop at once).
+- **Saved, applied.** swala notices when the file changes, and everything in it applies at once: tab width, line
+  numbers, the theme (its colors and the syntax colors of every open file, still following the desktop's light or
+  dark) and the font. While `$SWALA_FONT` is set, it decides the font for that run.
 - **Mistakes don't stop it.** A file that isn't valid JSON is reported with its path, line and column, and left out
   whole: at start the layers below it apply, while swala runs the settings in use stay. A wrong value (a tab width
   of 0) is reported by its name, and the value below it kept.
@@ -144,8 +169,8 @@ built from zui's preference rows:
 - **Font:** the families, tried left to right for each character; Enter saves them.
 
 Each row's subtitle says where its value comes from: built in, shipped with swala, set for this machine, or set by
-you. A value of yours has a Reset row that takes the key out of your file, so the layer below shows again. The
-theme and font apply the next time swala starts.
+you. A value of yours has a Reset row that takes the key out of your file, so the layer below shows again. Every
+change applies at once, the theme and font included.
 
 A change is written at once into your `config.json`, and only that key: set where it is or added after the last
 one, so your other settings and comments stay. The file is written to a temporary file, then renamed over the old one. A
@@ -572,9 +597,7 @@ the file cache warm:
   a big file is still being searched, the count can't say so: it shows "No results" until the first match is found
   ([forinda/z-ui#628](https://github.com/forinda/z-ui/issues/628)).
 - Screen readers read the controls, not the text yet ([forinda/swala#54](https://github.com/forinda/swala/issues/54)).
-- One file at a time: opening several from a file manager opens the first and names the rest in the window
-  ([forinda/swala#57](https://github.com/forinda/swala/issues/57)). An untitled document saved under a name keeps
-  the colors it started with (none) until swala starts again.
+- An untitled document saved under a name keeps the colors it started with (none) until swala starts again.
 - Project search: no list of open files to switch between yet, and nothing closes them. Results are capped at
   10,000 matches: the rest are counted, and Replace all leaves them alone (it says how many). The replacement
   preview fills groups from the match's line only.
