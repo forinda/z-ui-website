@@ -85,6 +85,13 @@ Up and Down move through the matches while typing; Enter or a click chooses; Esc
 field, closing it gives the focus back. The matcher, `zui.text.fuzzy`, works alone too: "sf" scores `save_file` above
 `asfx` (word starts and runs of letters count for more).
 
+The palette and the combobox rank again only when what's typed or an item changes, so a palette over a project's
+files doesn't rerank while it sits open (a frame then only checks the labels against the kept ranking: 0.23 ms for
+12,000). Items the query can't match are passed over before they're scored: ranking 12,000 synthetic paths takes
+6.4 ms a keystroke (median; up to about 16 ms on a one-letter query, which nearly every path matches) on a Ryzen 5
+5600G, in zui's own benchmarks (`zig build bench -- --filter rank_paths` in the z-ui repository). `Frame.rank`
+keeps a ranking the same way for a widget of your own.
+
 - **Number field:** a text field holding a number. Typing sets it, kept within its minimum and maximum; Up and Down,
   and the wheel while it has the focus, step it. Text that isn't a number stays as typed, marked invalid by a 2 px
   edge in the theme's `invalid` color and the alert icon (not by colour alone), and the value waits until it's fixed. Off the keyboard the text shows the value with its decimals.
