@@ -49,6 +49,11 @@ by a test.
   unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
   tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
   "●", which screen readers read as "black circle" until zui's tabs take a description.
+- **Explorer:** Ctrl+B (or View › Explorer) shows the project's folders and files in a side bar on the left, its
+  edge dragged to resize it. It lists what project search reads: ignore rules apply and `.git` is left out, but
+  hidden files show. Folders come first, then files, by name. A click on a folder (or Right and Left) opens and
+  closes it; a click on a file, or Enter, opens it in a tab. The tree is read when the bar is shown and doesn't follow
+  the disk while it shows: hide it and show it again to catch up. Empty folders aren't listed.
 - **New and Open:** File › New (Ctrl+N) opens an untitled file in a tab of its own; saving it asks where. File ›
   Open… (Ctrl+O) shows the desktop's own open dialog (through xdg-desktop-portal), where several files can be
   picked; each opens in a tab, the last shown. Without the portal, Open is greyed out and Ctrl+O says so: name files
