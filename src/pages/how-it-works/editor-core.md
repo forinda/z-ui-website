@@ -49,6 +49,11 @@ by a test.
   unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
   tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
   "●", which screen readers read as "black circle" until zui's tabs take a description.
+- **Quick open:** Ctrl+P (or Go › Go to File) lists the project's files in the palette, as project search finds them:
+  ignore rules apply, hidden files are left out. Typing matches paths fuzzily; Enter opens the one chosen in a tab,
+  where a file already open keeps its selections. The list is walked each time it opens (48 ms for angular's 11,729
+  files); on trees that big, ranking every path takes longer than a frame per keystroke until zui's palette ranks
+  only on change ([z-ui#649](https://github.com/forinda/z-ui/issues/649)).
 - **Search:** its own [regex engine](/how-it-works/regex), linear in time whatever the pattern.
 - **Syntax highlighting** with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammars, parsed on a
   thread of its own: typing never waits for it. Only the lines on screen are highlighted, so scrolling and redrawing a
