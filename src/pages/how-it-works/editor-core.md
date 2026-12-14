@@ -52,7 +52,8 @@ by a test.
 - **The project:** the folder swala was started in, or the one named on its command line (`swala ~/code/app`).
   File › Open Folder… (Ctrl+K Ctrl+O) asks the desktop's folder dialog for another and makes it the project while
   swala runs: project search, quick open and the explorer follow it, and the language servers stop and start again in
-  it. Open tabs stay open, so nothing unsaved is at stake and nothing is asked. Without a file dialog
+  it. The old folder's tabs close first, as other editors replace the window's workspace: files with unsaved changes
+  get the Save Changes? dialog, and Cancel keeps the old folder and its tabs. Without a file dialog
   (xdg-desktop-portal) the item is disabled and the keys say so.
 - **Explorer:** Ctrl+B (or View › Explorer) shows the project's folders and files in a side bar on the left, its
   edge dragged to resize it. It lists what project search reads: ignore rules apply and `.git` is left out, but
