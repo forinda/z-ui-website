@@ -43,16 +43,27 @@ by a test.
   and shows the keys bound to it, your `keymap.json` included; View › Problems is checked while the panel shows. F10
   or Alt alone reach the menus, Alt and a menu's underlined letter open it, Escape goes back to the text. File › Quit
   asks first when something is unsaved.
-- **Tabs:** every open file has a tab under the menu bar, in the order opened: each file named on the command line,
-  a project search result, a definition in another file. A click, Ctrl+Tab or Ctrl+PageDown shows the next, and
-  Ctrl+Shift+Tab or Ctrl+PageUp the previous, wrapping round. The x, a middle click or Ctrl+W closes one; a file with
-  unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
+- **Tabs:** every open file has a tab under the menu bar: each file named on the command line, a project search
+  result, a definition in another file. A file opened gets its tab right of the one shown. Ctrl+PageDown and
+  Ctrl+PageUp step through the strip, wrapping round. Ctrl+Tab goes back to the file used before the one shown, as
+  Alt+Tab does for windows: hold Ctrl and press Tab again to go further back, and let go to stay; Ctrl+Shift+Tab walks
+  from the other end. The x, a middle click or Ctrl+W closes one, and the file used before it is shown; a file with
+  unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one.
+  Ctrl+Shift+T (Go › Reopen Closed Tab) opens again the files closed, the last first. Drag a
   tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
   "●", which screen readers read as "black circle" until zui's tabs take a description.
+- **The project:** the folder swala was started in, or the one named on its command line (`swala ~/code/app`).
+  File › Open Folder… (Ctrl+K Ctrl+O) asks the desktop's folder dialog for another and makes it the project while
+  swala runs: project search, quick open and the explorer follow it, and the language servers stop and start again in
+  it. The old folder's tabs close first, as other editors replace the window's workspace: files with unsaved changes
+  get the Save Changes? dialog, and Cancel keeps the old folder and its tabs. Without a file dialog
+  (xdg-desktop-portal) the item is disabled and the keys say so.
 - **Explorer:** Ctrl+B (or View › Explorer) shows the project's folders and files in a side bar on the left, its
   edge dragged to resize it. It lists what project search reads: ignore rules apply and `.git` is left out, but
   hidden files show. Folders come first, then files, by name. A click on a folder (or Right and Left) opens and
-  closes it; a click on a file, or Enter, opens it in a tab. The tree is read when the bar is shown and doesn't follow
+  closes it; a click on a file opens it in the preview tab, which the next file clicked takes over, as in VS Code.
+  Edit it, click it twice or open it with Enter and it keeps a tab of its own. zui's tabs can't draw an italic label
+  yet, so the preview tab is told apart only by its description, "Preview", for screen readers. The tree is read when the bar is shown and doesn't follow
   the disk while it shows: hide it and show it again to catch up. Empty folders aren't listed.
 - **New and Open:** File › New (Ctrl+N) opens an untitled file in a tab of its own; saving it asks where. File ›
   Open… (Ctrl+O) shows the desktop's own open dialog (through xdg-desktop-portal), where several files can be
@@ -273,7 +284,7 @@ than without (release build, 1920×1080).
 
 ## Project search
 
-Ctrl+Shift+F opens a panel below the text that searches every file in the folder swala was started in. With a
+Ctrl+Shift+F opens a panel below the text that searches every file in the project's folder. With a
 one-line selection, the selection is the query; otherwise the last query is selected, ready to type over.
 
 - **Which files:** those ripgrep would search, nearly. `.gitignore`, `.ignore` and `.git/info/exclude` are honored, and
@@ -363,6 +374,46 @@ again after 1, 2, 4… up to 60 seconds; after five stops in three minutes it st
 standard error goes to swala's.
 
 A server's `settings` in `config.json` (`language_servers.<id>.settings`) are sent to it as `initializationOptions`.
+
+### The environment servers start in
+
+swala started from the desktop's launcher doesn't have the `PATH` and variables your shell's startup files set
+(rustup, nvm, mise, a virtualenv), so a server found in a terminal wouldn't be found. Unless swala was started from a
+terminal, it runs your login shell once (`$SHELL -l -i -c`, with `SWALA_RESOLVING_ENVIRONMENT=1` set, so your startup
+files can skip slow work) and reads the environment it ends with, as VS Code and Zed do. Each trusted folder gets the
+same, run in that folder, for tools that set variables per folder (direnv, mise). Servers wait until it's read; past
+3 seconds the window says what it's waiting for, past 10 it gives up, says so and goes on with what it has. Taking a
+folder's trust back drops its environment.
+
+The environment a server gets, later winning: swala's own, the login shell's, the folder's, then `env` in
+`config.json` (a `null` unsets a variable). The server's program is looked for on that `PATH`.
+
+```json
+{
+  "env": { "RUST_LOG": "info", "PYTHONPATH": null }
+}
+```
+
+### Which program runs
+
+A server's `binary` says where its program is and how it runs, over what its `command` says:
+
+```jsonc
+"language_servers": {
+  "rust": { "binary": { "path": "${userHome}/sdk/bin/rust-analyzer", "args": [], "env": { "RA_LOG": "info" } } },
+  "zig": { "binary": { "path": "${workspaceFolder}/tools/zls" } }  // this folder's own zls
+}
+```
+
+Set alone in a layer, `binary` is laid over the server a lower layer (a plugin, or Zig's built-in `zls`) sets. The
+program is, first to last: `binary.path` (a folder's own once you trust it, then yours), the program found on the
+`PATH` above, then a plugin's own copy; `ignore_system_path` skips the `PATH`. A `binary.path` that isn't a program is
+said in the window and the server isn't started: no other program is tried in its place, so you never run one you
+didn't mean to. `${env:NAME}`, `${workspaceFolder}` and `${userHome}` are filled in in `path`, `args` and `env`'s
+values; a `null` in `env` unsets a variable.
+
+The status bar names the open file's server. Press it to see its program, whether it runs, where `binary` was set and
+the names of its variables (never their values).
 
 ## Plugins
 
