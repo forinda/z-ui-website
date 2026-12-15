@@ -43,10 +43,13 @@ by a test.
   and shows the keys bound to it, your `keymap.json` included; View › Problems is checked while the panel shows. F10
   or Alt alone reach the menus, Alt and a menu's underlined letter open it, Escape goes back to the text. File › Quit
   asks first when something is unsaved.
-- **Tabs:** every open file has a tab under the menu bar, in the order opened: each file named on the command line,
-  a project search result, a definition in another file. A click, Ctrl+Tab or Ctrl+PageDown shows the next, and
-  Ctrl+Shift+Tab or Ctrl+PageUp the previous, wrapping round. The x, a middle click or Ctrl+W closes one; a file with
-  unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one. Drag a
+- **Tabs:** every open file has a tab under the menu bar: each file named on the command line, a project search
+  result, a definition in another file. A file opened gets its tab right of the one shown. Ctrl+PageDown and
+  Ctrl+PageUp step through the strip, wrapping round. Ctrl+Tab goes back to the file used before the one shown, as
+  Alt+Tab does for windows: hold Ctrl and press Tab again to go further back, and let go to stay; Ctrl+Shift+Tab walks
+  from the other end. The x, a middle click or Ctrl+W closes one, and the file used before it is shown; a file with
+  unsaved changes asks first, Save Changes? for that file alone, and closing the last leaves an untitled one.
+  Ctrl+Shift+T (Go › Reopen Closed Tab) opens again the files closed, the last first. Drag a
   tab, or press Ctrl+Shift+PageUp or PageDown with the tabs focused, to move it. A modified file's tab starts with
   "●", which screen readers read as "black circle" until zui's tabs take a description.
 - **The project:** the folder swala was started in, or the one named on its command line (`swala ~/code/app`).
@@ -58,7 +61,9 @@ by a test.
 - **Explorer:** Ctrl+B (or View › Explorer) shows the project's folders and files in a side bar on the left, its
   edge dragged to resize it. It lists what project search reads: ignore rules apply and `.git` is left out, but
   hidden files show. Folders come first, then files, by name. A click on a folder (or Right and Left) opens and
-  closes it; a click on a file, or Enter, opens it in a tab. The tree is read when the bar is shown and doesn't follow
+  closes it; a click on a file opens it in the preview tab, which the next file clicked takes over, as in VS Code.
+  Edit it, click it twice or open it with Enter and it keeps a tab of its own. zui's tabs can't draw an italic label
+  yet, so the preview tab is told apart only by its description, "Preview", for screen readers. The tree is read when the bar is shown and doesn't follow
   the disk while it shows: hide it and show it again to catch up. Empty folders aren't listed.
 - **New and Open:** File › New (Ctrl+N) opens an untitled file in a tab of its own; saving it asks where. File ›
   Open… (Ctrl+O) shows the desktop's own open dialog (through xdg-desktop-portal), where several files can be
