@@ -909,6 +909,41 @@ How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/a
   and previous header (wrapping), Home and End to the first and last: the pattern's optional keys.
 - **One chevron.** A list's tree rows draw the same chevron, pointing right or down (theirs doesn't turn yet).
 
+## View stacks
+
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#677](https://github.com/forinda/z-ui/issues/677)). A view stack shows one page of several in
+the same place, as GTK's `GtkStack` and libadwaita's `AdwViewStack` do: settings pages, a wizard's screens, a sidebar's
+sections. A switcher above it, as `AdwViewSwitcher`, picks the page:
+
+```zig
+const pages = [_]w.ViewStackPage{ .{ .name = "general", .title = "General" }, .{ .name = "fonts", .title = "Fonts" } };
+const stack = f.id(@src(), 0);
+_ = try w.viewSwitcher(f, @src(), bar, &pages, &app.page, .{ .stack = stack });
+var vs = try w.beginViewStack(f, stack, rect, &pages, app.page, .{ .transition = .crossfade });
+while (try vs.next()) |p| {
+    if (std.mem.eql(u8, p.name, "general")) try general(f, p.rect);
+    if (std.mem.eql(u8, p.name, "fonts")) try fonts(f, p.rect);
+}
+try w.endViewStack(f, &vs);
+```
+
+The app keeps the shown page's name (`app.page`, a `[]const u8`) and builds the pages `next` gives, each in its rect.
+
+- **Only what shows is built.** Settled, `next` gives the shown page alone. While the stack changes page it gives the
+  page going away first (`p.leaving`), then the new one over it.
+- **Transitions.** `crossfade` (the default) fades the old page out as the new one fades in; `slide_left` brings the
+  new page in from the right, pushing the old one out, and `slide_right` the other way, clipped to the stack; `none`
+  switches at once. They run on the kit's [transition](#transitions); under reduced motion the new page shows at once.
+- **The page going away takes nothing.** It is drawn, but a region over it takes its clicks, its controls are no Tab
+  stops, and its nodes are left out of the semantic tree: a screen reader sees the shown page only.
+- **For screen readers** the shown page is a `tab_panel` named by its title; the switcher's tab for it controls it
+  (`w.viewStackPageId(stack, name)` is its id).
+- **Focus.** When the focus was on the page going away (a shortcut switched pages while a field there had it), the new
+  page's first focusable widget takes it. Focus elsewhere, on the switcher, stays.
+- **The switcher** is the pages' titles as [tabs](#tabs) (`kind = .tabs`, the default: arrows and Home/End switch) or a
+  [segmented control](#segmented-controls-toggle-groups-and-badges) (`kind = .segmented`, a radio group). It sets the
+  shown name and returns whether it changed.
+
 ## Preferences and the about dialog
 
 A settings page is rows of a title and a control, grouped in rounded boxes: libadwaita's
