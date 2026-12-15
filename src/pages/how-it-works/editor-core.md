@@ -370,6 +370,25 @@ standard error goes to swala's.
 
 A server's `settings` in `config.json` (`language_servers.<id>.settings`) are sent to it as `initializationOptions`.
 
+### The environment servers start in
+
+swala started from the desktop's launcher doesn't have the `PATH` and variables your shell's startup files set
+(rustup, nvm, mise, a virtualenv), so a server found in a terminal wouldn't be found. Unless swala was started from a
+terminal, it runs your login shell once (`$SHELL -l -i -c`, with `SWALA_RESOLVING_ENVIRONMENT=1` set, so your startup
+files can skip slow work) and reads the environment it ends with, as VS Code and Zed do. Each trusted folder gets the
+same, run in that folder, for tools that set variables per folder (direnv, mise). Servers wait until it's read; past
+3 seconds the window says what it's waiting for, past 10 it gives up, says so and goes on with what it has. Taking a
+folder's trust back drops its environment.
+
+The environment a server gets, later winning: swala's own, the login shell's, the folder's, then `env` in
+`config.json` (a `null` unsets a variable). The server's program is looked for on that `PATH`.
+
+```json
+{
+  "env": { "RUST_LOG": "info", "PYTHONPATH": null }
+}
+```
+
 ## Plugins
 
 A plugin is a folder holding a `plugin.json`, named for its id: yours in `~/.local/share/swala/plugins/<id>/`
