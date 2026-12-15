@@ -116,14 +116,15 @@ pub const App = struct {
         const pad = f.theme.spacing.xl * f.scale;
         var l: zui.layout.Layout = .init(f.arena);
         const column = try l.node(.none, .{ .dir = .column, .padding = .all(pad), .gap = pad });
-        const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{}) });
+        // The text is a title in the theme's type scale (bold, larger).
+        const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{ .role = .title }) });
         const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
         l.solve(f.content);
 
         // Then each widget is drawn at its node's rect. `@src()` gives
         // the button a stable identity across frames, so zui can tell
         // it's the one pressed (and keep its hover, focus).
-        try w.label(f, l.rect(label), text, .{});
+        try w.label(f, l.rect(label), text, .{ .role = .title });
         if (try w.button(f, @src(), l.rect(button), "Click me", .{ .kind = .primary })) app.clicks += 1;
     }
 };
@@ -133,9 +134,8 @@ pub fn main(init: std.process.Init) !void {
 
     var ui = zui.Ui.init(gpa);
     defer ui.deinit();
-    var sans = try zui.Font.parse(zui.fonts.sans);
-    var faces = [_]zui.text.Face{.{ .font = &sans, .id = try ui.glyphs.addFont(sans) }};
-    ui.faces = &faces;
+    var sans: zui.fonts.Sans = undefined;
+    try sans.init(&ui);
 
     var window = try zui.Window.openFromEnv(gpa, init.environ_map, "hello", null);
     defer window.close();
@@ -164,8 +164,12 @@ What the code does:
 - **Background.** zui draws only what you build, so the window's background is the first thing drawn.
 - **Pixels.** Rectangles are in pixels. The theme's spacings and text sizes are logical, so multiply them by
   `f.scale` (2 on a HiDPI screen); `controlHeight` already does.
-- **Fonts.** Widgets draw text with `ui.faces`. zui bundles Inter (`fonts.sans`) and JetBrains Mono (`fonts.mono`)
-  and can [find system fonts](/how-it-works/font-engine).
+- **Fonts.** Widgets draw text with `ui.faces`. zui bundles Inter (Regular, SemiBold and Bold) and JetBrains Mono
+  (`fonts.mono`) and can [find system fonts](/how-it-works/font-engine). `fonts.Sans` sets up Inter's three weights as
+  `ui.faces`, so titles and headings draw in real weights, not made-up bold. It is planned for
+  [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11); until then, set `ui.faces` to Inter Regular yourself.
+- **Type scale.** A label's `role` (`.title`, `.heading`, `.body`, `.caption`) picks its size, weight and colour from
+  the theme ([Themes](/guide/themes#type-scale)).
 - **Testable.** The same app runs on a [headless window](/how-it-works/text-and-frames) with injected clicks; the
   example's test does that.
 
