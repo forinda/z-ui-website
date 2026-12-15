@@ -273,6 +273,11 @@ name, which is also a valid D-Bus name.
 - **The name is taken:** the arguments become `file://` URIs (made absolute from this launch's working directory and
   percent-encoded, as RFC 8089 says; an argument that is a link `openUri` allows, `http`, `https`, `mailto` or `file`, passes as it is, and anything else, `/tmp/a://b` included, is a path) and go to the owner's `Open`, at most 64
   a call, or `Activate` when there are none. The answer is `handed_off`: the app exits without opening a window.
+- **What else is handed on:** the second launch's working folder, as `a.cwd`, so the running app can resolve a
+  relative path or open a terminal where the user was. Its environment (`a.environ`, `KEY=value` each) only when the
+  app sets `ui.send_environment = true`: it is off by default, as GApplication's `SEND_ENVIRONMENT`, because the
+  environment may hold secrets and goes to whoever owns the app's name on the bus. Both travel in
+  `platform_data`, under GApplication's keys.
 - **Anything else** (no session bus, an id that isn't one, a running instance that doesn't answer within 2 s):
   `first`, logged at info. The app runs as an instance of its own.
 

@@ -201,10 +201,16 @@ An app that wants its own title bar, with tabs or menus in it as editors have, s
 ```zig
 ui.title_bar = .app; // the whole window is content; zui keeps the resize borders
 // in build:
-const controls = try w.windowControls(f, @src(), bar, .{}); // minimize, maximize, close at the right
-try w.dragArea(f, @src(), .{ .x = bar.x, .y = bar.y, .w = bar.w - controls, .h = bar.h }, .{});
+const left = try w.windowControlsStart(f, @src(), bar, .{}); // the desktop's buttons for the left, if any
+const right = try w.windowControls(f, @src(), bar, .{}); // and for the right
+try w.dragArea(f, @src(), .{ .x = bar.x + left, .y = bar.y, .w = bar.w - left - right, .h = bar.h }, .{});
 try myTabs(f, bar); // built after the drag area, so it takes the clicks
 ```
+
+The buttons go where the desktop puts its own, in its order: GNOME's `button-layout` setting, read through the
+Settings portal (`f.system.button_layout`), such as `close,minimize,maximize:` for all three on the left. Each call
+draws its side's buttons and returns the width they took, 0 when there are none. Without the setting (KDE, or no
+portal) all three are at the right, minimize, maximize, close.
 
 An app with unsaved work can ask before the window closes. By default a close (Alt+F4, the desktop's title bar, zui's
 close button) ends `ui.run` after one last frame, so an app that doesn't ask can't keep its window open by mistake.
@@ -1072,6 +1078,9 @@ for (app.highestFirst(r.closed)) |k| {
   The strip closes nothing itself: `closed` lists the tabs asked, each once, in the order asked, and the app removes
   them, perhaps after asking to save. `tabAfterClose` gives the tab to choose next: the one after the closed one,
   sliding into its place, or the one before when it was the last, as `AdwTabView` does.
+- **Unsaved.** `modified` (one bool per tab) puts a dot where the close button goes, as VS Code and Zed do: the
+  pointer over the tab turns it back into the close button. Screen readers hear the tab described "Modified", so the
+  app's label stays the file's name.
 - **Moving.** With `reorder`, a tab dragged along the strip moves there, a line in the accent marking where it lands
   (the drag logic is the list's). Ctrl+Shift+Page Up and Page Down move the chosen tab, as GTK's notebook does.
   `moved` is `{from, to}`, as a list's rows; `selected` follows, so the same tab stays chosen.
