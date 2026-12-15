@@ -1298,7 +1298,7 @@ How it works:
 - **Themed and readable.** Colours come from the theme, and text and edges meet WCAG contrast in dark and light.
 - **Described.** Every widget adds itself to the semantic tree with a role, label, value and state, so tests and
   agents can find it.
-- **HiDPI.** Sizes are logical pixels, scaled per window.
+- **HiDPI.** Sizes are logical pixels, scaled per window (planned: times the app's zoom, `ui.zoom`, [#639](https://github.com/forinda/z-ui/issues/639)).
 
 ## Limits
 
