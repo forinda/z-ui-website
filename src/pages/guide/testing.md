@@ -46,7 +46,7 @@ GNOME's case, where zui draws the title bar itself.
 
 ## Finding widgets
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#683](https://github.com/forinda/z-ui/issues/683)). `zui.testing.Finder` finds nodes as
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#683](https://github.com/forinda/z-ui/issues/683)). `zui.testing.Finder` finds nodes as
 users see them, as Compose's `onNodeWithText` or Flutter's finders do, and the actions act on them through the
 headless window:
 
@@ -123,7 +123,7 @@ zui's own tests use the same checks: see [Contributing](/guide/contributing).
 
 ## Accessibility audit
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#684](https://github.com/forinda/z-ui/issues/684)). `zui.testing.audit` checks a frame
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#684](https://github.com/forinda/z-ui/issues/684)). `zui.testing.audit` checks a frame
 as it was built and drawn, as Flutter's `meetsGuideline` and XCUITest's `performAccessibilityAudit` do:
 
 ```zig
