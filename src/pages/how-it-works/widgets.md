@@ -587,6 +587,15 @@ for (try zui.action.dispatch(f, &acts)) |i| try app.run(acts[i].name);
   screen readers get it as the item's key binding over AT-SPI (see [Screen readers](/how-it-works/screen-readers)).
   A palette row's shortcut is read as part of the row.
 
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#681](https://github.com/forinda/z-ui/issues/681)): `w.shortcutLabel` draws shortcuts as key
+caps, as GTK's `GtkShortcutLabel` does in help and settings pages: a cap per key (Ctrl, Shift, S, with the names menus
+show), a `+` between keys, "or" between shortcuts. A screen reader reads it as one label with the modifiers spelled out
+("Control+Shift+S or F3"). `w.shortcutLabelContent` gives its size for a layout.
+
+```zig
+try w.shortcutLabel(f, rect, &.{ save.shortcut.?, .{ .key = .f3 } }, .{});
+```
+
 Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#682](https://github.com/forinda/z-ui/issues/682)): the app's keys in one place.
 `w.shortcutsDialog` is libadwaita's `AdwShortcutsDialog` made from the actions the app already has: a modal dialog
 listing, by the app's sections, every enabled action with a shortcut, its title and its keys as caps. A search field
