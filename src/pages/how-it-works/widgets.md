@@ -1101,10 +1101,12 @@ The app builds each page `next` gives, by name, from preference groups. Around t
 - **Search across every row.** A page not shown isn't built, so each `PreferencesPage` lists the rows it holds
   (`rows`: title and subtitle). Typed, the search ranks them all, fuzzily, as a list "Results" in the sidebar, each
   with its page ("General › Reset sub-tasks"). A click, Enter on the list, or Enter in the field (the first result)
-  opens the row's page and focuses the row: the control whose node its title names. A row on a sub-page opens its
-  page. Nothing found is a `status`, "No Results Found".
-- **Escape** goes back from a sub-page, then clears the search, then closes the dialog; closed, the focus goes back
-  where it was.
+  opens the row's page and focuses the row: the control whose node its title names, not a label or group of the
+  same name. A row on a sub-page says which (`sub: .{ .name, .title }`) and the sub-page is pushed over its page; a
+  row hidden in a closed expander is the page's to open while `d.seeking()` names it. Nothing found is a `status`,
+  "No Results Found".
+- **Escape** goes back from a sub-page, then clears the search, then closes the dialog, wherever the focus is in it
+  (a search field with text clears its own first); closed, the focus goes back where it was.
 - **Narrow.** Below 520 logical pixels inside, the sidebar and the page fold into one navigation, as
   libadwaita's does: the search and the pages list first, a page pushed over it when picked, Back to the list.
   Widened again, the page shown stays beside the sidebar.
