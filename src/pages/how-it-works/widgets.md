@@ -249,6 +249,24 @@ compositor's `xdg_toplevel.close` and zui's close button both queue a `close` ev
 frame callback comes), the app still hears the close at once in a frame that isn't shown; its dialog shows when the
 window can draw again. A headless window's close at the end of the time it was given is not asked: the run ends.
 
+## Search fields
+
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#680](https://github.com/forinda/z-ui/issues/680)). A search field filters as one types,
+as GTK's `GtkSearchEntry`: a search icon at the start, a clear button at the end while it holds text.
+
+```zig
+const r = try w.searchField(f, @src(), rect, gpa, &app.query, .{});
+if (r.changed) app.filter(app.query.items);
+```
+
+- **Its change comes a moment after the typing stops** (`.delay_ms`, 150 ms as GTK's), so a long list isn't filtered
+  again at every key; at once on Enter (`r.submitted` too) and when it's emptied: the clear button, Escape, the last
+  character deleted.
+- **Escape** clears it. A second Escape, with it empty, is left to the app (closing a search bar).
+- **Screen readers** hear a search box (WAI-ARIA's searchbox; AT-SPI's entry, as GTK's search entry), named Search
+  unless `.label` says otherwise. The clear button takes a click, not a Tab stop.
+- **Sending the focus to it** (Ctrl+F, typing elsewhere in a list) is the app's: `f.focus(r.id)`, `f.focusAfter`.
+
 ## Text fields
 
 The text field gained what people expect of one ([#421](https://github.com/forinda/z-ui/issues/421)):
