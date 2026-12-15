@@ -421,6 +421,11 @@ frames.
 - The session bus only, on Linux; the system bus and other transports (TCP) are not supported.
 - `callWait` and the bus helpers block until the bus answers or their timeout; the frame loop uses `call`, then
   `receive` and `next` when the connection's fd is readable.
+- Parent window: until [#685](https://github.com/forinda/z-ui/issues/685) (planned for zui v0.7.0) every portal
+  call sends an empty `parent_window`. With it, the window is exported with xdg-foreign (`zxdg_exporter_v2`) and
+  file dialogs, the color pick, opens and inhibits name it as `wayland:<handle>`, so the desktop opens them over
+  the window, modal to it. The handle comes a frame after it's first asked for: a dialog asked for in the very
+  first frame still has no parent. Without the protocol (some wlroots compositors) nothing changes.
 - Opening: the app chooser isn't tied to the window (no xdg-foreign `parent_window`), so it may open behind it, and
   the opened app gets no activation token, so it may not take focus. The allowed schemes are a fixed list; an app
   can't add its own deep-link scheme yet.
