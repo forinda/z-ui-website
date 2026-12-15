@@ -81,6 +81,13 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Headless:** windows opened from a headless window share its clock, and its `wait` waits for all of them, so tests
   drive several windows the same way they drive one.
 
+A window can be another's dialog (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11),
+[#686](https://github.com/forinda/z-ui/issues/686)): `.parent` names the main window (`.main`) or another open one,
+and `.modal` makes it modal to it. On Wayland the parent goes in `xdg_toplevel.set_parent`, so the compositor keeps
+the dialog above it, and the modal hint goes through xdg-dialog-v1, which GNOME uses to attach the dialog and dim
+the parent. Compositors without xdg-dialog (Sway, niri, Weston) get the parent alone. A dialog of zui's own drawn
+inside the window (`beginDialog`) is still the choice for short prompts.
+
 ## Timers, fds and results
 
 An app has its own things to wait for besides input: a timer, a pipe from a build, a socket to a language server, a
