@@ -206,7 +206,10 @@ if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" }
   (a picture), so the tooltip never binds to another widget that happens to share the rect. Long text wraps:
   past `.max_width` (360 logical pixels; `null` keeps one line) it breaks onto more lines, as GTK and Qt wrap
   theirs, newlines always start a line, and the box grows down, or shows above the widget when there's no room
-  below. A language server's hover fits, a paragraph or more. Planned for
+  below. A language server's hover fits, a paragraph or more. Text the app can only look up once the pointer rests
+  (that hover, a link preview) is built empty with `.due = &flag`: zui sets it the one frame the delay is over,
+  with the pointer on the widget and nothing over it, and the text given in a later frame shows at once; leaving
+  or a press starts the wait over. Both planned for
   [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11).
 
 - **The window's frame:** a title bar with minimize, maximize and close buttons, and borders that resize the window.
