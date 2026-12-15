@@ -156,6 +156,20 @@ along it is, and the highlighted item is kept in view when the menu opens (a dro
 Up, Down, Home and End move it. Every menu does this, being one piece: context menus, dropdowns, the menu bar's
 menus, submenus and a toolbar's more menu. The combobox's list and the palette already scroll (they are lists).
 
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#679](https://github.com/forinda/z-ui/issues/679)): two more ways to open one. A menu
+button (GTK's `GtkMenuButton`, WinUI's `DropDownButton`) is a button with a chevron that opens its menu below it, on a
+click or Space, Enter or Down; text, an icon (`.icon`) or both, an icon-only one named by `.label`. A split button
+(`AdwSplitButton`) is two: its main part acts as a button, its arrow opens more choices. Each part is a Tab stop, and
+Alt+Down on the main part opens the menu too. Both are buttons for screen readers, the opener marked as having a popup
+and expanded while it shows; the focus comes back to the part that opened it.
+
+```zig
+if (try w.menuButton(f, @src(), rect, "Sort", &.{ .{ .label = "Name" }, .{ .label = "Date" } }, .{})) |p| app.sortBy(p.item);
+const r = try w.splitButton(f, @src(), rect, "Save", &.{ .{ .label = "Save As…" }, .{ .label = "Save All" } }, .{});
+if (r.pressed) app.save();
+if (r.pick) |p| app.saveOther(p.item);
+```
+
 From the keyboard, F10, or Alt pressed and released alone, puts the keyboard on the menu bar's first title; Left and
 Right move along, Down or Enter opens the menu, Escape goes back. A `&` in a title marks its letter: `"&File"` shows
 as File, F underlined while Alt is held, and Alt+F opens it. The Menu key or Shift+F10 opens a context menu below the
