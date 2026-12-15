@@ -962,6 +962,37 @@ The app keeps the shown page's name (`app.page`, a `[]const u8`) and builds the 
   [segmented control](#segmented-controls-toggle-groups-and-badges) (`kind = .segmented`, a radio group). It sets the
   shown name and returns whether it changed.
 
+## Navigation views
+
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#678](https://github.com/forinda/z-ui/issues/678)). A navigation view goes deeper and comes
+back, as libadwaita's `AdwNavigationView`: a list item's details, a settings subpage, a file's properties. The app keeps
+the stack, plain data:
+
+```zig
+// app.nav: w.Navigation = .root("list", "Files")
+var nv = try w.beginNavigationView(f, @src(), rect, &app.nav, .{});
+while (try nv.next()) |p| {
+    if (std.mem.eql(u8, p.name, "list")) {
+        if (try w.button(f, @src(), row, "report.pdf", .{})) try app.nav.push(f, "details", "Details");
+    }
+    if (std.mem.eql(u8, p.name, "details")) try details(f, p.rect);
+}
+try w.endNavigationView(f, &nv);
+```
+
+- **The stack.** `push(f, name, title)` puts a page on top, `pop()` takes it off; the root stays. Names and titles are
+  copied (at most 64 and 128 bytes, 16 pages deep: `error.TooLong`, `error.TooDeep`); keep names unique on the stack.
+- **The header** holds the top page's title and, below the root, a back button. Back is that button, Alt+Left, the
+  mouse's back button over the view, and Escape while the focus is in the view and nothing in the page (a popup, a
+  dialog) took it.
+- **Slides.** A pushed page comes in from the right, a popped one goes out to the right, on the kit's
+  [transition](#transitions); `animate = false`, or reduced motion, changes page at once. It is a
+  [view stack](#view-stacks) underneath: the page going away is drawn but takes nothing.
+- **Focus.** Pushed by a widget that had the focus, the new page's first focusable widget takes it, or the back button
+  when it has none; popped, the focus goes back on the widget that pushed it.
+
+The [about dialog](#preferences-and-the-about-dialog)'s pages are built on it.
+
 ## Preferences and the about dialog
 
 A settings page is rows of a title and a control, grouped in rounded boxes: libadwaita's
@@ -1037,7 +1068,9 @@ files the package's named path `licenses` gives an app to install, embedded in z
 of an app that shows them. A page replaces the main one, with a back button that gets the focus; going back puts the
 focus on the row that led there. A page taller than the dialog scrolls with the wheel and its bar; what's scrolled out
 takes no pointer input, and a control the focus comes to (by Tab, Shift+Tab or Back) is scrolled into view. Escape or
-the close button closes the dialog, and opened again it starts on its main page.
+the close button closes the dialog, and opened again it starts on its main page. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): the pages
+on a [navigation view](#navigation-views), sliding in, with Alt+Left, the mouse's back button and Escape going back
+(Escape on a page goes back before it closes the dialog).
 
 ## Rich labels
 
