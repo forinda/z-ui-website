@@ -337,7 +337,7 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
 - Several windows: the main window (the one given to `run`) owns the Wayland connection, so closing it ends the app
-  with every window. Screen readers and the debug server see the main window only. A window can't be raised from
+  with every window. Screen readers and the debug server see the main window only (screen readers every window: planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#561](https://github.com/forinda/z-ui/issues/561)). A window can't be raised from
   code yet. Text runs and shrunk images are cached by the main window's frames: another window's are made again
   after each main frame. At most 16 windows besides the main one.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight

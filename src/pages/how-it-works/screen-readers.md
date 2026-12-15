@@ -45,10 +45,15 @@ time a later one needs.
       ├─ /org/a11y/atspi/accessible/00c0ffee00c0ffee   a widget with an id
       │   └─ /org/a11y/atspi/accessible/00c0ffee00c0ffee_2_0
       └─ /org/a11y/atspi/accessible/x_3                an id-less node with no id'd ancestor
+  └─ /org/a11y/atspi/accessible/3/window             frame of another window (planned)
+      └─ /org/a11y/atspi/accessible/3/00c0ffee00c0ffee its nodes, under its number
 ```
 
 - **The application** is the root, as GTK puts its toplevels under its application. Under it sits one frame for the
-  window (zui apps have one window today).
+  main window. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#561](https://github.com/forinda/z-ui/issues/561)): a frame for each of
+  the app's other windows after it, at `.../<window>/window` with its nodes under `.../<window>/`, so two windows
+  built by the same code, with the same ids, don't clash. Each answers in its own pixels; what a screen reader asks
+  of a node (a click, focus, a value) is done in that node's window.
 - **A widget with an id** lives at its id in 16 hex digits, the same path every frame it is built, so a screen
   reader's place survives redraws.
 - **A node without an id** is named by its nearest ancestor with one, then its index among its parent's children for
@@ -150,7 +155,9 @@ sends it ([gtkatspicontext.c](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gtk
   A node with an id that moves, to another parent or among its siblings, is removed where it was and added where it
   is.
 - **The window:** `Window:Activate` and `Deactivate` as it gets and loses the keyboard focus. Orca listens to an app
-  only while one of its windows is active.
+  only while one of its windows is active. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): each window's events come from its own paths,
+  its activation follows the keyboard focus, and a window opened or closed is a `ChildrenChanged` on the
+  application.
 
 The first frame sends no tree events: clients read the tree.
 
@@ -210,6 +217,8 @@ The tests play the registry and a client on a fake bus.
 - **Groups are the app's.** A panel holds its widgets when the app opens it with `beginPanel`; a split's panes are
   only rectangles. No widget declares `labelled_by` yet, and no toolbar or link widget exists (the roles do).
 - **Reorders are moves.** Nodes that change places among their siblings are announced as removed and added again.
-- **One window.** The application has one frame, as zui has one window per app.
+- **One window.** Screen readers see the main window only; every window is planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11)
+  ([#561](https://github.com/forinda/z-ui/issues/561)). The object at a point is looked for in the main window:
+  Wayland tells no window's place on the screen.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
