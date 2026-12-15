@@ -249,6 +249,24 @@ compositor's `xdg_toplevel.close` and zui's close button both queue a `close` ev
 frame callback comes), the app still hears the close at once in a frame that isn't shown; its dialog shows when the
 window can draw again. A headless window's close at the end of the time it was given is not asked: the run ends.
 
+## Buttons
+
+`w.button` and `w.iconButton` take a `kind` (`.normal`, or `.primary`: the accent) and, planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11)
+([#699](https://github.com/forinda/z-ui/issues/699)), a `variant`: `.filled` (the default), `.outline` (no fill, a
+1 px edge and the label in the kind's color) or `.flat` (no fill or edge until hovered, as libadwaita's `.flat`, for
+toolbars and dialog footers). Hovered, outline and flat buttons fill with `control`, fading in. A destructive
+outline, like a settings page's red "Reload", is a primary outline button with a red accent (a style):
+
+```zig
+const red: zui.Color = if (f.theme.scheme == .dark) .hex(0xff7b63) else .hex(0xc01c28);
+if (try w.button(f, @src(), rect, "Reload", .{ .kind = .primary, .variant = .outline, .style = .{ .colors = .{ .accent = red } } })) reload();
+if (try w.button(f, @src(), help_rect, "Help", .{ .variant = .flat })) app.help_open = true;
+```
+
+The colors are pairs the theme audit already checks (text and the accent on the background, surface and `control`;
+the border at 3:1), so high contrast raises them with the rest. Menu buttons and split buttons take the same
+`variant`. A screen reader hears a button either way.
+
 ## Search fields
 
 Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#680](https://github.com/forinda/z-ui/issues/680)). A search field filters as one types,
