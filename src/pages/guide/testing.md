@@ -44,6 +44,34 @@ The headless window keeps a clock that only moves when the test says (`w.advance
 and timers are tested without waiting. Without a desktop it decorates like KDE; `offers_decorations = false` gives
 GNOME's case, where zui draws the title bar itself.
 
+## Finding widgets
+
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#683](https://github.com/forinda/z-ui/issues/683)). `zui.testing.Finder` finds nodes as
+users see them, as Compose's `onNodeWithText` or Flutter's finders do, and the actions act on them through the
+headless window:
+
+```zig
+try ui.run(std.testing.io, &w1, &app, App.build);
+const find: zui.testing.Finder = .of(&ui);
+const save = try find.one(.{ .role = .button, .label = "Save" });
+
+var w2: zui.headless.Window = try .open(gpa, 400, 200, 1);
+defer w2.close();
+zui.testing.click(&w2, save);
+zui.testing.typeText(&w2, "notes.txt");
+zui.testing.press(&w2, .enter, .{});
+try ui.run(std.testing.io, &w2, &app, App.build);
+```
+
+- **A query** is any of `role`, `label`, `label_contains`, `description` and `state` (`.{ .focused = true }`: each
+  state given must be set).
+- **`one`** wants exactly one match. None or several fail, printing what was looked for and the whole tree, so the
+  failure says what was there instead. **`all`** gives every match in order, and **`within(node)`** looks only
+  among a node's descendants (the fields of a group, the rows of a list).
+- **Actions:** `click`, `rightClick`, `doubleClick` and `hover` at a node's centre; `press(key, mods)` and `typeText`
+  to whatever has the keys; `focus(&ui, node)` gives it the keys, as a screen reader does. They queue input for the
+  window's next `run`.
+
 ## Golden screenshots
 
 `zui.testing.golden.expectMatchesFile` compares a frame with a reviewed PNG in your project, pixel for pixel:
