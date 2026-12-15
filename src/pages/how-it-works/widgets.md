@@ -555,6 +555,19 @@ for (try zui.action.dispatch(f, &acts)) |i| try app.run(acts[i].name);
   screen readers get it as the item's key binding over AT-SPI (see [Screen readers](/how-it-works/screen-readers)).
   A palette row's shortcut is read as part of the row.
 
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#682](https://github.com/forinda/z-ui/issues/682)): the app's keys in one place.
+`w.shortcutsDialog` is libadwaita's `AdwShortcutsDialog` made from the actions the app already has: a modal dialog
+listing, by the app's sections, every enabled action with a shortcut, its title and its keys as caps. A search field
+at the top filters them by title (fuzzy, as the palette), the matches then in one list, best first. Escape clears the
+search, then closes it. Ctrl+? is the usual key to open it; binding it is the app's.
+
+```zig
+try w.shortcutsDialog(f, @src(), &app.keys_open, gpa, &app.keys_query, &.{
+    .{ .title = "Files", .actions = &app.file_actions },
+    .{ .title = "Editing", .actions = &app.edit_actions },
+}, .{});
+```
+
 ## Focus groups
 
 Radios, a toolbar's buttons or a segmented control's segments are one stop for Tab, with the arrow keys moving inside:
