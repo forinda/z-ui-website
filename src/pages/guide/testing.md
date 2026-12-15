@@ -93,6 +93,31 @@ PNG bytes back into an image the caller frees (`deinit`); reading the file is th
 
 zui's own tests use the same checks: see [Contributing](/guide/contributing).
 
+## Accessibility audit
+
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#684](https://github.com/forinda/z-ui/issues/684)). `zui.testing.audit` checks a frame
+as it was built and drawn, as Flutter's `meetsGuideline` and XCUITest's `performAccessibilityAudit` do:
+
+```zig
+try ui.run(std.testing.io, &w, &app, App.build);
+var findings = try zui.testing.audit(gpa, .fromUi(&ui, w.bitmap()));
+defer findings.deinit();
+try findings.expectAccessible(.{});
+```
+
+| Rule | WCAG 2.2 | Finds |
+|---|---|---|
+| `name` | 4.1.2 | a button, field, link or other interactive widget with no label |
+| `target_size` | 2.5.8 | an enabled control under 24 × 24 logical pixels (links in text excepted) |
+| `contrast` | 1.4.3 | text under 4.5:1 (3:1 when large) against the pixels drawn behind it; a disabled control's text excepted |
+| `focus_order` | 2.4.3 | Tab going back up within a column |
+| `hidden_focus` | 2.4.11 | a Tab stop clipped out of view or under a region that blocks it |
+| `relation` | 4.1.2 | `labelled_by`, `described_by` or `controls` naming no widget |
+
+`expectAccessible` prints each finding and fails. Its `exempt` list lets one through by rule, by label or both,
+for what's below on purpose. Without a bitmap (`null`), contrast isn't checked. On a running app the debug server's
+`audit` method, and the `audit` tool of `zui-mcp`, give the next frame's findings.
+
 ## Limits
 
 - A headless window has no compositor: popups (menus, tooltips, the palette) are layers drawn inside its frame, not
