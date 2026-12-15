@@ -143,6 +143,44 @@ exempted: only lightness and alpha changed, Catppuccin's hues are kept.
 The thumbs are now nearly opaque: at Catppuccin's 38% no colour reaches 3:1 on the light background. The light text
 pairs keep a margin above 4.5:1 so checkers that round differently agree.
 
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#697](https://github.com/forinda/z-ui/issues/697)),
+the chosen row is tinted toward the accent, as editors show it, still well above 4.5:1 for its text:
+
+| Preset | Colour | Was → now | Text on it |
+|---|---|---|---|
+| Dark | `selection` | #45475a → #434c68 (a fifth of the way to the accent) | 5.9:1 |
+| Light | `selection` | #ccd0da → #becae1 (15% of the way to the accent) | 4.8:1 |
+
+Popovers (menus, dropdowns, pickers) draw a softer shadow and a quiet 1 px edge in `control_hover`, a step off their
+surface, rather than the 3:1 `border` controls use; under high contrast they keep `border`.
+
+## Type scale
+
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#697](https://github.com/forinda/z-ui/issues/697)).
+A theme says how text looks by what it is, so apps don't each invent their page titles. `theme.textStyle(role)` gives
+a role's size, weight and colour:
+
+| Role | Size | Weight | Colour |
+|---|---|---|---|
+| `title` | `text.title` (20) | bold | `text` |
+| `heading` | `text.heading` (15) | semibold | `text` |
+| `body` | `text.body` (14) | regular | `text` |
+| `caption` | `text.small` (12) | regular | `text_muted` |
+
+A label takes one as its `role`; its own `size`, `weight` or `color` still win:
+
+```zig
+try w.label(f, rect, "Settings", .{ .role = .title });
+try w.label(f, hint_rect, "Shown under the field", .{ .role = .caption });
+```
+
+Weights come from the family's faces (`text.Styles`): with `zui.fonts.Sans`, Inter's real SemiBold and Bold. A family
+without a semibold face draws headings in its bold; one without a bold face gets bold made up (the ink widened).
+Preferences groups' titles are headings, their descriptions captions; the about dialog's name is a title. A style's
+`text_size` scales `heading` with the rest.
+
+The colours are pairs the audit already checks, so a type scale adds no pair to a theme pack.
+
 ## Following the desktop
 
 After opening the window, an app can follow the desktop's settings:
