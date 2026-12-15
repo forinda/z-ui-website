@@ -344,7 +344,7 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
 - Several windows: the main window (the one given to `run`) owns the Wayland connection, so closing it ends the app
   with every window (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): any window closing first, [#563](https://github.com/forinda/z-ui/issues/563)). Once the main one closed, screen readers
-  still see its last tree until `run` ends. The debug server sees the main window only; screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
+  still see its last tree until `run` ends. The debug server sees the main window only (every window planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#562](https://github.com/forinda/z-ui/issues/562)); screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
   code yet (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#564](https://github.com/forinda/z-ui/issues/564)). Text runs and shrunk images are cached by the main window's frames: another window's are made again
   after each main frame. At most 16 windows besides the main one.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
