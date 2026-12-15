@@ -1068,6 +1068,49 @@ How it works:
   it never acts on the row. It is a `button` named by its label (inside the row's node where the row is the control),
   its tooltip (`.tooltip`, else the label) its description ([#638](https://github.com/forinda/z-ui/issues/638)).
 
+A whole settings window is libadwaita's
+[`AdwPreferencesDialog`](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.PreferencesDialog.html)
+([#698](https://github.com/forinda/z-ui/issues/698)). Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11):
+
+```zig
+// app.prefs: w.Preferences = .{} (deinit it with the search's allocator)
+const pages = [_]w.PreferencesPage{
+    .{ .name = "general", .title = "General", .icon = zui.icons.lucide.settings, .rows = &.{
+        .{ .title = "Reset sub-tasks", .subtitle = "When a task is done again" },
+        .{ .title = "Keep logs" }, // on the Advanced sub-page
+    } },
+    .{ .name = "appearance", .title = "Appearance", .icon = zui.icons.lucide.palette, .rows = &.{.{ .title = "Dark theme" }} },
+};
+if (try w.beginPreferencesDialog(f, @src(), &app.prefs_open, gpa, &app.prefs, &pages, .{})) |dialog| {
+    var d = dialog;
+    while (try d.next()) |p| {
+        if (eql(u8, p.name, "general")) try general(f, p.rect, app); // a row: try app.prefs.push(f, "advanced", "Advanced")
+        if (eql(u8, p.name, "advanced")) try advanced(f, p.rect, app);
+        if (eql(u8, p.name, "appearance")) try appearance(f, p.rect, app);
+    }
+    try w.endPreferencesDialog(f, &d);
+}
+```
+
+The app builds each page `next` gives, by name, from preference groups. Around them:
+
+- **A sidebar.** A search field over a list of the pages ("Pages", each its icon and title), the page shown
+  selected; a click or the arrows show another. The search field has the focus as the dialog opens.
+- **Sub-pages.** The page sits on a [navigation view](#navigation-views): `app.prefs.push` puts a sub-page over it,
+  with a back button; Alt+Left and Escape go back too. The page is a `tab_panel` named by its title.
+- **Search across every row.** A page not shown isn't built, so each `PreferencesPage` lists the rows it holds
+  (`rows`: title and subtitle). Typed, the search ranks them all, fuzzily, as a list "Results" in the sidebar, each
+  with its page ("General › Reset sub-tasks"). A click, Enter on the list, or Enter in the field (the first result)
+  opens the row's page and focuses the row: the control whose node its title names. A row on a sub-page opens its
+  page. Nothing found is a `status`, "No Results Found".
+- **Escape** goes back from a sub-page, then clears the search, then closes the dialog; closed, the focus goes back
+  where it was.
+- **Narrow.** Below 520 logical pixels inside, the sidebar and the page fold into one navigation, as
+  libadwaita's does: the search and the pages list first, a page pushed over it when picked, Back to the list.
+  Widened again, the page shown stays beside the sidebar.
+
+The widgets example opens one from File › Preferences or Ctrl+,.
+
 The about dialog is libadwaita's [`AdwAboutDialog`](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.AboutDialog.html):
 
 ```zig
