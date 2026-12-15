@@ -73,11 +73,17 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   a drag from another app to the window it entered. The same widget code in two windows gets the same id, but each
   window keeps its own state for it.
 - **One app state:** a frame that took input (or a timer's, a portal's answer) has the other windows built again, so
-  what it changed shows everywhere. Timers, posts and the portals' answers are heard in the main window's frames.
+  what it changed shows everywhere. Timers, posts and the portals' answers are heard in the main window's frames (once
+  it closed, the first window still open; `f.hears()` says whether this frame's are them, [#563](https://github.com/forinda/z-ui/issues/563)).
 - **Focus:** `f.focused_window` says which window has the keyboard focus; `f.focused` whether this one does.
 - **Closing:** a close from the desktop goes to that window's frame (`f.close_requested` with `confirm_close`, the
   window stays until `f.closeWindow()`); without `confirm_close` it closes after one last frame. `f.closeWindowOf(id)`
-  closes another window. Closing another window closes it alone; closing the main one ends `run`.
+  closes another window. Closing a window closes it alone. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#563](https://github.com/forinda/z-ui/issues/563)): the main one too, its
+  platform window keeping the Wayland connection for the others, and `run` returns when the last closes; until then,
+  closing the main one ends `run`.
+- **Raising:** planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#564](https://github.com/forinda/z-ui/issues/564)): `f.raiseWindow(id)` asks the system to bring a window to the front.
+  On Wayland that is an xdg-activation token of the app's own, asked with the latest input's serial, then `activate`
+  on the window; without a recent input the compositor may only mark it as wanting attention.
 - **Headless:** windows opened from a headless window share its clock, and its `wait` waits for all of them, so tests
   drive several windows the same way they drive one.
 
@@ -115,6 +121,16 @@ for (f.posts) |p| if (p.kind == search_done) app.matches = p.value;
   socket ([poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)). One that is ready is not polled again until a
   frame has heard it, so read it (or write it) in that frame. A hangup, an error or the fd closed while watched is
   heard once (`ready.hangup`, `.failed`, `.closed`) and ends the watch. Unwatch before closing an fd.
+- **Child processes** (`ui.sources.spawn(io, &.{ "zls" }, .{})`, Linux, planned for
+  [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11)): stdin, stdout and stderr each a pipe (the default for
+  stdin and stdout), inherited or ignored. `pipes(p)` gives the app's ends, nonblocking; stdout and stderr are watched
+  like fds and heard in `f.fds`, without counting against the fd limit. Its end wakes the loop through a
+  [pidfd](https://man7.org/linux/man-pages/man2/pidfd_open.2.html) and is reaped without waiting, then heard once in
+  `f.exits` (exited with a code, or ended by a signal). `write(p, bytes)` never raises SIGPIPE: a child that's gone is
+  `error.BrokenPipe`, whatever the app does with the signal. `kill(p)` kills it if it still runs, reaps it and closes
+  its pipes; call it after its exit too, once its output is read. `deinit` kills what's left. One limit: Zig's
+  spawn doesn't reap a child whose program fails to start, so a bare program name not on `PATH` leaves a zombie;
+  zui checks a path with a `/` in it before spawning, so it fails without one.
 - **Posts** go into a fixed queue: a worker never allocates and never blocks for long, and `ui.post` wakes the loop.
   A full queue is an error the worker sees (`QueueFull`), not a lost result.
 - The frame that hears any of them is built a second time without them before it is shown, as for input, so what it
@@ -337,8 +353,9 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
 - Several windows: the main window (the one given to `run`) owns the Wayland connection, so closing it ends the app
-  with every window. The debug server sees the main window only; screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
-  code yet. Text runs and shrunk images are cached by the main window's frames: another window's are made again
+  with every window (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): any window closing first, [#563](https://github.com/forinda/z-ui/issues/563)). Once the main one closed, screen readers
+  still see its last tree until `run` ends. The debug server sees the main window only (every window planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#562](https://github.com/forinda/z-ui/issues/562)); screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
+  code yet (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#564](https://github.com/forinda/z-ui/issues/564)). Text runs and shrunk images are cached by the main window's frames: another window's are made again
   after each main frame. At most 16 windows besides the main one.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
   starts it at rest.

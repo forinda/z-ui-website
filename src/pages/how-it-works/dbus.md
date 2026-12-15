@@ -331,6 +331,8 @@ input (a sign-in checks its `state`).
 **Coming to the front.** The launcher (the dash, a file manager) gives a new process an xdg-activation token in
 `XDG_ACTIVATION_TOKEN`. The second launch passes it on as the `activation-token` platform data, and `run` hands it
 to the window (`xdg_activation_v1.activate` with the window's surface), so the compositor may raise and focus it.
+Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#564](https://github.com/forinda/z-ui/issues/564)): `ui.activation_window` names which of the app's windows it goes to; by default the
+main one, or once it closed the first still open.
 
 **Trust.** Any app on the session bus can call the exported object, so every call is checked before the app sees
 it: the exact signature (`InvalidArgs` otherwise), at most 64 URIs of at most 4096 bytes, `file:` URIs on this host

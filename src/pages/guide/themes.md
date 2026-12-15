@@ -82,6 +82,16 @@ The same table is checked three ways; use whichever fits where your pack lives.
 `t.audit(&buf)` gives the findings themselves (the pair and its ratio) for an app that wants to show them; it
 works at compile time too.
 
+### Outside Zig
+
+The same rules come as JSON for tools that aren't written in Zig, such as a theme builder in a web page:
+[`docs/theme-pairs.json`](https://github.com/forinda/z-ui/blob/main/docs/theme-pairs.json), generated from
+`Theme.pairs` by `zig build theme-pairs`. It lists every pair (`fg` a colour role or `syntax.<kind>`, `bg` a role,
+`min`, the WCAG `criterion`), the two levels (`aa`, and `aaa` for high contrast), the roles and syntax kinds, the
+`dark` and `light` presets' colours as `#rrggbbaa`, and a few `checks`: two colours and the ratio zui works out for
+them, for testing another implementation against. `zig build test` fails while the committed file is out of step,
+so it always matches the audit in that commit. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11).
+
 ### Exemptions
 
 A pack can keep a pair below its minimum on purpose, a decorative colour say, by listing it in `exempt`:

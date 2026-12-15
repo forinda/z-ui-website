@@ -45,6 +45,12 @@ the click.
 | `wait_idle` | | `true`, once the app has handled everything and has no frame left to draw |
 | `stats` | | performance numbers: `frames` (shown, and the p50/p95/p99/max of the last 240 frames' `build_us`, `render_us`, `present_us`, `total_us`), `caches` (glyphs: entries, bytes, hits, misses; text runs: entries, hits, misses; widget state), `app` (what the app adds) |
 
+**Several windows** (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#562](https://github.com/forinda/z-ui/issues/562)): `windows` lists the app's open windows,
+`[{id, title, width, height, focused}]`, the main one's id 0. `screenshot`, `tree`, `click`, `type`, `key`, `scroll`
+and `audit` take `window`, an id from that list; left out, the main window, so clients written for one window keep
+working. A window that isn't open is `invalid params`. zui-mcp has a `windows` tool and a `window` argument on the
+others.
+
 An app adds its own numbers to `stats` with `ui.stats_hook`: the size of its caches, how long its background jobs
 took, memory by area (`zui.stats.Counting`, an allocator that counts bytes in use, their peak and allocations).
 
