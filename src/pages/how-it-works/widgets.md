@@ -156,7 +156,7 @@ along it is, and the highlighted item is kept in view when the menu opens (a dro
 Up, Down, Home and End move it. Every menu does this, being one piece: context menus, dropdowns, the menu bar's
 menus, submenus and a toolbar's more menu. The combobox's list and the palette already scroll (they are lists).
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#679](https://github.com/forinda/z-ui/issues/679)): two more ways to open one. A menu
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#679](https://github.com/forinda/z-ui/issues/679)): two more ways to open one. A menu
 button (GTK's `GtkMenuButton`, WinUI's `DropDownButton`) is a button with a chevron that opens its menu below it, on a
 click or Space, Enter or Down; text, an icon (`.icon`) or both, an icon-only one named by `.label`. A split button
 (`AdwSplitButton`) is two: its main part acts as a button, its arrow opens more choices. Each part is a Tab stop, and
@@ -251,7 +251,7 @@ window can draw again. A headless window's close at the end of the time it was g
 
 ## Search fields
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#680](https://github.com/forinda/z-ui/issues/680)). A search field filters as one types,
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#680](https://github.com/forinda/z-ui/issues/680)). A search field filters as one types,
 as GTK's `GtkSearchEntry`: a search icon at the start, a clear button at the end while it holds text.
 
 ```zig
@@ -587,7 +587,7 @@ for (try zui.action.dispatch(f, &acts)) |i| try app.run(acts[i].name);
   screen readers get it as the item's key binding over AT-SPI (see [Screen readers](/how-it-works/screen-readers)).
   A palette row's shortcut is read as part of the row.
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#681](https://github.com/forinda/z-ui/issues/681)): `w.shortcutLabel` draws shortcuts as key
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#681](https://github.com/forinda/z-ui/issues/681)): `w.shortcutLabel` draws shortcuts as key
 caps, as GTK's `GtkShortcutLabel` does in help and settings pages: a cap per key (Ctrl, Shift, S, with the names menus
 show), a `+` between keys, "or" between shortcuts. A screen reader reads it as one label with the modifiers spelled out
 ("Control+Shift+S or F3"). `w.shortcutLabelContent` gives its size for a layout.
@@ -596,7 +596,7 @@ show), a `+` between keys, "or" between shortcuts. A screen reader reads it as o
 try w.shortcutLabel(f, rect, &.{ save.shortcut.?, .{ .key = .f3 } }, .{});
 ```
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#682](https://github.com/forinda/z-ui/issues/682)): the app's keys in one place.
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#682](https://github.com/forinda/z-ui/issues/682)): the app's keys in one place.
 `w.shortcutsDialog` is libadwaita's `AdwShortcutsDialog` made from the actions the app already has: a modal dialog
 listing, by the app's sections, every enabled action with a shortcut, its title and its keys as caps. A search field
 at the top filters them by title (fuzzy, as the palette), the matches then in one list, best first. Escape clears the
@@ -938,7 +938,7 @@ How it works ([the accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/a
 
 ## View stacks
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#677](https://github.com/forinda/z-ui/issues/677)). A view stack shows one page of several in
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#677](https://github.com/forinda/z-ui/issues/677)). A view stack shows one page of several in
 the same place, as GTK's `GtkStack` and libadwaita's `AdwViewStack` do: settings pages, a wizard's screens, a sidebar's
 sections. A switcher above it, as `AdwViewSwitcher`, picks the page:
 
@@ -973,7 +973,7 @@ The app keeps the shown page's name (`app.page`, a `[]const u8`) and builds the 
 
 ## Navigation views
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#678](https://github.com/forinda/z-ui/issues/678)). A navigation view goes deeper and comes
+On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#678](https://github.com/forinda/z-ui/issues/678)). A navigation view goes deeper and comes
 back, as libadwaita's `AdwNavigationView`: a list item's details, a settings subpage, a file's properties. The app keeps
 the stack, plain data:
 
@@ -1077,7 +1077,7 @@ files the package's named path `licenses` gives an app to install, embedded in z
 of an app that shows them. A page replaces the main one, with a back button that gets the focus; going back puts the
 focus on the row that led there. A page taller than the dialog scrolls with the wheel and its bar; what's scrolled out
 takes no pointer input, and a control the focus comes to (by Tab, Shift+Tab or Back) is scrolled into view. Escape or
-the close button closes the dialog, and opened again it starts on its main page. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): the pages
+the close button closes the dialog, and opened again it starts on its main page. On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet: the pages
 on a [navigation view](#navigation-views), sliding in, with Alt+Left, the mouse's back button and Escape going back
 (Escape on a page goes back before it closes the dialog).
 

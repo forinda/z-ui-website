@@ -50,7 +50,7 @@ time a later one needs.
 ```
 
 - **The application** is the root, as GTK puts its toplevels under its application. Under it sits one frame for the
-  main window. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#561](https://github.com/forinda/z-ui/issues/561)): a frame for each of
+  main window. On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#561](https://github.com/forinda/z-ui/issues/561)): a frame for each of
   the app's other windows after it, at `.../<window>/window` with its nodes under `.../<window>/`, so two windows
   built by the same code, with the same ids, don't clash. Each answers in its own pixels; what a screen reader asks
   of a node (a click, focus, a value) is done in that node's window.
@@ -155,7 +155,7 @@ sends it ([gtkatspicontext.c](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gtk
   A node with an id that moves, to another parent or among its siblings, is removed where it was and added where it
   is.
 - **The window:** `Window:Activate` and `Deactivate` as it gets and loses the keyboard focus. Orca listens to an app
-  only while one of its windows is active. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): each window's events come from its own paths,
+  only while one of its windows is active. On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet: each window's events come from its own paths,
   its activation follows the keyboard focus, and a window opened or closed is a `ChildrenChanged` on the
   application.
 
@@ -217,8 +217,8 @@ The tests play the registry and a client on a fake bus.
 - **Groups are the app's.** A panel holds its widgets when the app opens it with `beginPanel`; a split's panes are
   only rectangles. No widget declares `labelled_by` yet, and no toolbar or link widget exists (the roles do).
 - **Reorders are moves.** Nodes that change places among their siblings are announced as removed and added again.
-- **One window.** Screen readers see the main window only; every window is planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11)
-  ([#561](https://github.com/forinda/z-ui/issues/561)). The object at a point is looked for in the main window:
+- **One window's place.** Every window is seen ([#561](https://github.com/forinda/z-ui/issues/561), on main, not in a
+  release yet), but the object at a point is looked for in the main window:
   Wayland tells no window's place on the screen.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
