@@ -21,7 +21,7 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="release">
-          <a href="https://github.com/forinda/z-ui/releases">zui v0.5.0</a>
+          <a href="https://github.com/forinda/z-ui/releases">zui v0.6.0</a>
           <span>Linux (Wayland) today. Windows and macOS with v1.0.</span>
         </p>
         <h1 id="hero-title">Native desktop UI, from the window down to the glyph.</h1>
@@ -228,7 +228,7 @@
             <li><a href="/design/features">Features and status</a></li>
             <li><a href="https://forinda.github.io/z-ui/">API reference</a></li>
             <li>
-              <a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MIT after v0.5.0; v0.5.0 and earlier MPL-2.0)
+              <a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MIT from v0.6.0; v0.5.0 and earlier MPL-2.0)
             </li>
           </ul>
         </article>
