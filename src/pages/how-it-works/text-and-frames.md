@@ -81,6 +81,9 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   closes another window. Closing a window closes it alone. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#563](https://github.com/forinda/z-ui/issues/563)): the main one too, its
   platform window keeping the Wayland connection for the others, and `run` returns when the last closes; until then,
   closing the main one ends `run`.
+- **Raising:** planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#564](https://github.com/forinda/z-ui/issues/564)): `f.raiseWindow(id)` asks the system to bring a window to the front.
+  On Wayland that is an xdg-activation token of the app's own, asked with the latest input's serial, then `activate`
+  on the window; without a recent input the compositor may only mark it as wanting attention.
 - **Headless:** windows opened from a headless window share its clock, and its `wait` waits for all of them, so tests
   drive several windows the same way they drive one.
 
@@ -342,7 +345,7 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
 - Several windows: the main window (the one given to `run`) owns the Wayland connection, so closing it ends the app
   with every window (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): any window closing first, [#563](https://github.com/forinda/z-ui/issues/563)). Once the main one closed, screen readers
   still see its last tree until `run` ends. The debug server sees the main window only; screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
-  code yet. Text runs and shrunk images are cached by the main window's frames: another window's are made again
+  code yet (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#564](https://github.com/forinda/z-ui/issues/564)). Text runs and shrunk images are cached by the main window's frames: another window's are made again
   after each main frame. At most 16 windows besides the main one.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
   starts it at rest.
