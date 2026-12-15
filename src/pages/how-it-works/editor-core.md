@@ -389,6 +389,27 @@ The environment a server gets, later winning: swala's own, the login shell's, th
 }
 ```
 
+### Which program runs
+
+A server's `binary` says where its program is and how it runs, over what its `command` says:
+
+```jsonc
+"language_servers": {
+  "rust": { "binary": { "path": "${userHome}/sdk/bin/rust-analyzer", "args": [], "env": { "RA_LOG": "info" } } },
+  "zig": { "binary": { "path": "${workspaceFolder}/tools/zls" } }  // this folder's own zls
+}
+```
+
+Set alone in a layer, `binary` is laid over the server a lower layer (a plugin, or Zig's built-in `zls`) sets. The
+program is, first to last: `binary.path` (a folder's own once you trust it, then yours), the program found on the
+`PATH` above, then a plugin's own copy; `ignore_system_path` skips the `PATH`. A `binary.path` that isn't a program is
+said in the window and the server isn't started: no other program is tried in its place, so you never run one you
+didn't mean to. `${env:NAME}`, `${workspaceFolder}` and `${userHome}` are filled in in `path`, `args` and `env`'s
+values; a `null` in `env` unsets a variable.
+
+The status bar names the open file's server. Press it to see its program, whether it runs, where `binary` was set and
+the names of its variables (never their values).
+
 ## Plugins
 
 A plugin is a folder holding a `plugin.json`, named for its id: yours in `~/.local/share/swala/plugins/<id>/`
