@@ -73,11 +73,14 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   a drag from another app to the window it entered. The same widget code in two windows gets the same id, but each
   window keeps its own state for it.
 - **One app state:** a frame that took input (or a timer's, a portal's answer) has the other windows built again, so
-  what it changed shows everywhere. Timers, posts and the portals' answers are heard in the main window's frames.
+  what it changed shows everywhere. Timers, posts and the portals' answers are heard in the main window's frames (once
+  it closed, the first window still open; `f.hears()` says whether this frame's are them, [#563](https://github.com/forinda/z-ui/issues/563)).
 - **Focus:** `f.focused_window` says which window has the keyboard focus; `f.focused` whether this one does.
 - **Closing:** a close from the desktop goes to that window's frame (`f.close_requested` with `confirm_close`, the
   window stays until `f.closeWindow()`); without `confirm_close` it closes after one last frame. `f.closeWindowOf(id)`
-  closes another window. Closing another window closes it alone; closing the main one ends `run`.
+  closes another window. Closing a window closes it alone. Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#563](https://github.com/forinda/z-ui/issues/563)): the main one too, its
+  platform window keeping the Wayland connection for the others, and `run` returns when the last closes; until then,
+  closing the main one ends `run`.
 - **Headless:** windows opened from a headless window share its clock, and its `wait` waits for all of them, so tests
   drive several windows the same way they drive one.
 
@@ -337,7 +340,8 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
   so it hears them when shown. At most 64 timers, 16 fds and 64 posts waiting. Watching fds is Linux only; timers
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
 - Several windows: the main window (the one given to `run`) owns the Wayland connection, so closing it ends the app
-  with every window. The debug server sees the main window only; screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
+  with every window (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): any window closing first, [#563](https://github.com/forinda/z-ui/issues/563)). Once the main one closed, screen readers
+  still see its last tree until `run` ends. The debug server sees the main window only; screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
   code yet. Text runs and shrunk images are cached by the main window's frames: another window's are made again
   after each main frame. At most 16 windows besides the main one.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
