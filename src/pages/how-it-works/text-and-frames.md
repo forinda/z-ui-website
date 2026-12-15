@@ -124,11 +124,14 @@ for (f.posts) |p| if (p.kind == search_done) app.matches = p.value;
 - **Child processes** (`ui.sources.spawn(io, &.{ "zls" }, .{})`, Linux, planned for
   [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11)): stdin, stdout and stderr each a pipe (the default for
   stdin and stdout), inherited or ignored. `pipes(p)` gives the app's ends, nonblocking; stdout and stderr are watched
-  like fds and heard in `f.fds`, without counting against the fd limit. Its end wakes the loop through a
+  like fds and heard in `f.fds`, without counting against the fd limit, nor does its stdin when watched for room
+  after `error.WouldBlock`. Its end wakes the loop through a
   [pidfd](https://man7.org/linux/man-pages/man2/pidfd_open.2.html) and is reaped without waiting, then heard once in
   `f.exits` (exited with a code, or ended by a signal). `write(p, bytes)` never raises SIGPIPE: a child that's gone is
-  `error.BrokenPipe`, whatever the app does with the signal. `kill(p)` kills it if it still runs, reaps it and closes
-  its pipes; call it after its exit too, once its output is read. `deinit` kills what's left. One limit: Zig's
+  `error.BrokenPipe`, whatever the app does with the signal. `kill(p)` kills it if it still runs and closes its
+  pipes, never waiting: it's gone for the app at once, and reaped on a later turn. Call it after its exit too, once
+  its output is read. `deinit` kills what's left and waits for it. A kernel without pidfds (before Linux 5.3)
+  can't wake the loop when a child ends, so there the spawn fails. One limit: Zig's
   spawn doesn't reap a child whose program fails to start, so a bare program name not on `PATH` leaves a zombie;
   zui checks a path with a `/` in it before spawning, so it fails without one.
 - **Posts** go into a fixed queue: a worker never allocates and never blocks for long, and `ui.post` wakes the loop.
