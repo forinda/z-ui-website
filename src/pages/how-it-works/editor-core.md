@@ -477,7 +477,8 @@ file names and folder names to its icons, with a default for files and one for f
 ```
 
 Pick one with `"icon_set": "<plugin>:<set>"` in config.json (the set's name alone while one plugin has it), or in
-the settings window (Appearance › File icons). The explorer, source control and project search draw a file's whole
+the settings window (Appearance › File icons). The explorer, source control, project search and the problems panel
+draw a file's whole
 name's icon, else its type's (the longest: `.d.ts` before `.ts`), else the default; where the set has none, swala's
 own. Icons take the theme's text color unless the set gives them colors, and screen readers read the file's name.
 The set is untrusted: read once (at most 8 MiB), each icon loaded through zui's `icons.fromIconify` the first time a
