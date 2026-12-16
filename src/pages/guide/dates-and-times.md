@@ -244,10 +244,13 @@ the day or year alone; hours and minutes, with seconds, minutes and seconds. Ano
 or `hour`, and a `PlainDateTime` no `zone`, so asking a date for its hour is a compile error (`expected type
 'HasNoTime', found 'bool'`), where Temporal throws.
 
-**The clock** is the app's `.clock` (`.h12` or `.h23`), else the desktop's (not read yet,
-[#577](https://github.com/forinda/z-ui/issues/577)), else the language's: 24 hours in zui's English.
-`zui.time.resolveClock(app, &zui.time.english)` gives it; the date picker's time field follows the same when its
-`hour12` is null.
+**The clock** is the app's `.clock` (`.h12` or `.h23`), else the desktop's, else the language's: 24 hours in zui's
+English. `zui.time.resolveClock(app, &zui.time.english)` gives it. `zui.time` knows nothing of the desktop: widgets
+pass `f.clock()` where the app chose none, the desktop's setting (GNOME's `clock-format`, read through the Settings
+portal as `System.clock_24h`; null where the desktop says nothing,
+[#577](https://github.com/forinda/z-ui/issues/577)). An app formatting times itself does the same:
+`.clock = app.clock orelse f.clock()`. The date picker's time field and time labels follow it when the app sets no
+clock.
 
 **This year** can be left out, as Android does: `.omit_current_year = f.today()` writes "9 Dec" for this year's
 dates and "9 Dec 2025" for others.
@@ -732,7 +735,7 @@ its own.
 
 The picker keeps to years 1 to 9999, so a year fits its four digits: the calendar's month and year steps stop there,
 and a typed date outside them is refused. A time field shows hours and minutes and keeps the value's seconds and
-nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `true` or `false` is the app's.
+nanoseconds. Its `hour12` is null by default: the desktop's clock, else the language's; `true` or `false` is the app's.
 
 ## Limits
 
@@ -759,8 +762,9 @@ nanoseconds. Its `hour12` is null by default: the clock `resolveClock` picks; `t
   and no limit on a duration's total beyond each field's type (Temporal caps the time part at 2^53 seconds). `iso.parse`
   returns a zone annotation unresolved; `ZonedDateTime.parse` resolves it against the zone it is given.
 - **Formatting is English, by a fixed set of fields.** No other languages, no matching of any field set to the
-  nearest pattern, no eras, quarters, week numbers, day periods ("in the afternoon") or zone names; the desktop's
-  12- or 24-hour setting isn't read yet ([#577](https://github.com/forinda/z-ui/issues/577)).
+  nearest pattern, no eras, quarters, week numbers, day periods ("in the afternoon") or zone names. The desktop's 12- or 24-hour
+  setting is GNOME's alone: KDE keeps it in the locale, read with
+  [#440](https://github.com/forinda/z-ui/issues/440).
 - **Relative time is English, to the minute.** No seconds, no "about" or "almost" (CLDR has no words for them),
   no narrow forms ("5m" reads as five metres), plurals English's one and other only
   ([#441](https://github.com/forinda/z-ui/issues/441)).

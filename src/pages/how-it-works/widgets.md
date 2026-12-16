@@ -855,7 +855,7 @@ A time field is a group of two [number fields](#what-there-is), Hours (0 to 23) 
 each ("09:30"), with a colon between: typed numbers are clamped, Up and Down step. With `.hour12` the hours go from
 1 to 12 and an AM/PM part follows the minutes (Tab: hours, minutes, AM/PM): Up, Down, Space or a click flips it, A
 and P set it. The value stays 24-hour: 12 AM is 0, 12 PM is 12. The group's description reads the time ("09:30",
-"9:30 AM"); `w.timeFieldContent` sizes it, AM/PM included.
+"9:30 AM"); `w.timeFieldContent` sizes it, AM/PM included. Without `.hour12` it follows the desktop's clock.
 
 ## Time labels
 
@@ -1535,8 +1535,9 @@ How it works:
   its width aren't shown.
 - Date and time pickers: English names, ISO text and weeks from Monday until locales
   ([E31](https://github.com/forinda/z-ui/issues/439)); the arrows aren't swapped for right-to-left text
-  ([#440](https://github.com/forinda/z-ui/issues/440)). 12 or 24 hours is the app's choice (the desktop's clock
-  format is [#577](https://github.com/forinda/z-ui/issues/577)). No seconds, time zones, ranges of days, week numbers or
+  ([#440](https://github.com/forinda/z-ui/issues/440)). 12 or 24 hours is the app's choice, else the desktop's
+  (GNOME's `clock-format`, [#577](https://github.com/forinda/z-ui/issues/577); KDE's locale with
+  [#440](https://github.com/forinda/z-ui/issues/440)). No seconds, time zones, ranges of days, week numbers or
   per-day rules; hours and minutes clamp rather than wrap. Today is the system's on Linux, UTC elsewhere until
   [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
