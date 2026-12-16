@@ -329,8 +329,8 @@ rules[1] = .{ .kind = .required, .message = config.required_text };
 - **No checks that wait** (a name already taken on a server): those come with fetching in the frame
   ([#516](https://github.com/forinda/z-ui/issues/516)), the answer fed back to a custom rule.
 - **Overridden messages don't fill in numbers.** Placeholders come with translations.
-- **Date and time bounds are in English, on a 24-hour clock**: other languages come with locales
-  ([E31](https://github.com/forinda/z-ui/issues/439)), the desktop's 12- or 24-hour setting with
-  [#577](https://github.com/forinda/z-ui/issues/577). The rules read ISO 8601 only; there's no rule for dates in
+- **Date and time bounds are in English, on a 24-hour clock**, whatever the desktop's: rules run without a frame,
+  so they don't see `f.clock()`. Other languages come with locales
+  ([E31](https://github.com/forinda/z-ui/issues/439)). The rules read ISO 8601 only; there's no rule for dates in
   words (that's the date field's). A year past Temporal's range is "not a real date" rather than outside the
   bounds, and a bound's fraction of a second isn't shown.
