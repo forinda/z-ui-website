@@ -426,7 +426,7 @@ A plugin is a folder holding a `plugin.json`, named for its id: yours in `~/.loc
 (`$XDG_DATA_HOME/swala/plugins/` when that's an absolute path), a distribution's in `swala/plugins/` in each of
 `$XDG_DATA_DIRS`. The same id in both: yours is used. Adding a plugin is adding its folder; removing it is deleting
 the folder, then starting swala again; installing one from swala (below) takes effect at once. A plugin brings
-language servers, grammars, file types, themes ([Themes](#themes)) and panels; icon sets, formatters and linters
+language servers, grammars, file types, themes ([Themes](#themes)), icon sets and panels; formatters and linters
 come with later stories of [E40](https://github.com/forinda/swala/issues/85).
 
 ```jsonc
@@ -462,6 +462,27 @@ come with later stories of [E40](https://github.com/forinda/swala/issues/85).
   a wrong item in it is left out alone. Links and folders starting with a dot are skipped.
 
 The plugins in use are logged when swala starts.
+
+### Icon sets
+
+A plugin's icon set (`contributes.icon_sets`) is an Iconify JSON file in its folder and a map from file types, whole
+file names and folder names to its icons, with a default for files and one for folders:
+
+```jsonc
+"icon_sets": [
+  { "name": "seti", "title": "Seti", "set": "icons/seti.json",
+    "files": { "types": { ".rs": "rust" }, "names": { "Cargo.toml": "cargo" },
+               "folders": { "src": "folder-src" }, "file": "file", "folder": "folder" } }
+]
+```
+
+Pick one with `"icon_set": "<plugin>:<set>"` in config.json (the set's name alone while one plugin has it), or in
+the settings window (Appearance › File icons). The explorer, source control and project search draw a file's whole
+name's icon, else its type's (the longest: `.d.ts` before `.ts`), else the default; where the set has none, swala's
+own. Icons take the theme's text color unless the set gives them colors, and screen readers read the file's name.
+The set is untrusted: read once (at most 8 MiB), each icon loaded through zui's `icons.fromIconify` the first time a
+file needs it and kept; one that won't load is warned about once, and swala's icon drawn in its place. Tabs don't
+show icons yet.
 
 ### Installing plugins
 
