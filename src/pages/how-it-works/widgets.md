@@ -427,6 +427,11 @@ for (g.clicks) |c| switch (c.on) {
   `TextAreaOptions.select`, which selects a range before the frame's input and scrolls it into view) and toggles a
   breakpoint. The pointer is a hand over what takes clicks. Click regions are cut to the gutter's rect: a gutter
   narrower than its columns, or a wrapped line's rows past its top or bottom, leave the text's clicks to the text.
+- **Which event.** Each `Click` has `at`, the index in `f.events` of the event that made it: the left release for a
+  pointer click, the key for Space or Enter on a marker. The gutter is built after the text area took the frame's
+  events, so a frame that carries a click and then typing would see the click last. An app that moves the caret on a
+  click checks `at` against the typing's events, as `f.focusAfter` does, so `Z` typed after clicking line 2 lands on
+  line 2 ([#636](https://github.com/forinda/z-ui/issues/636)).
 - **Screen readers.** Numbers are presentational, as in GTK's source view: the text area says which line the caret is
   on. A marker with a `label` ("Breakpoint on line 12") is a button; all of them are one Tab stop (a focus group named
   by `GutterOptions.label`), Up and Down between them. A marker without a label is decoration and takes no clicks.
