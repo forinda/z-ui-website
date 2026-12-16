@@ -1274,6 +1274,9 @@ for (app.highestFirst(r.closed)) |k| {
 - **Unsaved.** `modified` (one bool per tab) puts a dot where the close button goes, as VS Code and Zed do: the
   pointer over the tab turns it back into the close button. Screen readers hear the tab described "Modified", so the
   app's label stays the file's name.
+- **Icons.** `icons` (one optional `Icon` per tab, shorter than the tabs for none) draws an icon before the label at
+  16 px, tinted as the label where the icon says `currentColor`, its own colors kept: an editor's file icons. The tab
+  is that much wider. The icon is presentational: the tab is read by its label.
 - **Moving.** With `reorder`, a tab dragged along the strip moves there, a line in the accent marking where it lands
   (the drag logic is the list's). Ctrl+Shift+Page Up and Page Down move the chosen tab, as GTK's notebook does.
   `moved` is `{from, to}`, as a list's rows; `selected` follows, so the same tab stays chosen.
