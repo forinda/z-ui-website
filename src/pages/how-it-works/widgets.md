@@ -385,6 +385,13 @@ _ = try w.textArea(f, @src(), rect, gpa, &app.code, .{ .read_only = true, .spans
   baseline, line_bottom, u, color)` draws one ([#625](https://github.com/forinda/z-ui/issues/625)).
 - **Damage.** A span changed on one line changes only that line's draw commands, so only that line is drawn again.
 - **Input methods.** While a preedit is shown at the caret, spans after it move past it.
+- **Concealed.** A span with `conceal` is drawn as one bullet per grapheme cluster in its colour, as a password field
+  is: secrets in a `.env` file or a config. The run is shaped as usual, then its glyphs there are swapped for bullets
+  in the frame's arena (the cached run stays the text's) and laid out again, each bullet standing for its cluster, so
+  carets, clicks and selections land on the bullets. The text is still what's edited, copied and put in the primary
+  selection; screen readers get bullets there in the area's value. The app shows the text by leaving `conceal` off:
+  on the caret's line, or when the user asks ([#734](https://github.com/forinda/z-ui/issues/734)). Bullets in a
+  right-to-left run are laid out left to right.
 
 ## Gutters
 
