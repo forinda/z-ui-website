@@ -21,6 +21,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 ## What there is
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
+- **Viewers:** an image view (zoom, pan, a pixel grid) and a PDF view (pages read as they scroll into view, zoom,
+  find): see [Image and PDF views](#image-and-pdf-views).
 - **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
   group, badge, toolbar, color picker and color button ([color pickers](#color-pickers)), calendar, date field
   and time field ([date and time pickers](#date-and-time-pickers)), time label ([time labels](#time-labels)).
@@ -1390,6 +1392,36 @@ How it works:
   kept across frames.
 - **A field with nothing built in it** (a control the app hides) draws nothing and has no nodes.
 
+## Image and PDF views
+
+`imageView` shows an image to look at closely, as GNOME's image viewer does. It starts fitted to its rectangle, never
+enlarged past its own pixels. The wheel zooms about the pointer, so what's under it stays there; a drag pans; focused,
++ and - zoom, 0 fits again, 1 shows it at 100 % and the arrows pan. The image never leaves the view. From 8× (its
+`grid_from`) the pixels are drawn as squares with a line between each. An animated image plays as `animation` does.
+
+```zig
+const r = try w.imageView(f, @src(), rect, .{ .still = photo }, .{ .label = "photo.png" });
+// r.zoom: screen pixels per image pixel; r.fitted: following the rectangle as it resizes.
+```
+
+`pdfView` shows a document's pages one under another, as a document viewer does. The `PdfView` is the app's: it
+borrows the `zui.media.pdf.Document`, keeps the pages it read, and holds the zoom (0 fits the widest page to the
+width) for the app's own buttons to set.
+
+```zig
+var view: w.PdfView = .init(gpa, &doc);
+defer view.deinit();
+// In a frame:
+const r = try w.pdfView(f, @src(), rect, &view, .{ .label = "report.pdf", .find = app.query });
+// r.page: the page at the middle; r.matches: places the query shows on the pages in view.
+```
+
+Only the pages in view are read and drawn; the least recently drawn past `max_kept` (16) are freed, never one the
+frame draws. The wheel and the scrollbars scroll; Ctrl+= and Ctrl+- zoom about the middle, Ctrl+0 fits again; Page
+Up and Down go a page, Home and End to either end, Up and Down a little. A `find` text is marked wherever it shows on
+the pages in view, case aside. Screen readers get a document holding a group per page in view, "Page 2 of 9", its
+text as the value.
+
 ## Progress and spinners
 
 Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
@@ -1524,6 +1556,11 @@ How it works:
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
+- Image view: the wheel always zooms (it can't tell Ctrl+wheel apart), so inside a scrolled page it takes the
+  page's wheel over it.
+- PDF view: pages are read on the frame's thread as they come into view, so a big page holds a frame up; text can't
+  be selected; find marks only the pages in view, places a match by its share of its line's text, misses matches
+  across lines, and doesn't step through them ([#741](https://github.com/forinda/z-ui/issues/741)).
 - List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows or type-ahead).
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
