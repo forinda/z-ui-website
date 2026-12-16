@@ -181,6 +181,8 @@ built from zui's preference rows:
 - **Appearance:** the theme (`Default`, or any theme with both a light and a dark file) and its style: following
   the desktop's color scheme, always light or always dark.
 - **Font:** the families, tried left to right for each character; Enter saves them.
+- **Plugins**, a page of its own beside General ([Plugins](#plugins)): the plugins installed, each turned on or off,
+  updated or removed, over what the plugins index offers, searched by name, tag, kind or language.
 
 Each row's subtitle says where its value comes from: built in, shipped with swala, set for this machine, or set by
 you. A value of yours has a Reset row that takes the key out of your file, so the layer below shows again. Every
@@ -423,7 +425,8 @@ the names of its variables (never their values).
 A plugin is a folder holding a `plugin.json`, named for its id: yours in `~/.local/share/swala/plugins/<id>/`
 (`$XDG_DATA_HOME/swala/plugins/` when that's an absolute path), a distribution's in `swala/plugins/` in each of
 `$XDG_DATA_DIRS`. The same id in both: yours is used. Adding a plugin is adding its folder; removing it is deleting
-the folder. For now a plugin brings language servers and file types; themes, icon sets, formatters and linters
+the folder, then starting swala again; installing one from swala (below) takes effect at once. A plugin brings
+language servers, grammars, file types, themes ([Themes](#themes)) and panels; icon sets, formatters and linters
 come with later stories of [E40](https://github.com/forinda/swala/issues/85).
 
 ```jsonc
@@ -459,6 +462,28 @@ come with later stories of [E40](https://github.com/forinda/swala/issues/85).
   a wrong item in it is left out alone. Links and folders starting with a dot are skipped.
 
 The plugins in use are logged when swala starts.
+
+### Installing plugins
+
+Plugins are listed in an index, a JSON file of each plugin's id, version, what it brings, its archive's address
+and SHA-256. swala reads the indexes `plugins.sources` names in config.json, `https` addresses only, the
+[swala-plugins](https://github.com/forinda/swala-plugins) one by default; a project's config.json can't add one.
+The merged index is kept in swala's cache folder and fetched again once a day.
+
+- **From the Plugins page** in the settings: the installed plugins, each with a switch (`plugins.disabled`),
+  Update when the index has a newer version, and Remove for yours (a distribution's can only be turned off); then
+  what the index offers that isn't installed, searched by name, id, tag, kind, language or description. Installing,
+  updating or removing takes effect at once: the plugins are read again, with their languages, servers, panels and
+  themes. What the last one did shows on the page.
+- **From the suggestion bar**, when a file wants a plugin swala doesn't have: Install.
+- **From the command line:** `swala --plugin list`, `install <id>`, `update <id>`, `remove <id>`.
+
+Every archive is checked against the index's SHA-256 before anything is written, and unpacked into the plugin's
+folder with its paths confined and links refused. A plugin from the swala-plugins index is reviewed; one from
+another index is marked "Not reviewed: from &lt;host&gt;", and installing it, or updating a plugin from another
+index than it came from, asks first, saying where it comes from (a plugin runs with your permissions). An id
+in two indexes: the swala-plugins one is used, and the log says so. Names and lines of text with controls, bidi
+or invisible characters are left out, so one plugin can't pass for another.
 
 ## Selection commands
 
@@ -540,6 +565,10 @@ Pick one with `theme` in config.json:
 - a theme's name: `"theme": "mine"` reads `mine-light.json` and `mine-dark.json` from `~/.config/swala/themes/`
   (`$XDG_CONFIG_HOME/swala/themes/` when that's set). A single `mine.json` serves both, and swala says so once.
 - `{ "light": "paper", "dark": "night" }`: a theme for each.
+- a plugin's theme: `"theme": "sea:ocean"` names it in full; `"ocean"` alone works while only one source has it.
+  Your own `themes/` come first, then the plugins turned on, then the machine's and the shipped ones. If its plugin
+  is removed or turned off, the default is drawn, said once, until it's back; the settings window shows it as
+  missing, with Reset.
 
 Themes are also read from `themes/` beside the shipped and the machine's `config.json` (`/usr/share/swala/themes/`,
 `/etc/xdg/swala/themes/`), yours first: a file of yours with the same name replaces theirs, and a file can inherit
@@ -560,7 +589,9 @@ A theme file:
 }
 ```
 
-- `inherits`: `dark`, `light` or another theme file; everything the file doesn't set comes from it.
+- `inherits`: `dark`, `light` or another theme file; everything the file doesn't set comes from it. A plugin's
+  theme inherits only the presets or a file in its own folder.
+- `title` and `author`: optional; the settings window lists the theme by them.
 - `variant`: `light` or `dark`, which of a pair the file is; left out, it's what it inherits.
 - `palette`: names for colors, usable anywhere a color goes.
 - `ui`: the window's colors: `background`, `surface`, `text`, `text_muted`, `accent`, `caret`, `selection`,
