@@ -72,7 +72,9 @@ The cost is a few pixels per clip: the edge saved and mixed back, no layer. In t
 
 ## Threads and SIMD
 
-A frame's area is cut into bands of rows, two per thread, one thread per core up to 8. Each thread takes the next
+A frame's area is cut into bands of rows, two per thread at least, one thread per core up to 8. A big window gets more
+bands, each no bigger than a core's L2 cache (128K pixels, 512 KiB), up to 64: threads drawing bands too big for their
+caches wait on memory together, and a 4K window drew barely faster on 8 threads than on 4. Each thread takes the next
 band nobody has started, so a thread held up by another program leaves its second band to the others; the thread
 that asked for the frame draws bands too, and waits only for the bands under way when it runs out.
 
@@ -84,6 +86,10 @@ Each band is drawn as the whole frame would draw it there, so the result doesn't
   band, so no two threads touch the same pixel.
 - Glyph masks are looked up, and rasterized if missing, before the threads start; the threads then only read the
   glyph cache. A frame whose glyphs don't all fit the cache's budget is drawn on one thread.
+- Each band reads only its own commands: before the threads start, every command is put in the bands its pixels may
+  fall in (its bounds, as damage tracking finds them; a glyph by its mask as drawn), and every clip and group in all
+  of them, in order. A glyph outside a band's rows is skipped before anything is looked at. A terminal's full window
+  of cells, some 75,000 glyphs at 4K, is read once, not once per band.
 - Square-cornered rectangles and borders with edges between pixels (a PDF page, rectangles at a fractional scale)
   are anti-aliased without a canvas at all, from their few edge cells per row, summed in the same order as the
   rasterizer: the same pixels, without its memory.
