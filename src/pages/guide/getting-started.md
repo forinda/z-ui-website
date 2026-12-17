@@ -221,6 +221,45 @@ b.installDirectory(.{
 
 Anything else your app links (a C library, its own fonts) brings its own notices.
 
+## The docs in your AI tools
+
+`zui-docs-mcp` serves these docs to AI tools over [MCP](https://modelcontextprotocol.io/specification), on stdio: no
+hosting, no keys, always the site as published. Its tools:
+
+- `list_pages`: every page's path, title, group and description.
+- `read_page(path)`: a page as markdown.
+- `search_docs(query, limit)`: the pages for a query, best first, with the lines that matched.
+- `features(area)`: what zui has built, from the [Features](/design/features) page.
+- `example(name)`: an example's whole source, from the z-ui you built it from.
+
+Build it in z-ui:
+
+```sh
+zig build docs-mcp        # zig-out/bin/zui-docs-mcp
+```
+
+Then add it to your tool. Claude Code:
+
+```sh
+claude mcp add zui-docs -- /path/to/z-ui/zig-out/bin/zui-docs-mcp
+```
+
+Zed, in its `settings.json`:
+
+```json
+{ "context_servers": { "zui-docs": { "command": "/path/to/z-ui/zig-out/bin/zui-docs-mcp", "args": [] } } }
+```
+
+VS Code, in `.vscode/mcp.json`:
+
+```json
+{ "servers": { "zui-docs": { "type": "stdio", "command": "/path/to/z-ui/zig-out/bin/zui-docs-mcp" } } }
+```
+
+It reads `pages.json` and each page's markdown copy over HTTPS ([For AI tools](/guide/writing-docs#for-ai-tools)),
+keeping what it read for a quarter of an hour. Only pages `pages.json` lists are read, and only from the site.
+`--site <url>` or `$ZUI_DOCS_SITE` points it at another copy of the site.
+
 ## More
 
 - [Examples](/guide/examples): a to-do list and a tour of every widget
