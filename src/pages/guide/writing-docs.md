@@ -194,3 +194,11 @@ pnpm build          # the static site, into dist/client
 ```
 
 Run `pnpm test`, `pnpm format:check`, `pnpm check` and `pnpm build` before you open a pull request; CI runs the same.
+
+## For AI tools
+
+The build also writes every page as markdown beside its HTML, as [llmstxt.org](https://llmstxt.org) proposes:
+`/design/features.md`, `/guide/getting-started.md`, `/design/index.md` for a section's index. Each starts with its
+title and description, then the page as written, its links absolute. `llms.txt` links these copies, `llms-full.txt`
+has every page in one file, and `pages.json` lists each page's path, title, description, group and copy. So write
+pages that read well as plain markdown: a callout or a diagram stays as its source there.
