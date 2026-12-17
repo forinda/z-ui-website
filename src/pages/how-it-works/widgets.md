@@ -36,7 +36,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   over the anchor. Escape or a click outside closes them.
 - **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
   [Comboboxes](#comboboxes)).
-- **Workbench:** split panes with a draggable divider, tabs (scrolling, closable and reorderable: see [Tabs](#tabs)),
+- **Workbench:** split panes with a draggable divider (two, or any number: see [Splits](#splits)), tabs (scrolling, closable and reorderable: see [Tabs](#tabs)),
   panels, a status bar.
 - **Lists and trees:** any number of rows, only those in view built; a row of a tree is indented, with an arrow that
   opens and closes it.
@@ -1257,6 +1257,29 @@ How it works:
   that appears is announced as toasts are: its node comes, and the [AT-SPI bridge](/how-it-works/screen-readers) sends
   `ChildrenChanged` `add` for it, which Orca presents for alerts. GtkInfoBar does the same (GTK sends no announcement
   for it either).
+
+## Splits
+
+`w.split` shares a rect between two panes at a fraction the app keeps. `w.splitN` holds any number, each a
+`w.Pane` the app keeps across frames and saves with its settings: plain numbers.
+
+```zig
+// app.panes: [3]w.Pane = .{ .{ .size = 0.2, .min = 160, .collapsible = true }, .{ .size = 0.6, .min = 200 }, .{ .size = 0.2, .collapsible = true } }
+const r = try w.splitN(f, @src(), rect, .row, &app.panes, .{ .label = "Workbench" });
+// r[0] the sidebar, r[1] the editor, r[2] the outline; a folded pane's rect is empty
+```
+
+- **Sizes.** A pane's `size` is its share of the room against the other open panes' sizes. Moving a divider writes
+  every open pane's size back as fractions of the room, summing to 1, so a window resized later keeps the
+  proportions. A pane under its `min` is raised to it and the others share what's left by size. When the minimums
+  don't fit together, they shrink together.
+- **Dividers** are window splitters, as in WAI-ARIA, one between each two panes. Each moves only its two
+  neighbours: dragged, 16 px per arrow key, to a neighbour's minimum with Home and End. Each is a `separator` whose
+  value is its place in percent, with a `range` from one neighbour's minimum to the other's.
+- **Folding.** Enter or a double click on a divider folds the `collapsible` pane beside it away (the first one if
+  both are). Doing it again opens it at the size it had: a folded pane keeps its `size`. A folded pane dragged open
+  is open again. The last open pane doesn't fold
+  ([#434](https://github.com/forinda/z-ui/issues/434)).
 
 ## Tabs
 
