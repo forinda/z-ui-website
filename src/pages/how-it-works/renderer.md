@@ -13,7 +13,10 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 ## What it draws
 
 - Rectangles with a different radius at each corner, borders, soft shadows, and lines.
-- Images, scaled into a rectangle.
+- Images, scaled into a rectangle, or through a transform: turned and sheared, each pixel of the turned shape read
+  through the transform's inverse with the same filtering, its edges anti-aliased (`transform` on the `image` command;
+  on main for [zui v0.9.0](https://github.com/forinda/z-ui/milestone/13), not in a release yet:
+  [#382](https://github.com/forinda/z-ui/issues/382)). PDF images use it.
 - Vector paths: lines, curves and arcs, filled or stroked, in a color or a gradient, through any transform (what SVG
   and PDF pages are drawn with).
 - Glyphs from the [font engine](/how-it-works/font-engine), cached once rasterized.
@@ -215,7 +218,9 @@ Build the tables once when the settings change, not per frame; the change shows 
   for their length) is left out.
 - Images shrunk past 2× are averaged once and kept ([the image cache](#the-image-cache)), at one size and place
   within a pixel: a zoom changing the size every frame averages every frame, and an image is hashed every time it's
-  drawn. The first average of an image runs on one thread. PNG, JPEG and GIF (animated too) are the image formats
+  drawn. The first average of an image runs on one thread. Images through a transform are never cached: shrunk past 2×
+  each pixel averages its footprint's bounds in the image (a box, not the turned square), every frame, and a sliver of
+  the image touching none of a pixel's corners or its centre is left out. PNG, JPEG and GIF (animated too) are the image formats
   decoded so far, and SVG the vector one.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
