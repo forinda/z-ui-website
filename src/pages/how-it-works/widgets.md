@@ -385,6 +385,13 @@ _ = try w.textArea(f, @src(), rect, gpa, &app.code, .{ .read_only = true, .spans
   baseline, line_bottom, u, color)` draws one ([#625](https://github.com/forinda/z-ui/issues/625)).
 - **Damage.** A span changed on one line changes only that line's draw commands, so only that line is drawn again.
 - **Input methods.** While a preedit is shown at the caret, spans after it move past it.
+- **Concealed.** A span with `conceal` is drawn as one bullet per grapheme cluster in its colour, as a password field
+  is: secrets in a `.env` file or a config. The run is shaped as usual, then its glyphs there are swapped for bullets
+  in the frame's arena (the cached run stays the text's) and laid out again, each bullet standing for its cluster, so
+  carets, clicks and selections land on the bullets. The text is still what's edited, copied and put in the primary
+  selection; screen readers get bullets there in the area's value. The app shows the text by leaving `conceal` off:
+  on the caret's line, or when the user asks ([#734](https://github.com/forinda/z-ui/issues/734)). Bullets in a
+  right-to-left run are laid out left to right.
 
 ## Gutters
 
@@ -427,6 +434,11 @@ for (g.clicks) |c| switch (c.on) {
   `TextAreaOptions.select`, which selects a range before the frame's input and scrolls it into view) and toggles a
   breakpoint. The pointer is a hand over what takes clicks. Click regions are cut to the gutter's rect: a gutter
   narrower than its columns, or a wrapped line's rows past its top or bottom, leave the text's clicks to the text.
+- **Which event.** Each `Click` has `at`, the index in `f.events` of the event that made it: the left release for a
+  pointer click, the key for Space or Enter on a marker. The gutter is built after the text area took the frame's
+  events, so a frame that carries a click and then typing would see the click last. An app that moves the caret on a
+  click checks `at` against the typing's events, as `f.focusAfter` does, so `Z` typed after clicking line 2 lands on
+  line 2 ([#636](https://github.com/forinda/z-ui/issues/636)).
 - **Screen readers.** Numbers are presentational, as in GTK's source view: the text area says which line the caret is
   on. A marker with a `label` ("Breakpoint on line 12") is a button; all of them are one Tab stop (a focus group named
   by `GutterOptions.label`), Up and Down between them. A marker without a label is decoration and takes no clicks.
@@ -855,7 +867,7 @@ A time field is a group of two [number fields](#what-there-is), Hours (0 to 23) 
 each ("09:30"), with a colon between: typed numbers are clamped, Up and Down step. With `.hour12` the hours go from
 1 to 12 and an AM/PM part follows the minutes (Tab: hours, minutes, AM/PM): Up, Down, Space or a click flips it, A
 and P set it. The value stays 24-hour: 12 AM is 0, 12 PM is 12. The group's description reads the time ("09:30",
-"9:30 AM"); `w.timeFieldContent` sizes it, AM/PM included.
+"9:30 AM"); `w.timeFieldContent` sizes it, AM/PM included. Without `.hour12` it follows the desktop's clock.
 
 ## Time labels
 
@@ -1297,6 +1309,9 @@ for (app.highestFirst(r.closed)) |k| {
 - **Unsaved.** `modified` (one bool per tab) puts a dot where the close button goes, as VS Code and Zed do: the
   pointer over the tab turns it back into the close button. Screen readers hear the tab described "Modified", so the
   app's label stays the file's name.
+- **Icons.** `icons` (one optional `Icon` per tab, shorter than the tabs for none) draws an icon before the label at
+  16 px, tinted as the label where the icon says `currentColor`, its own colors kept: an editor's file icons. The tab
+  is that much wider. The icon is presentational: the tab is read by its label.
 - **Moving.** With `reorder`, a tab dragged along the strip moves there, a line in the accent marking where it lands
   (the drag logic is the list's). Ctrl+Shift+Page Up and Page Down move the chosen tab, as GTK's notebook does.
   `moved` is `{from, to}`, as a list's rows; `selected` follows, so the same tab stays chosen.
@@ -1558,8 +1573,9 @@ How it works:
   its width aren't shown.
 - Date and time pickers: English names, ISO text and weeks from Monday until locales
   ([E31](https://github.com/forinda/z-ui/issues/439)); the arrows aren't swapped for right-to-left text
-  ([#440](https://github.com/forinda/z-ui/issues/440)). 12 or 24 hours is the app's choice (the desktop's clock
-  format is [#577](https://github.com/forinda/z-ui/issues/577)). No seconds, time zones, ranges of days, week numbers or
+  ([#440](https://github.com/forinda/z-ui/issues/440)). 12 or 24 hours is the app's choice, else the desktop's
+  (GNOME's `clock-format`, [#577](https://github.com/forinda/z-ui/issues/577); KDE's locale with
+  [#440](https://github.com/forinda/z-ui/issues/440)). No seconds, time zones, ranges of days, week numbers or
   per-day rules; hours and minutes clamp rather than wrap. Today is the system's on Linux, UTC elsewhere until
   [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
 - Tabs: a drag doesn't scroll the strip near its ends, so a tab lands only where the strip shows (scroll with the
