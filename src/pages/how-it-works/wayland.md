@@ -29,6 +29,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 - **HiDPI:** fractional scaling where the compositor supports it, with an integer scale as the fallback. Widgets work
   in logical pixels; drawing happens in real pixels.
 - **Pointer:** motion, buttons, scrolling (wheel and touchpad), and cursor shapes.
+- **Touch and gestures:** touchscreens tap, scroll and fling; touchpad swipes and pinches reach the app
+  ([below](#touch-and-gestures)).
 - **Keyboard:** zui reads the compositor's XKB keymap itself, with layouts, Caps Lock, key repeat, dead keys and the
   Compose key.
 - **Clipboard:** copy and paste, in several formats at once: HTML with its plain text, images as PNG
@@ -177,6 +179,38 @@ How it works:
 - **The fallback.** Without `xdg_wm_base` version 3 (`reposition`) or a seat, and on the headless window, popups stay
   layers inside the window, as before. Tests cover both.
 
+## Touch and gestures
+
+A touchscreen's fingers come from [`wl_touch`](https://wayland.app/protocols/wayland#wl_touch) as `touch` events:
+each finger's down, motions and up by its id, in the pixels of the window it touched (a popup's in its window's). A
+`cancel` (the compositor took the fingers for a gesture of its own), or the seat losing its touchscreen, cancels them
+all.
+
+Widgets don't hear fingers: `Ui` turns the first finger into a pointer, as GTK and Qt do
+([core/touch.zig](https://github.com/forinda/z-ui/blob/main/src/ui/core/touch.zig)):
+
+- **Tap:** a finger that lifts without moving 8 logical pixels is a left click where it went down. Then the pointer
+  leaves, so nothing stays hovered under the finger.
+- **Drag:** past 8 pixels it scrolls whatever is under where it went down, the content following the finger.
+- **Fling:** lifted while moving, the scroll goes on, slowing (its speed falls to 1/e every 325 ms, as iOS and Android
+  scroll views do), a step a frame, until it is slow or another finger touches. None under reduced motion.
+
+Other fingers down meanwhile are left out. A modal dialog over the window drops its touches.
+
+Touchpads' swipes and pinches come from
+[pointer-gestures-unstable-v1](https://wayland.app/protocols/pointer-gestures-unstable-v1) as `gesture` events: their
+fingers, the movement of each step in pixels, a pinch's scale since it began and its turn in degrees, and an `end`
+or a `cancel`. Apps read them from `f.events`; no widget uses them yet.
+
+```zig
+for (f.events) |e| switch (e) {
+    .gesture => |g| if (g.kind == .pinch and g.phase == .update) {
+        zoom = start_zoom * g.scale;
+    },
+    else => {},
+};
+```
+
 ## Specs
 
 - [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell),
@@ -184,12 +218,16 @@ How it works:
 - [fractional-scale-v1](https://wayland.app/protocols/fractional-scale-v1), [viewporter](https://wayland.app/protocols/viewporter),
   [cursor-shape-v1](https://wayland.app/protocols/cursor-shape-v1), [text-input-v3](https://wayland.app/protocols/text-input-unstable-v3),
   [primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)
+- [pointer-gestures-unstable-v1](https://wayland.app/protocols/pointer-gestures-unstable-v1)
 - [XKB keymap format](https://xkbcommon.org/doc/current/keymap-text-format-v1.html)
 
 ## Limits
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
-- One seat, one pointer and one keyboard, shared by the app's windows. No touch or tablet input yet.
+- One seat, one pointer, one keyboard and one touchscreen, shared by the app's windows. No tablets or pens yet. On a
+  touchscreen only the first finger acts: no long press (a right click), no two-finger pinch, and a drag scrolls
+  rather than selects text. Touch frames, shapes and orientations are left out, and at most ten fingers are
+  followed.
 - Several windows: closing the first window ends the connection, and every window with it.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
