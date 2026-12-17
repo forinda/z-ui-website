@@ -1078,9 +1078,38 @@ try w.endDock(f, &v);
 - **Screen readers.** Each area is a `region` landmark (AT-SPI's landmark) named after the panel it shows, its tabs
   `tab`s controlling it; each divider is a `separator` with its size as a percent of the window.
 
-Panels are moved by the menu only: dragging a tab to another edge is
-[#231](https://github.com/forinda/z-ui/issues/231), a panel in a window of its own
+Dock areas move panels by their menu; a panel in a window of its own is
 [#232](https://github.com/forinda/z-ui/issues/232).
+
+### Dock layouts
+
+On main for [zui v0.9.0](https://github.com/forinda/z-ui/milestone/13), not in a release yet ([#231](https://github.com/forinda/z-ui/issues/231)). Panels arranged
+in a tree of splits and tab stacks and rearranged by dragging their tabs, as VS Code's editor groups. The tree is a
+plain value of fixed arrays (`w.DockLayout`), panels named by their index in the app's list:
+
+```zig
+// app.layout: w.DockLayout = .init(&.{ 0, 1 }), then try app.layout.dock(2, app.layout.root, .right)
+var v = try w.beginDockLayout(f, @src(), rect, &app.layout, &app.panels, .{});
+while (try v.next()) |b| try panel(f, app.panels[b.panel].id, b.rect);
+try w.endDockLayout(f, &v);
+```
+
+- **Dragging.** A tab dragged out of its strip shows where it would land, a translucent preview over the window: over
+  another stack's tabs or its middle, a tab in that stack; over a stack's outer quarter, a new stack beside it; near
+  the layout's own edges (24 px, not over tabs), a split across all of it. Escape cancels; pinned panels
+  (`Panel.pinned`) stay where they are.
+- **The tree.** `dock(panel, target, side)` does the same from code; a new stack beside a node joins the split it is in
+  when that split runs the same way (halving the node's share), or makes a split in its place. A stack emptied goes,
+  and a split left with one pane gives that pane its place. Dividers resize (the sizes are written back), tabs close
+  (not pinned ones) and reorder. At most 32 nodes, 8 panes a split, 32 tabs a stack: past them a dock is
+  `error.Full`.
+- **Keyboard.** `layout.command = .{ .focus = .right }` moves the focus to the stack on that side; `.split` moves the
+  panel shown into a new stack on a side, `.join` into the stack beside; the focus follows (its panel's first control,
+  else its tabs). Bind them to the app's shortcuts.
+- **Saving.** `write` gives text, `(row 1 (stack 0 files) 3 (stack 1 a.zig b.zig))`, and `DockLayout.parse` reads it
+  back: ids the app no longer has are dropped and their stacks go; text that isn't a layout is `error.Malformed`.
+- **Screen readers.** Each stack is a `tab_list` of `tab`s over a `tab_panel` named after the panel shown; each divider
+  a `separator` with its place as a percent.
 
 ## Preferences and the about dialog
 
