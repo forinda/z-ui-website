@@ -132,6 +132,29 @@ tree is left out.
 Groups hold what they group: a panel opened with `beginPanel` and closed with `endPanel` is the parent of the
 widgets built in between, so a screen reader reads "Controls" and then its buttons.
 
+## Large texts
+
+On main for [zui v0.9.0](https://github.com/forinda/z-ui/milestone/13), not in a release yet ([#747](https://github.com/forinda/z-ui/issues/747)). An app drawing its own text
+from a large store (an editor's document, a terminal's scrollback) can't hand all of it over every frame. Its node
+holds a window instead: `value` is the text in view and a few lines around it, and `window` says where that is in
+the whole, how long the whole is, and where the caret and selection are, all in characters, as AT-SPI counts them:
+
+```zig
+try f.describe(.{ .id = id, .role = .document, .label = "Editor", .bounds = rect, .value = shown, .window = .{
+    .start = first_char, .total = doc_chars, .caret = caret, .anchor = anchor, .edits = this_frames_edits,
+} });
+```
+
+The bridge answers `Text` in the whole's offsets: `CharacterCount` is the whole's length, the caret and selection
+are the window's, and text inside the window is read from it. For text outside it, the bridge asks the app's
+`Ui.text_source` (a context and a `read(ctx, node, from, to, out)` filling `out`), on the frame's thread while the
+bridge is polled, at most 16 KiB at once: more is `LimitsExceeded`, and nothing read is `InvalidArgs`. A line or word
+outside the window is read from the 2,048 characters either side of its offset.
+
+Events come from what the app says, not from comparing texts: each `TextEdit` (where, how many characters went,
+what came) is a `TextChanged` delete and insert, and the caret moving in the whole a `TextCaretMoved`. Scrolling
+the window sends nothing.
+
 ## Coordinates
 
 Every coordinate is in logical pixels, relative to the window, whichever coordinate type the client asks for.
@@ -209,6 +232,8 @@ The tests play the registry and a client on a fake bus.
 - **Reading text only.** No `EditableText`, no setting the caret or selection, no offset at a point, no text
   attributes. Lines are paragraphs (the bridge has no layout), words and sentences a simple scan rather than
   UAX #29, and character extents the node's own bounds.
+- **Large texts.** Live output (a terminal's new lines announced politely) isn't there yet, and edits past a
+  frame's event budget are lost rather than held.
 - **Actions are clicks.** A click blocked by something outside the tree (a modal's backdrop) is lost though
   `DoAction` said true, and the pointer stays where it clicked, so the widget shows hovered until the mouse moves.
 - **Scrollbars' values can't be set.**
