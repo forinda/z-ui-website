@@ -57,6 +57,11 @@ That is 28 pairs of colour roles and 23 syntax colours, 51 checks in all.
 for warnings: the accent is already checked as text, so a literal that passed the audit still does. Read the colour
 in use with `colors.warningColor()`.
 
+`divider` is optional too: the resting line of a split, between two regions. It isn't audited, since a divider that
+moves shows its focus in the accent. A theme that names none draws it in its border at half opacity, quieter than a
+control's edge, as Zed and VS Code draw region lines; high contrast draws it in the border itself. Read it with
+`colors.dividerColor()`, for an app's own region lines to match.
+
 ### Checking a pack
 
 The same table is checked three ways; use whichever fits where your pack lives.
