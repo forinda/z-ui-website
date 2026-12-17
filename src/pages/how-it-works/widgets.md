@@ -1042,6 +1042,46 @@ try w.endNavigationView(f, &nv);
 
 The [about dialog](#preferences-and-the-about-dialog)'s pages are built on it.
 
+## Dock areas
+
+On main for [zui v0.9.0](https://github.com/forinda/z-ui/milestone/13), not in a release yet ([#749](https://github.com/forinda/z-ui/issues/749)). Panels docked
+along the window's edges, around what the app is about (an editor), as VS Code's panel and side bars: a terminal and
+problems at the bottom, an outline at the side. The panels and the areas are the app's plain values, saved and restored
+as it likes; zui writes no files.
+
+```zig
+// app.panels: [_]w.DockPanel{ .{ .id = "terminal", .title = "Terminal" }, .{ .id = "problems", .title = "Problems" } }
+// app.dock: w.Dock = .{ .panels = &app.panels }
+var v = try w.beginDock(f, @src(), rect, &app.dock, .{});
+try editor(f, v.center);
+while (try v.next()) |p| {
+    const id = app.dock.panels[p.panel].id;
+    if (std.mem.eql(u8, id, "terminal")) try terminal(f, p.rect);
+    if (std.mem.eql(u8, id, "problems")) try problems(f, p.rect);
+}
+try w.endDock(f, &v);
+```
+
+- **Panels.** Each has an id, a title, an icon and a badge (a count after the title), the edge it is docked on (left,
+  right, bottom) and whether it is closed. `dock.show(i)` opens one and shows its area.
+- **Areas.** One per edge with panels: a tab strip of its panels (closable; dragged or Ctrl+Shift+Page Up/Down, the panel
+  moves) and a menu: the panels, Move to another edge, Maximize Panel Size (the whole dock) and back, Hide Panel. An
+  area shows one panel at a time (`Area.active`).
+- **Resizing.** An area keeps its size as a share of the window (`Area.size`; `Area.px` is its size as last laid out),
+  at least `min` (100 px) and at most `cap` of the room (half: the center keeps the rest), so a window resized keeps
+  the share. Its divider is dragged; below half the minimum the area hides, and out again in the same drag it's back.
+  Enter or a double click on the divider hides it or brings it back at its size; arrows, Home and End resize it.
+- **Keyboard.** Ctrl+Page Up/Down in an area shows the panel before or after. F6 and Shift+F6 go round the center and
+  the areas shown, to each one's first control (in an area, its panel's before its tabs). `dock.focus = .bottom` puts
+  the focus in that area's panel, showing it, or back where it came from when it is already there; an area hidden
+  with the focus in it gives the focus back.
+- **Screen readers.** Each area is a `region` landmark (AT-SPI's landmark) named after the panel it shows, its tabs
+  `tab`s controlling it; each divider is a `separator` with its size as a percent of the window.
+
+Panels are moved by the menu only: dragging a tab to another edge is
+[#231](https://github.com/forinda/z-ui/issues/231), a panel in a window of its own
+[#232](https://github.com/forinda/z-ui/issues/232).
+
 ## Preferences and the about dialog
 
 A settings page is rows of a title and a control, grouped in rounded boxes: libadwaita's
