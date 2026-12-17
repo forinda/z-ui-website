@@ -45,6 +45,7 @@ zig build bench -- --check tools/bench/budgets.zon        # what CI runs
 | render | `render_<example>` | That frame drawn whole by the software renderer: every pixel, no damage. |
 | render | `render_widgets_2x` | The widgets frame at 2560×1600, scale 2 (HiDPI). |
 | render | `render_svg`, `render_pdf` | The SVG and PDF below drawn into 1024×1024. |
+| build, render | `build_grid_*`, `render_grid_*` | A terminal's window of 14 px monospace cells, every one changing each frame: three kinds of color (16 named, 256 indexed, true color), a background on a quarter, every eighth bold, a few wide. At 1920×1080 (`_1080p`), 1920×1080 at scale 2 (`_1080p_2x`: 4K pixels, glyphs twice the size) and 3840×2160 (`_4k`), on every core and on one (`_4k_1t`). |
 | render | `render_image_down` | An 800×600 photo drawn at a quarter of its size: averaged into the [image cache](/how-it-works/renderer#the-image-cache) during warm-up, then drawn from it. |
 | damage | `damage_widgets` | The dirty rectangles between the widgets frame and a copy with one rect changed. |
 | text | `shape_latin`, `shape_code` | A 16 KiB paragraph shaped in Inter; code in JetBrains Mono, ligatures on. |
@@ -97,6 +98,26 @@ a glyph, as HarfBuzz's set digests do, is the next step. GPOS ([marks](/how-it-w
 coverage's first and last glyph, so it costs nothing measurable on `shape_latin` (29.5 ms before, 29.2 after) and
 `shape_code` (42.8, 43.7); tried at every glyph it took 5 to 8% more. Its positions take 20 bytes a glyph while a run
 is shaped, so the 16 KiB paragraph's peak went from 621 to 1,330 KiB.
+
+### A full window of text
+
+swala's terminal and its editor at 4K redraw nearly every glyph each frame: no damage to skip. The `grid` benchmarks
+([#748](https://github.com/forinda/z-ui/issues/748)) measure that on the same machine, in ms:
+
+| Benchmark | Before | After |
+|---|---|---|
+| `render_grid_1080p` | 2.9 | 2.2 |
+| `render_grid_1080p_2x` | 8.4 | 5.8 |
+| `render_grid_4k` | 16.9 | 10.6 |
+| `render_grid_4k_1t` | 25.5 | 25.7 |
+
+Building the frame takes 0.2 ms at 1080p and 0.8 ms at 4K. Before, every band read all 75,000 glyph commands and
+blended each one only to clip it away, and bands of 2 MB had 8 threads waiting on memory; now each band reads its own
+commands and fits a core's cache ([threads and SIMD](/how-it-works/renderer#threads-and-simd)). What's left is the
+blend itself (each glyph pixel mixed in linear light, about 1.7 ns on one core) and the glyph look-up before the
+threads start (about 2.8 ms at 4K, on one thread). A 4K screen at scale 2 fits a 60 Hz frame; 4K at scale 1, 14 px
+text, is two thirds of one here and more on a slower machine: the case for the
+[GPU renderer](https://github.com/forinda/z-ui/issues/472).
 
 ### Limits
 
