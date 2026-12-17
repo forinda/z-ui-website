@@ -340,12 +340,37 @@ chevron points left, a navigation view's back button sits at the header's right.
 var l: zui.layout.Layout = .{ .arena = f.arena, .direction = f.direction };
 ```
 
+### Translations
+
+`zui.gettext` reads the `.mo` catalogs gettext's tools make (`msgfmt`), one per language:
+
+```zig
+var loaded = try zui.gettext.load(gpa, "/usr/share/locale", "org.example.App", locale);
+defer if (loaded) |*l| l.deinit(gpa);
+const cat: zui.gettext.Catalog = if (loaded) |l| l.catalog else .none;
+try w.label(f, rect, cat.tr("Open"), .{});
+const text = cat.trn("%d file", "%d files", count); // then fill in the count
+const menu = cat.trc("menu", "File"); // a context tells two "File"s apart
+```
+
+`load` tries gettext's names for the locale, most specific first (`sr_RS@latin`, `sr_RS`, `sr@latin`, `sr`), each as
+`<dir>/<name>/LC_MESSAGES/<domain>.mo`. A string the catalog lacks comes back as written, and `.none` has none. Plural
+forms follow the catalog's own `Plural-Forms` rule (gettext's C expressions, Arabic's six forms too); a catalog
+without one uses English's. The file is checked once as it's read: a malformed or oversized one (32 MiB) is passed
+over.
+
+For plurals an app writes itself, `zui.plural` has CLDR's rules for every language CLDR knows:
+`zui.plural.select(zui.plural.rulesFor(locale), .of(count))` gives `zero`, `one`, `two`, `few`, `many` or
+`other`. A number shown with a fraction counts as shown: `.parse("1.0")` is `other` in English ("1.0 files").
+
 ## Specs
 
 - [CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/) (wrap, `flex-grow`, `align-items: stretch`)
 - [CSS Grid Layout Level 2](https://www.w3.org/TR/css-grid-2/) (track sizing, `fr`, spans, `justify-self`/`align-self`)
 - [CSS Easing Functions: cubic Bézier](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions),
   [critical damping](https://en.wikipedia.org/wiki/Damping#Critical_damping_(%CE%B6_=_1))
+- [GNU gettext's MO file format](https://www.gnu.org/software/gettext/manual/html_node/MO-Files.html),
+  [CLDR plural rules](https://www.unicode.org/reports/tr35/tr35-numbers.html#Language_Plural_Rules)
 - [UAX #29 Text Segmentation](https://www.unicode.org/reports/tr29/), [UAX #14 Line Breaking](https://www.unicode.org/reports/tr14/),
   [UAX #9 Bidirectional Algorithm](https://www.unicode.org/reports/tr9/),
   [UAX #24 Unicode Script Property](https://www.unicode.org/reports/tr24/), [Unicode Character Database](https://www.unicode.org/ucd/)
@@ -356,6 +381,8 @@ var l: zui.layout.Layout = .{ .arena = f.arena, .direction = f.direction };
   reordering yet.
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
+- Translations: no sysdep strings in `.mo` files (`<PRIu64>`), and the kit's own strings ("Back", "Close") aren't
+  translated yet.
 - Right to left: the desktop's language setting isn't read, only the environment. Left and Right aren't swapped in
   focus groups, sliders and text fields' word moves; the kit's own widgets lay out their insides left to right except
   labels, popups, chevrons and the navigation header.
