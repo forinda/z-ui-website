@@ -25,6 +25,8 @@ error, never a crash.
   isolated forms ([below](#joining-scripts-arabic)).
 - **Indic scripts:** Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada and Malayalam are
   reordered and shaped syllable by syllable ([below](#indic-scripts)).
+- **Universal Shaping Engine:** Sinhala, Tibetan, Balinese, Javanese and the other scripts HarfBuzz gives its USE
+  shaper are shaped the same way, by one grammar for all of them ([below](#universal-shaping-engine)).
 - **System fonts:** zui scans the XDG font directories, reads family and style names, and resolves a font setting
   (families in order of preference) to a list of faces. The list of fonts is cached between runs
   ([below](#finding-system-fonts)).
@@ -277,9 +279,46 @@ cluster. It is checked against HarfBuzz 12.3.2 glyph for glyph, cluster for clus
 Noto Sans fonts for all nine scripts: words, and strings made at random from each script's characters.
 
 Limits: fonts with only the old Indic tags (`deva` and not `dev2`) take HarfBuzz's old-spec path, which isn't
-checked against it; a sign after a joiner can differ from HarfBuzz; Sinhala, Khmer, Myanmar, Tibetan and the other
-scripts of the Universal Shaping Engine aren't shaped yet. No Indic font is bundled: name one in the app's fonts
-(Noto Sans Devanagari...) or rely on the system's fallback.
+checked against it; a sign after a joiner can differ from HarfBuzz. A font made for the Universal Shaping Engine
+(`dev3`...) is shaped by it ([below](#universal-shaping-engine)). No Indic font is bundled: name one in the app's
+fonts (Noto Sans Devanagari...) or rely on the system's fallback.
+
+## Universal Shaping Engine
+
+Most of the world's other Brahmi-derived scripts work like Devanagari: a vowel sign drawn before the consonant it
+follows, a repha, stacked consonants, marks above and below. Microsoft's
+[Universal Shaping Engine](https://learn.microsoft.com/typography/script-development/use) (USE) shapes them all with
+one grammar, and HarfBuzz gives it Sinhala, Tibetan, Balinese, Javanese, Brahmi, Tai Tham, Chakma, Batak, Sundanese
+and about eighty more. zui does what HarfBuzz's USE shaper does
+([font/use.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/use.zig)):
+
+- **Categories.** Each character gets a USE category (base, halant, repha, pre-base vowel, above-base vowel modifier,
+  final consonant...), derived from Unicode's Indic_Syllabic_Category, Indic_Positional_Category, joining type and
+  general category as HarfBuzz derives them, with Microsoft's additions
+  ([text/use.zig](https://github.com/forinda/z-ui/blob/main/src/ui/text/use.zig)). Generated tables, checked against
+  HarfBuzz's for every code point.
+- **The text first.** A vowel after a vowel it would read as another vowel (Sinhala අ + ා reads as ආ) gets a dotted
+  circle between them. Letters are decomposed where the font has the parts, marks put in canonical order, and a mark
+  composed back onto its letter where the font has the whole (Balinese ᬅ + ᬵ as ᬆ); two-part vowel signs (Sinhala
+  ො) stay in parts.
+- **Syllables.** HarfBuzz's USE grammar cuts the text into clusters: standard ones (a base with its medials, vowels
+  and finals), ones ending in a virama or a sakot, number and hieroglyph clusters, symbols. A sign with nothing to sit
+  on is a broken cluster and gets a dotted circle.
+- **Stages.** `locl`, `ccmp`, `nukt`, `akhn`; `rphf` on the syllable's first glyphs (what it substituted is a repha);
+  `pref` (what it substituted acts as a pre-base vowel); `rkrf`, `abvf`, `blwf`, `half`, `pstf`, `vatu`, `cjct`.
+  Then the reordering: the repha moves to just before the first post-base glyph, pre-base vowels to the start of the
+  syllable (or after its last halant), their clusters merged. Then `isol`, `init`, `medi`, `fina` by each syllable's
+  place among its neighbours, then `abvs`, `blws`, `haln`, `pres`, `psts` with the usual features, and GPOS.
+
+A font made only for the default script (`DFLT`) gets the default shaper, as in HarfBuzz. It is checked against
+HarfBuzz 12.3.2 glyph for glyph, cluster for cluster and position for position, on 22 Noto fonts (Sinhala, Tibetan,
+Balinese, Javanese, Batak, Chakma, Tai Tham, Sundanese...): words, and strings made at random from each script's
+characters.
+
+Limits: Khmer and Myanmar, which HarfBuzz shapes with shapers of their own, aren't reordered yet. The USE scripts
+that join (Mongolian, N'Ko, Adlam, Hanifi Rohingya, Sogdian...) take their joining forms as Arabic does but aren't
+given USE's syllables. No font for these scripts is bundled: name one in the app's fonts or rely on the system's
+fallback.
 
 ## Marks and positioning
 
@@ -411,7 +450,7 @@ from the default again.
   looked up from the font setting yet; the app names them in `Face.styles`, else they are made up. A made-up bold
   widens across only (thin horizontal bars stay thin) and keeps the regular advance, so it is a little tight in
   proportional text.
-- Arabic and the other joining scripts are shaped; Indic scripts aren't reordered yet. No `stch` (Syriac's stretched
+- Arabic and the other joining scripts are shaped; Khmer and Myanmar aren't reordered yet. No `stch` (Syriac's stretched
   abbreviation mark), no Mongolian free variation selectors carrying a form, and no shaping from presentation forms
   (HarfBuzz builds joined forms for fonts without the features from the Arabic presentation forms they map): in such
   a font Arabic draws unjoined. ZWJ and ZWNJ are matched like any glyph in GSUB contexts (HarfBuzz looks past ZWJ in

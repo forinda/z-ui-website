@@ -377,8 +377,8 @@ For plurals an app writes itself, `zui.plural` has CLDR's rules for every langua
 
 ## Limits
 
-- Kerning, ligatures and Arabic joining ([Font engine](/how-it-works/font-engine#joining-scripts-arabic)), but no Indic
-  reordering yet.
+- Kerning, ligatures, Arabic joining, and Indic and USE reordering
+  ([Font engine](/how-it-works/font-engine#universal-shaping-engine)), but no Khmer or Myanmar reordering yet.
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
 - Translations: no sysdep strings in `.mo` files (`<PRIu64>`), and the kit's own strings ("Back", "Close") aren't
