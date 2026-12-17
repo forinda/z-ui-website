@@ -24,7 +24,7 @@ pnpm dev     # the site at http://localhost:5173
 
 ## Writing docs
 
-The full authoring guide is the site's own [Writing docs](https://forinda.github.io/z-ui-website/guide/writing-docs)
+The full authoring guide is the site's own [Writing docs](https://zui.forinda.org/guide/writing-docs)
 page (`src/pages/guide/writing-docs.md`). In short:
 
 - **Where a page goes.** One Markdown file per page, in its section's folder: `src/pages/guide/`,

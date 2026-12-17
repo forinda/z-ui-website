@@ -1,4 +1,4 @@
-// The real build, as deployed under /z-ui-website/ (one build: tests run their files in parallel): the sitemap and
+// The real build, as deployed at https://zui.forinda.org/ (one build: tests run their files in parallel): the sitemap and
 // robots.txt clarusjs writes from its `site` option (vite.config.ts), listing every page of src/pages; and every page
 // as markdown beside its HTML (llmstxt.org), llms.txt linking those copies, and pages.json (src/markdown-copies.ts).
 // Run with `pnpm test`.
@@ -12,13 +12,13 @@ import { frontmatter, mdUnder } from './rules.ts'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const PAGES = join(ROOT, 'src/pages')
-const SITE = 'https://forinda.github.io/z-ui-website/'
+const SITE = 'https://zui.forinda.org/'
 const CLIENT = join(ROOT, 'dist/client')
 
 before(() => {
   execFileSync(join(ROOT, 'node_modules/.bin/vite'), ['build', '--logLevel', 'error'], {
     cwd: ROOT,
-    env: { ...process.env, BASE: '/z-ui-website/' },
+    env: { ...process.env, BASE: '/' },
     stdio: ['ignore', 'ignore', 'inherit'],
   })
 })
@@ -39,7 +39,7 @@ test('the build writes a sitemap with every page under the base, and robots.txt 
   assert.deepEqual(routes, mdUnder(PAGES).map(routeOf).sort())
   assert.match(
     readFileSync(join(client, 'robots.txt'), 'utf8'),
-    /^Sitemap: https:\/\/forinda\.github\.io\/z-ui-website\/sitemap\.xml$/m,
+    /^Sitemap: https:\/\/zui\.forinda\.org\/sitemap\.xml$/m,
   )
 })
 
@@ -66,7 +66,7 @@ test('the build writes each page as markdown, pages.json listing them, and llms.
 
   // Links made absolute under the base.
   const features = readFileSync(join(CLIENT, 'design/features.md'), 'utf8')
-  assert.match(features, /\]\(https:\/\/forinda\.github\.io\/z-ui-website\/design\/roadmap\)/)
+  assert.match(features, /\]\(https:\/\/zui\.forinda\.org\/design\/roadmap\)/)
   assert.doesNotMatch(features, /\]\(\/(?!\/)/)
 
   const pages = JSON.parse(readFileSync(join(CLIENT, 'pages.json'), 'utf8')) as {
