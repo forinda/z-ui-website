@@ -1,0 +1,8 @@
+# The site on Netlify, at https://zui.forinda.org/ (a custom domain on the Netlify site). Deploy previews build every
+# pull request the same way.
+[build]
+  command = "pnpm install --frozen-lockfile && pnpm build"
+  publish = "dist/client"
+
+[build.environment]
+  NODE_VERSION = "24"

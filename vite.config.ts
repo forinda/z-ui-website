@@ -6,10 +6,10 @@ import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { schemas } from './src/schemas.ts'
 import { markdownCopies } from './src/markdown-copies.ts'
 
-// GitHub Pages serves the site under /z-ui-website/ (BASE in the deploy workflow); locally it's at /.
+// Netlify serves the site at the root of zui.forinda.org (netlify.toml); BASE builds it under a path instead.
 const base = process.env.BASE ?? '/'
-// Where GitHub Pages serves the site; the base adds the path.
-const origin = 'https://forinda.github.io'
+// Where the site is served; the base adds the path.
+const origin = 'https://zui.forinda.org'
 // The site's URL with its base, no trailing slash.
 const site = new URL(base, origin).href.replace(/\/$/, '')
 
@@ -33,10 +33,8 @@ export default defineConfig({
       // The site's address (under the base): canonical URLs and social cards on every page, and at build sitemap.xml
       // (dated from git) and robots.txt pointing at it.
       site: { url: origin, name: 'z-ui', image: '/og.png' },
-      // The API reference (zig autodoc) is served by the z-ui repository's Pages at forinda.github.io/z-ui/: same
-      // origin as this site, so the link checker would look for it among our pages. Being a sibling project, it's
-      // outside our base on purpose: no warning for it on every page (the header and footer link it).
-      links: { ignore: ['/z-ui/'], outside: 'off' },
+      // Links off the site (the API reference at forinda.github.io/z-ui/, GitHub, specs) aren't checked.
+      links: { outside: 'off' },
       head: {
         titleTemplate: '%s · z-ui',
         tags: [
