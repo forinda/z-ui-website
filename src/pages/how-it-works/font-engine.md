@@ -32,7 +32,7 @@ error, never a crash.
   without any system fonts. Only the faces an app uses end up in its binary.
 - **Bold and italic:** a family's own bold and italic faces, or ones made up from its regular face
   ([below](#bold-and-italic)).
-- **Colour emoji:** CBDT/CBLC bitmap glyphs and COLRv0 layers, from the system's emoji font
+- **Colour emoji:** CBDT/CBLC bitmap glyphs, COLRv0 layers and COLRv1 paint graphs, from the system's emoji font
   ([below](#colour-emoji)).
 - **Variable fonts:** any instance of a font's axes, weight, width, slant and the rest
   ([below](#variable-fonts)).
@@ -280,7 +280,7 @@ lookups six deep, a mark's search for its base 64 marks back, attachment chains 
 
 ## Colour emoji
 
-Emoji fonts draw a glyph in colour, not as one outline in the text's colour. zui reads the two ways Linux emoji fonts
+Emoji fonts draw a glyph in colour, not as one outline in the text's colour. zui reads the three ways Linux emoji fonts
 use:
 
 - **CBDT/CBLC** (Noto Color Emoji): a PNG per glyph, in strikes of one pixel size each (Noto has one, 109 px). zui
@@ -288,6 +288,12 @@ use:
   in linear light, averaging every source pixel when it shrinks it, as any image is drawn.
 - **COLRv0 with CPAL** (Twemoji's COLR builds, Segoe UI Emoji): a glyph is a stack of other glyphs' outlines, each
   filled with a colour from the font's palette; a layer may ask for the text's own colour.
+- **COLRv1** (Noto Color Emoji's COLRv1 build, icon fonts): a glyph is a graph of paints. A glyph's outline clips
+  what it holds, transforms (translate, scale, rotate, skew, a matrix, about a centre or not) move it, layers stack,
+  another colour glyph is reused whole, and fills are a palette colour or a gradient along a colour line, linear or
+  radial. zui turns the graph into the renderer's own commands: each fill a path of the outline that clips it, in
+  the fill's paint, an outline inside another clipping through a group. A glyph with v1 paint is drawn that way even
+  when the same table has v0 layers for it, as the spec asks.
 
 Either way the glyph cache keeps the result as a small image at that size, so an emoji is decoded or composited once.
 Colour glyphs are drawn as they are: the [text contrast tables](/how-it-works/renderer#text-contrast-and-gamma) that weigh dark and light
@@ -312,7 +318,9 @@ glyphs it matches, as HarfBuzz skips it. The joiners and selectors themselves dr
 the whole emoji.
 
 **Untrusted fonts.** Every offset and count in the four tables is checked, a glyph has at most 256 layers, and a PNG's
-size is read from its header and refused past 512 × 512 pixels before anything is decoded. The parsers are tested on
+size is read from its header and refused past 512 × 512 pixels before anything is decoded. A COLRv1 graph may loop
+(a glyph reused inside itself) or fan out (layers that each name two more): it nests at most 64 deep and visits at
+most 4,096 paints a glyph, else the glyph draws nothing. The parsers are tested on
 every truncation and thousands of random byte changes.
 
 ## Variable fonts
@@ -377,8 +385,10 @@ from the default again.
 - Each script's default language system only: there is no way yet to say the text's language (Turkish, Serbian),
   which picks a script's other language systems. Brackets pair up to 32 deep; deeper, the outermost are forgotten.
 - `text.width` and `text.draw` (no shaped run) kern with Latin's features and don't cut text by script.
-- Colour emoji: COLRv1 glyphs (gradients, transforms) and Apple's `sbix` aren't drawn in colour; such fonts draw
-  their outlines, if any. A COLR table's version 0 glyphs still are. Bitmap emoji are scaled from their strike, so
+- Colour emoji: Apple's `sbix` isn't drawn in colour; such fonts draw their outlines, if any. In COLRv1, a sweep
+  gradient fills with its middle stop's colour, composite modes other than clear, source, destination and
+  destination-over put the source over the backdrop, a radial gradient whose circles don't share a centre takes the
+  start one's centre as its focus, and variable COLR is drawn at its default. Bitmap emoji are scaled from their strike, so
   above its size (109 px for Noto) they soften. A font's own glyph for a character and a variation selector (cmap
   format 14) isn't read: the character's usual glyph is used. No emoji font is bundled: without one on the system,
   emoji draw as the text font has them, or as boxes. `text.width` and `text.draw` don't pick a face by presentation;
