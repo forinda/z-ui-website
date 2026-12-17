@@ -23,6 +23,8 @@ error, never a crash.
   glyphs ([below](#marks-and-positioning)).
 - **Joining scripts:** Arabic, Persian, Urdu, Syriac and other joining scripts take their initial, medial, final and
   isolated forms ([below](#joining-scripts-arabic)).
+- **Indic scripts:** Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada and Malayalam are
+  reordered and shaped syllable by syllable ([below](#indic-scripts)).
 - **System fonts:** zui scans the XDG font directories, reads family and style names, and resolves a font setting
   (families in order of preference) to a list of faces. The list of fonts is cached between runs
   ([below](#finding-system-fonts)).
@@ -198,8 +200,8 @@ while (it.next()) |r| std.debug.print("{d}..{d} {t}\n", .{ r.start, r.end, r.scr
 // 6..18 cyrl
 ```
 
-This is where scripts with their own shapers come in: Arabic joining ([below](#joining-scripts-arabic)) and, to
-come, Indic reordering ([E25](https://github.com/forinda/z-ui/issues/400)) work on one run of one script.
+This is where scripts with their own shapers come in: Arabic joining ([below](#joining-scripts-arabic)) and Indic
+reordering ([below](#indic-scripts)) work on one run of one script.
 
 ## Joining scripts: Arabic
 
@@ -239,6 +241,45 @@ advance, as HarfBuzz hides them, whatever glyph the font gives them.
 
 No Arabic font is bundled: name one in the app's fonts (Noto Sans Arabic, Noto Naskh Arabic, Vazirmatn) or rely on
 the system's fallback. Text in a font without the Arabic features, or without Arabic at all, still draws, unjoined.
+
+## Indic scripts
+
+In Devanagari and the scripts like it, what is typed isn't the order things are drawn. "कि" is typed ka then the
+vowel sign i, but the sign is drawn before the ka; "र्क" is typed ra, virama, ka, but the ra becomes a small hook
+(the reph) drawn above the end of the syllable; "क्ष" is two consonants joined by a virama that the font draws as one
+conjunct. zui does what HarfBuzz's Indic shaper does, for Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil,
+Telugu, Kannada and Malayalam ([indic.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/indic.zig)):
+
+- **Categories.** Each character gets a shaping category (consonant, vowel, vowel sign, virama, nukta, joiner...) and
+  a position (before the base, above, below, after), from Unicode's Indic_Syllabic_Category and
+  Indic_Positional_Category, as HarfBuzz derives them ([text/indic.zig](https://github.com/forinda/z-ui/blob/main/src/ui/text/indic.zig)).
+- **The text first.** A vowel sign in two parts (Bengali ো, Tamil ொ) is split into its parts, the left one drawn
+  before the consonant; nukta letters Unicode keeps apart are split too; nukta goes before virama. A vowel sign after
+  a vowel it would read as another vowel (अ + ा reads as आ) gets a dotted circle between them.
+- **Syllables.** The text is cut into syllables by HarfBuzz's grammar: a consonant cluster with its vowel signs and
+  marks, a vowel and its marks, a standalone sign. A sign with nothing to sit on is a broken cluster and gets a
+  dotted circle (◌ि), as in every shaper.
+- **Reordering.** In each syllable the base consonant is found (the last one that doesn't take a below or after
+  form, asked of the font), a reph is noted, vowel signs drawn on the left move before the base, and the font's
+  features apply a stage each: `nukt`, `akhn`, `rphf`, `rkrf`, `pref`, `blwf`, `abvf`, `half`, `pstf`, `vatu`,
+  `cjct`, some only at the glyphs they're for. Then the left vowel signs move after any half forms, the reph to its
+  script's place, and `init`, `pres`, `abvs`, `blws`, `psts` and `haln` apply within each syllable. GPOS places the
+  marks and kerns, past marks as each lookup says.
+
+```text
+"कि"        ि क                 the vowel sign drawn first
+"र्क"       क + reph above       ra and virama become the reph
+"क्षत्रिय"   क्ष, त्रि, य          conjuncts from the font's akhn, half and blwf
+```
+
+The clusters, used for carets and selections, merge as HarfBuzz merges them: a syllable whose glyphs moved is one
+cluster. It is checked against HarfBuzz 12.3.2 glyph for glyph, cluster for cluster and position for position, on
+Noto Sans fonts for all nine scripts: words, and strings made at random from each script's characters.
+
+Limits: fonts with only the old Indic tags (`deva` and not `dev2`) take HarfBuzz's old-spec path, which isn't
+checked against it; a sign after a joiner can differ from HarfBuzz; Sinhala, Khmer, Myanmar, Tibetan and the other
+scripts of the Universal Shaping Engine aren't shaped yet. No Indic font is bundled: name one in the app's fonts
+(Noto Sans Devanagari...) or rely on the system's fallback.
 
 ## Marks and positioning
 
