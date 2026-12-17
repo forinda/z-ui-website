@@ -21,6 +21,8 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 ## What there is
 
 - **Basics:** label (one line or wrapped), icon, image (still, or an animation played by the frame clock), separator.
+- **Viewers:** an image view (zoom, pan, a pixel grid) and a PDF view (pages read as they scroll into view, zoom,
+  find): see [Image and PDF views](#image-and-pdf-views).
 - **Controls:** button, icon button, checkbox, switch, radio, slider, segmented control, toggle button and toggle
   group, badge, toolbar, color picker and color button ([color pickers](#color-pickers)), calendar, date field
   and time field ([date and time pickers](#date-and-time-pickers)), time label ([time labels](#time-labels)).
@@ -36,7 +38,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   over the anchor. Escape or a click outside closes them.
 - **Combobox and multi-select:** a field that filters a list of options as you type; picks as chips (see
   [Comboboxes](#comboboxes)).
-- **Workbench:** split panes with a draggable divider, tabs (scrolling, closable and reorderable: see [Tabs](#tabs)),
+- **Workbench:** split panes with a draggable divider (two, or any number: see [Splits](#splits)), tabs (scrolling, closable and reorderable: see [Tabs](#tabs)),
   panels, a status bar.
 - **Lists and trees:** any number of rows, only those in view built; a row of a tree is indented, with an arrow that
   opens and closes it.
@@ -1327,6 +1329,29 @@ How it works:
   `ChildrenChanged` `add` for it, which Orca presents for alerts. GtkInfoBar does the same (GTK sends no announcement
   for it either).
 
+## Splits
+
+`w.split` shares a rect between two panes at a fraction the app keeps. `w.splitN` holds any number, each a
+`w.Pane` the app keeps across frames and saves with its settings: plain numbers.
+
+```zig
+// app.panes: [3]w.Pane = .{ .{ .size = 0.2, .min = 160, .collapsible = true }, .{ .size = 0.6, .min = 200 }, .{ .size = 0.2, .collapsible = true } }
+const r = try w.splitN(f, @src(), rect, .row, &app.panes, .{ .label = "Workbench" });
+// r[0] the sidebar, r[1] the editor, r[2] the outline; a folded pane's rect is empty
+```
+
+- **Sizes.** A pane's `size` is its share of the room against the other open panes' sizes. Moving a divider writes
+  every open pane's size back as fractions of the room, summing to 1, so a window resized later keeps the
+  proportions. A pane under its `min` is raised to it and the others share what's left by size. When the minimums
+  don't fit together, they shrink together.
+- **Dividers** are window splitters, as in WAI-ARIA, one between each two panes. Each moves only its two
+  neighbours: dragged, 16 px per arrow key, to a neighbour's minimum with Home and End. Each is a `separator` whose
+  value is its place in percent, with a `range` from one neighbour's minimum to the other's.
+- **Folding.** Enter or a double click on a divider folds the `collapsible` pane beside it away (the first one if
+  both are). Doing it again opens it at the size it had: a folded pane keeps its `size`. A folded pane dragged open
+  is open again. The last open pane doesn't fold
+  ([#434](https://github.com/forinda/z-ui/issues/434)).
+
 ## Tabs
 
 `w.tabs` is a strip of tabs, one chosen: a click, or Left, Right, Home and End while it has the keys. `w.tabBar` is
@@ -1474,6 +1499,36 @@ How it works:
   kept across frames.
 - **A field with nothing built in it** (a control the app hides) draws nothing and has no nodes.
 
+## Image and PDF views
+
+`imageView` shows an image to look at closely, as GNOME's image viewer does. It starts fitted to its rectangle, never
+enlarged past its own pixels. The wheel zooms about the pointer, so what's under it stays there; a drag pans; focused,
++ and - zoom, 0 fits again, 1 shows it at 100 % and the arrows pan. The image never leaves the view. From 8× (its
+`grid_from`) the pixels are drawn as squares with a line between each. An animated image plays as `animation` does.
+
+```zig
+const r = try w.imageView(f, @src(), rect, .{ .still = photo }, .{ .label = "photo.png" });
+// r.zoom: screen pixels per image pixel; r.fitted: following the rectangle as it resizes.
+```
+
+`pdfView` shows a document's pages one under another, as a document viewer does. The `PdfView` is the app's: it
+borrows the `zui.media.pdf.Document`, keeps the pages it read, and holds the zoom (0 fits the widest page to the
+width) for the app's own buttons to set.
+
+```zig
+var view: w.PdfView = .init(gpa, &doc);
+defer view.deinit();
+// In a frame:
+const r = try w.pdfView(f, @src(), rect, &view, .{ .label = "report.pdf", .find = app.query });
+// r.page: the page at the middle; r.matches: places the query shows on the pages in view.
+```
+
+Only the pages in view are read and drawn; the least recently drawn past `max_kept` (16) are freed, never one the
+frame draws. The wheel and the scrollbars scroll; Ctrl+= and Ctrl+- zoom about the middle, Ctrl+0 fits again; Page
+Up and Down go a page, Home and End to either end, Up and Down a little. A `find` text is marked wherever it shows on
+the pages in view, case aside. Screen readers get a document holding a group per page in view, "Page 2 of 9", its
+text as the value.
+
 ## Progress and spinners
 
 Work of known length fills a bar or a ring; work of unknown length gets an indeterminate bar or a spinner
@@ -1608,6 +1663,11 @@ How it works:
 - The resize borders sit inside the window's edge, a few pixels wide, with no shadow around the window.
 - Submenus go one level deep: a submenu's items don't open submenus of their own. Mnemonics work in menu bar titles
   only, ASCII letters and digits; items in an open menu have none.
+- Image view: the wheel always zooms (it can't tell Ctrl+wheel apart), so inside a scrolled page it takes the
+  page's wheel over it.
+- PDF view: pages are read on the frame's thread as they come into view, so a big page holds a frame up; text can't
+  be selected; find marks only the pages in view, places a match by its share of its line's text, misses matches
+  across lines, and doesn't step through them ([#741](https://github.com/forinda/z-ui/issues/741)).
 - List rows are all the same height. A selection is one range of rows (no Ctrl+click to add rows or type-ahead).
 - A table's keys move through rows, not cells, and its titles are clicked, not focused: no sorting from the keyboard.
 - Resizing a column fixes the widths of the growing columns before it, so its edge stays under the pointer; they no
