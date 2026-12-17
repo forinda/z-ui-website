@@ -1,13 +1,17 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import clarusjs from 'clarusjs/vite'
 import markdown from '@clarusjs/content'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { schemas } from './src/schemas.ts'
+import { markdownCopies } from './src/markdown-copies.ts'
 
 // GitHub Pages serves the site under /z-ui-website/ (BASE in the deploy workflow); locally it's at /.
 const base = process.env.BASE ?? '/'
 // Where GitHub Pages serves the site; the base adds the path.
 const origin = 'https://forinda.github.io'
+// The site's URL with its base, no trailing slash.
+const site = new URL(base, origin).href.replace(/\/$/, '')
 
 export default defineConfig({
   base,
@@ -20,7 +24,7 @@ export default defineConfig({
         title: 'z-ui',
         summary:
           'z-ui: zui, a lean desktop UI framework written from scratch in Zig 0.17 (Wayland wire protocol, software renderer, own font engine), and swala, the code editor built on it.',
-        site: new URL(base, origin).href.replace(/\/$/, ''),
+        site,
       },
     }),
     clarusjs({
@@ -65,5 +69,7 @@ export default defineConfig({
         }),
       ],
     }),
+    // Each page as markdown beside its HTML, llms.txt linking those, and pages.json (after the theme's llms.txt).
+    markdownCopies(fileURLToPath(new URL('./src/pages', import.meta.url)), site),
   ],
 })

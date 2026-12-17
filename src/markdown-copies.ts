@@ -1,0 +1,89 @@
+// Every page published as markdown beside its HTML, as llmstxt.org proposes: a tool reads one page, not all of
+// llms-full.txt. At build, after the theme wrote llms.txt: `<page>.md` for each src/pages/**/*.md (its title and
+// description as a heading and a line, then its body as written, links made absolute under the base), llms.txt's links
+// pointed at those copies, and pages.json listing every page for the MCP server (z-ui #778).
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import type { Plugin } from 'vite'
+
+/** One entry of pages.json. */
+export type PageEntry = {
+  /** Its route under the base: `/design/features`, `/` for the home page, `/design` for a folder's index. */
+  path: string
+  title: string
+  description: string
+  group: string | null
+  /** Its markdown copy's URL. */
+  markdown: string
+}
+
+const mdUnder = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return mdUnder(path)
+    return name.endsWith('.md') ? [path] : []
+  })
+
+/** Frontmatter as key -> string, quotes removed (src/schemas.ts checks it at build). */
+const frontmatter = (text: string) => {
+  const out: Record<string, string> = {}
+  for (const line of (text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '').split(/\r?\n/)) {
+    const kv = line.match(/^([a-z]+):\s*(.*)$/)
+    if (kv) out[kv[1]!] = kv[2]!.replace(/^"(.*)"$/, '$1').replaceAll('\\"', '"')
+  }
+  return out
+}
+
+/** Links to our pages (`](/x)`, `]: /x`) made absolute under `site`, outside fenced code. */
+const absolute = (md: string, site: string) =>
+  md
+    .split(/^((?:```|~~~)[\s\S]*?^(?:```|~~~))/m)
+    .map((part, i) =>
+      i % 2 ? part : part.replace(/\]\(\/(?!\/)/g, `](${site}/`).replace(/^(\[[^\]]+\]:\s*)\/(?!\/)/gm, `$1${site}/`),
+    )
+    .join('')
+
+/** A page's copy: its body without frontmatter, leading imports or its own `# ` title, under its title and description. */
+export function copyOf(text: string, site: string): string {
+  const fm = frontmatter(text)
+  const body = text
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
+    .replace(/^(?:[ \t]*(?:@import\b[^\n]*)?\r?\n)+/, '')
+    .replace(/^# [^\n]*\n+/, '')
+    .trim()
+  return `# ${fm.title}\n\n${fm.description}\n\n${absolute(body, site)}\n`
+}
+
+/** The plugin: `site` is the site's URL with its base, no trailing slash. */
+export function markdownCopies(pages: string, site: string): Plugin {
+  return {
+    name: 'z-ui-website:markdown-copies',
+    buildApp: {
+      order: 'post',
+      async handler(builder) {
+        const out = join(builder.config.root, builder.environments.client!.config.build.outDir)
+        const entries: PageEntry[] = []
+        const byUrl = new Map<string, string>()
+        for (const file of mdUnder(pages).sort()) {
+          const name = relative(pages, file).replaceAll('\\', '/')
+          const text = readFileSync(file, 'utf8')
+          const fm = frontmatter(text)
+          const target = join(out, name)
+          mkdirSync(dirname(target), { recursive: true })
+          writeFileSync(target, copyOf(text, site))
+          const path = '/' + name.replace(/\.md$/, '').replace(/(^|\/)index$/, '')
+          const markdown = `${site}/${name}`
+          byUrl.set(site + path.replace(/\/$/, ''), markdown)
+          entries.push({ path, title: fm.title!, description: fm.description!, group: fm.group ?? null, markdown })
+        }
+        writeFileSync(join(out, 'pages.json'), JSON.stringify(entries, null, 2) + '\n')
+        const llms = join(out, 'llms.txt')
+        const txt = readFileSync(llms, 'utf8').replace(/\]\(([^)]+)\)/g, (m, url: string) => {
+          const md = byUrl.get(url.replace(/\/$/, ''))
+          return md ? `](${md})` : m
+        })
+        writeFileSync(llms, txt)
+      },
+    },
+  }
+}
