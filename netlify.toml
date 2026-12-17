@@ -6,3 +6,14 @@
 
 [build.environment]
   NODE_VERSION = "24"
+
+# swala's pages moved to swala's own site.
+[[redirects]]
+  from = "/how-it-works/editor-core"
+  to = "https://swala.forinda.org/how-it-works/editor-core"
+  status = 301
+
+[[redirects]]
+  from = "/how-it-works/regex"
+  to = "https://swala.forinda.org/how-it-works/regex"
+  status = 301

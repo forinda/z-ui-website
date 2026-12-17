@@ -33,5 +33,5 @@ zig fetch --save git+https://github.com/forinda/z-ui#v0.6.0
   [features](/design/features): where the project stands and what's still missing for general apps.
 - **[How it works](/how-it-works):** one page per layer, bottom up: [Wayland](/how-it-works/wayland), the
   [renderer](/how-it-works/renderer), the [font engine](/how-it-works/font-engine),
-  [text and frames](/how-it-works/text-and-frames), then swala's [editor core](/how-it-works/editor-core) and the
-  [debug server](/how-it-works/debug-server).
+  [text and frames](/how-it-works/text-and-frames), and the [debug server](/how-it-works/debug-server). swala's
+  editor core and regex engine are on [swala's site](https://swala.forinda.org/).
