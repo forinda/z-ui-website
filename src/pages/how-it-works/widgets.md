@@ -1078,8 +1078,7 @@ try w.endDock(f, &v);
 - **Screen readers.** Each area is a `region` landmark (AT-SPI's landmark) named after the panel it shows, its tabs
   `tab`s controlling it; each divider is a `separator` with its size as a percent of the window.
 
-Dock areas move panels by their menu; a panel in a window of its own is
-[#232](https://github.com/forinda/z-ui/issues/232).
+Dock areas move panels by their menu.
 
 ### Dock layouts
 
@@ -1110,6 +1109,15 @@ try w.endDockLayout(f, &v);
   back: ids the app no longer has are dropped and their stacks go; text that isn't a layout is `error.Malformed`.
 - **Screen readers.** Each stack is a `tab_list` of `tab`s over a `tab_panel` named after the panel shown; each divider
   a `separator` with its place as a percent.
+- **Windows of their own.** A tab let go outside the window, or `.detach`, takes its panel out of the layout:
+  `layout.detached` names it for the app to open a window (`f.openWindow`) holding a layout of its own. The layout keeps
+  where it came from, and `dockBack(panel)` puts it there again: into the stack of a panel it was with, beside the
+  pane it was beside, else at the right. Let go outside the detached window, it can go back the same way; closing a
+  detached window, the app docks its panels back or closes them. `w.writeDockWindows` saves the main layout with each
+  detached window's layout and size, `(stack 0 a) (window 640 480 (stack 0 b))`; `w.parseDockWindows` reads them back.
+
+Not yet: on Wayland the new window isn't moved with the pointer while the button is held, as browsers do with tabs, and
+a tab can't be dropped onto another window's stacks; both need drags across windows.
 
 ## Preferences and the about dialog
 
