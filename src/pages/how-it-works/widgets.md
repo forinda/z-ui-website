@@ -132,8 +132,9 @@ The app keeps the text and its history, as with the text field; after changing t
 `history.clear()`.
 
 - **Menus:** a list of items in a popup, each with an optional shortcut shown at the right, a check mark, or a line
-  between groups. An item with `items` opens a submenu beside it, one level deep. Three ways to open one: a right click (`contextMenu`), a control showing one choice of several
-  (`dropdown`), and a row of titles (`menuBar`).
+  between groups. An item with `items` opens a submenu beside it, one level deep. Four ways to open one: a right click (`contextMenu`), a control showing one choice of several
+  (`dropdown`), a row of titles (`menuBar`), and the app itself (`popupMenu`: below an anchor while the app's `open`
+  is set, from a key or a command, its first item highlighted, the keys back to the owner as it closes).
 
 ```zig
 if (try w.menuBar(f, @src(), bar, &.{
