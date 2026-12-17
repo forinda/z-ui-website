@@ -271,6 +271,22 @@ order into the app for good, which is why styles and fields come first; patterns
 arrive. A pattern is untrusted: at most 256 bytes, and a letter zui doesn't know (eras, quarters, weeks), too many of
 one or a field the value lacks is `error.InvalidPattern`.
 
+**In the user's language.** `zui.cldr.datesFor(locale)` gives CLDR's names and patterns for the locale, to pass as
+`.names`: German writes "Mittwoch, 9. Dezember 2026", American English "December 9, 2026", Japanese "2026年12月9日",
+Russian "9 декабря 2026 г." and, standing alone, "декабрь 2026 г.". It holds 21 locales (ar, de, en, en_GB, es,
+fa, fr, he, hi, it, ja, ko, nl, pl, pt, ru, sv, sw, tr, uk, zh); others get zui's English.
+`zui.cldr.firstWeekday(locale)` is the day a territory's weeks start on, for a calendar's `first_weekday`. Relative
+times, ranges and durations stay English for now.
+
+```zig
+const names = zui.cldr.datesFor(locale);
+try zui.time.format(w, today, .{ .date = .long, .names = names });
+```
+
+**Numbers** go through `zui.number.format(w, value, opts, zui.cldr.numbersFor(locale))`: "1,234.5", "1.234,5",
+"1 234,5", Hindi's "12,34,567". Options set the fraction digits (rounded half to even, as ICU), grouping, a percent
+and a plus sign. Short numbers stay ungrouped where the language says so (Spanish and Polish write "1234").
+
 ## Relative time
 
 "5 minutes ago" is two problems: wording a count of a unit, and choosing the unit. `zui.time.relative` does both,
