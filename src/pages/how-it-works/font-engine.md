@@ -34,6 +34,8 @@ error, never a crash.
   ([below](#bold-and-italic)).
 - **Colour emoji:** CBDT/CBLC bitmap glyphs and COLRv0 layers, from the system's emoji font
   ([below](#colour-emoji)).
+- **Variable fonts:** any instance of a font's axes, weight, width, slant and the rest
+  ([below](#variable-fonts)).
 
 ## Finding system fonts
 
@@ -313,10 +315,37 @@ the whole emoji.
 size is read from its header and refused past 512 × 512 pixels before anything is decoded. The parsers are tested on
 every truncation and thousands of random byte changes.
 
+## Variable fonts
+
+A variable font is one file drawing a range of styles: Inter's weights from 100 to 900, Roboto Flex's widths. Its
+`fvar` table lists the axes, each with a range and a default; the outlines and metrics stored are the default's, with
+deltas saying how they move toward each end.
+
+`Font.instance` takes values in the axis's own units and gives a font drawn there:
+
+```zig
+const inter = try zui.Font.parse(data);
+const heavy = inter.instance(&.{.{ .tag = "wght".*, .value = 700 }});
+const id = try ui.glyphs.addFont(heavy);
+```
+
+Each value is clamped to its axis and normalized to -1..1 around the default, then bent by `avar`'s maps. From
+those coordinates every variation works out how much it applies (its region's peak, start and end on each axis),
+and its deltas, times that, are added to:
+
+- **outlines:** TrueType points through `gvar` (a point a variation doesn't name takes a delta inferred from its
+  neighbours along the contour); a composite's component offsets; CFF2 charstrings through `blend`;
+- **advances** through `HVAR`;
+- **line metrics** (ascender, descender, line gap, x-height, underline) through `MVAR`.
+
+An instance is a `Font` of its own sharing the file's bytes, registered in the glyph cache like any font, so its
+glyphs are cached apart from the default's. Axes not named stay at their default; an instance of an instance starts
+from the default again.
+
 ## Specs
 
 - [OpenType specification](https://learn.microsoft.com/typography/opentype/spec/): `cmap`, `glyf`, `CFF`, `CFF2`,
-  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`, `CBDT`, `CBLC`, `COLR`, `CPAL`; [script tags](https://learn.microsoft.com/typography/opentype/spec/scripttags)
+  `GPOS`, `GSUB`, `kern`, `name`, `OS/2`, `CBDT`, `CBLC`, `COLR`, `CPAL`, `fvar`, `avar`, `gvar`, `HVAR`, `MVAR`; [script tags](https://learn.microsoft.com/typography/opentype/spec/scripttags)
 - [UAX #24 Unicode Script Property](https://www.unicode.org/reports/tr24/)
 - [UTS #51 Unicode Emoji](https://www.unicode.org/reports/tr51/): presentation and emoji sequences
 - The Unicode Standard, [§9.2 Arabic and §9.3 Syriac](https://www.unicode.org/versions/latest/core-spec/chapter-9/)
@@ -341,8 +370,10 @@ every truncation and thousands of random byte changes.
 - No Unicode normalization: `e` then U+0301 is `é` only where the font's GSUB composes it (Inter does), else an e
   with a positioned acute. HarfBuzz composes it whenever the font has `é`.
 - A mark on a ligature goes on its last component (which component each mark followed isn't kept). Device tables and
-  font variations don't adjust positions. Fonts without GDEF glyph classes have no marks (HarfBuzz makes them up from
+  font variations don't adjust positions (GPOS device tables). Fonts without GDEF glyph classes have no marks (HarfBuzz makes them up from
   Unicode). Kerning reads the `kern` features' pairs only: kerning by context isn't applied.
+- Variable fonts: no `HVAR` side bearings, and fonts without `HVAR` keep their default advances (gvar's phantom
+  points aren't read); at most 16 axes can be set; `avar` version 2's variations aren't applied.
 - Each script's default language system only: there is no way yet to say the text's language (Turkish, Serbian),
   which picks a script's other language systems. Brackets pair up to 32 deep; deeper, the outermost are forgotten.
 - `text.width` and `text.draw` (no shaped run) kern with Latin's features and don't cut text by script.

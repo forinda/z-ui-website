@@ -24,7 +24,7 @@ milestone; stories with the label `later` have none yet. Editor work is planned 
 | zui v0.1.0 | zui usable for Linux apps, released as a Zig package: swala in its own repo, window controls, menus and dialogs, a multi-line text area, the API reviewed |
 | zui v0.2.0 | What swala v0.1.0 needs from zui: app id, shipped notices |
 | zui v0.4.0 | zui complete on Linux: desktop integration over D-Bus (portals, AT-SPI screen readers), several windows and native popups, actions, scripts beyond Latin, motion, styles and icons, the widgets productivity apps expect, every clipboard format, layout II, editing building blocks, a faster renderer. Heavy on purpose |
-| zui v1.0 | zui ships apps on Linux, Windows and macOS, stable: the Win32 and Cocoa backends (window controls, input, IME, fonts, screen readers), packaging for each, every `ponytail:` shortcut decided, the remaining font work (Indic shaping, COLRv1, variable fonts), an API kept stable from here |
+| zui v1.0 | zui ships apps on Linux, Windows and macOS, stable: the Win32 and Cocoa backends (window controls, input, IME, fonts, screen readers), packaging for each, every `ponytail:` shortcut decided, an API kept stable from here |
 
 M1 to M5 were swala's milestones while it shared this repository; M6 (cross-platform) became zui v1.0. swala's own
 plan lives in [forinda/swala](https://github.com/forinda/swala/milestones). Story ↔ milestone assignment lives on
@@ -168,7 +168,7 @@ Through D-Bus (our own client) and xdg-desktop-portal.
 ## E25 — Text for every script, richer fonts `area:text` `area:font`
 - Script runs (UAX #24); GPOS marks and cursive attachment; the Arabic shaper (zui v0.4.0)
 - Colour emoji (CBDT, COLRv0); bundled bold and italic; text contrast and light hinting (zui v0.4.0)
-- Indic and the Universal Shaping Engine; COLRv1; variable fonts (zui v1.0)
+- Variable fonts; Indic and the Universal Shaping Engine; COLRv1 (zui v0.10.0)
 
 ## E26 — Motion `area:core` `area:widgets` (zui v0.4.0)
 - Animated values (tween, spring, easing); reduced motion; transitions on existing widgets; spinner and progress ring
