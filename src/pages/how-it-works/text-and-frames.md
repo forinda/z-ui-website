@@ -323,6 +323,23 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
 - **Placed by hand:** what's sized only once it's built, such as an expander opening (its height animates), and
   what sits over another widget, such as a badge on a button.
 
+### Right to left
+
+`f.direction` is `.rtl` when the user's language is written right to left: `zui.locale.fromEnv` reads `LC_ALL`, then
+`LC_MESSAGES`, then `LANG` (`ar_EG.UTF-8`, `he`, `fa_IR`, `ur`, a script such as `sd_IN@arabic`), and `Ui.run` reads it
+once from the window's environment. An app sets `ui.direction` to choose itself, or `ui.locale` to name a language.
+
+A layout given `.direction = f.direction` is mirrored within its bounds once solved: rows run from the right, a
+`left` padding and `start` alignment are on the right, grid columns count from the right. The kit's widgets follow the
+frame on their own: a label's `start` is its right edge, a popup below or above its anchor lines up with the anchor's
+right edge and `.right` opens to the left (submenus too; native popups ask the compositor the same), a disclosure
+chevron points left, a navigation view's back button sits at the header's right. Icons that point a way take
+`.directional = true` (`icon`, and icon buttons' `Options`) to be mirrored; others aren't.
+
+```zig
+var l: zui.layout.Layout = .{ .arena = f.arena, .direction = f.direction };
+```
+
 ## Specs
 
 - [CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/) (wrap, `flex-grow`, `align-items: stretch`)
@@ -339,6 +356,9 @@ if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
   reordering yet.
 - No dictionary-based line breaks for Thai, Lao, Khmer and Myanmar. Wrapping is greedy, without hyphenation.
 - A wrapped line's text direction comes from that line, not from its whole paragraph.
+- Right to left: the desktop's language setting isn't read, only the environment. Left and Right aren't swapped in
+  focus groups, sliders and text fields' word moves; the kit's own widgets lay out their insides left to right except
+  labels, popups, chevrons and the navigation header.
 - Layout: only rows wrap (a wrapping column would need heights before widths; use a grid for two dimensions).
   Wrapped lines are packed at the start, with no `align-content`. Shrinking takes from the largest child first, not by
   weight. A percent of a `fit` parent is of the size its content gave it.
