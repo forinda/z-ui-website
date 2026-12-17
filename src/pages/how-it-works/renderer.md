@@ -22,7 +22,10 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
 - Glyphs from the [font engine](/how-it-works/font-engine), cached once rasterized.
 - Clipping, nested, its edges anti-aliased where they fall between pixels ([soft clip edges](#soft-clip-edges));
   groups drawn on a layer of their own and put back through a clip path at an opacity (SVG's
-  clip-path and group opacity).
+  clip-path and group opacity), through a luminance mask (SVG's mask: drawn first on a layer of its own) and
+  through filter effects: Gaussian blur, offset, flood, drop shadow, merge and composite, in linear light, over the
+  group's whole rectangle (on main for [zui v0.11.0](https://github.com/forinda/z-ui/milestone/15), not in a release
+  yet: [#450](https://github.com/forinda/z-ui/issues/450)).
 
 ## Highlights
 
@@ -213,6 +216,9 @@ Build the tables once when the settings change, not per frame; the change shows 
 - Clips are rectangles; a group's rectangle still rounds to whole pixels (its clip path is anti-aliased). Clip
   edges are mixed back once the clip pops, so a pixel where two edges of different clips meet is a step of rounding
   off the exact coverage. A group's layer is the size of its rectangle, allocated each time it is drawn.
+- A filter reads its whole layer (a blur reaches across bands), so a frame with a filter is drawn on one thread,
+  and a change inside a filtered group repaints all of it. Offsets move by whole pixels. A blur of σ 2 or more is
+  three box blurs, as the spec allows and browsers do.
 - A stroke is drawn as overlapping pieces, so pixels on the edge where a join meets its line are a little heavier in a
   translucent stroke. A path that would take over a million points (a curve scaled far past any screen, dashes too fine
   for their length) is left out.
