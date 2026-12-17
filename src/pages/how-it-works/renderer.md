@@ -220,7 +220,7 @@ Build the tables once when the settings change, not per frame; the change shows 
   within a pixel: a zoom changing the size every frame averages every frame, and an image is hashed every time it's
   drawn. The first average of an image runs on one thread. Images through a transform are never cached: shrunk past 2×
   each pixel averages its footprint's bounds in the image (a box, not the turned square), every frame, and a sliver of
-  the image touching none of a pixel's corners or its centre is left out. PNG, JPEG and GIF (animated too) are the image formats
+  the image touching none of a pixel's corners or its centre is left out. PNG, JPEG, GIF and WebP (animated too), BMP and ICO are the image formats
   decoded so far, and SVG the vector one.
 
 API: [zui reference](https://forinda.github.io/z-ui/).
