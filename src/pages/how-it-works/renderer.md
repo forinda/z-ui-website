@@ -25,7 +25,12 @@ list** of commands, and the renderer turns that list into pixels. A GPU renderer
   clip-path and group opacity), through a luminance mask (SVG's mask: drawn first on a layer of its own) and
   through filter effects: Gaussian blur, offset, flood, drop shadow, merge and composite, in linear light, over the
   group's whole rectangle (on main for [zui v0.11.0](https://github.com/forinda/z-ui/milestone/15), not in a release
-  yet: [#450](https://github.com/forinda/z-ui/issues/450)).
+  yet: [#450](https://github.com/forinda/z-ui/issues/450)). A group can also take an alpha mask and a blend mode
+  (multiply, screen, overlay, darken, lighten, color dodge and burn, hard and soft light, difference, exclusion, hue,
+  saturation, color, luminosity: PDF's and CSS's): the mode mixes the group with what is beneath it in plain sRGB
+  values, as PDF viewers and browsers do, and the result is then put back in linear light, so a translucent group
+  comes out a little lighter than in viewers that composite in sRGB
+  ([#451](https://github.com/forinda/z-ui/issues/451), not in a release yet).
 
 ## Highlights
 
