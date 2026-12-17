@@ -31,6 +31,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
 - **Pointer:** motion, buttons, scrolling (wheel and touchpad), and cursor shapes.
 - **Touch and gestures:** touchscreens tap, scroll and fling; touchpad swipes and pinches reach the app
   ([below](#touch-and-gestures)).
+- **Tablets and pens:** pressure, tilt and the eraser reach the app; a pen also works as a pointer
+  ([below](#tablets-and-pens)).
 - **Keyboard:** zui reads the compositor's XKB keymap itself, with layouts, Caps Lock, key repeat, dead keys and the
   Compose key.
 - **Clipboard:** copy and paste, in several formats at once: HTML with its plain text, images as PNG
@@ -211,6 +213,33 @@ for (f.events) |e| switch (e) {
 };
 ```
 
+## Tablets and pens
+
+A drawing tablet's tools come from [tablet-v2](https://wayland.app/protocols/tablet-v2): the pen, the eraser end,
+brushes, pencils, airbrushes. zui gathers each tool's events until the compositor's `frame`, then tells them as `pen`
+events, in this order: it came near the window (`enter`), touched (`down`), moved, a button, lifted (`up`), went
+away (`leave`). Each carries the tool's whole state at the end of the frame:
+
+- `pressure` and `distance`, 0 to 1;
+- `tilt_x` and `tilt_y`, in degrees from upright;
+- `rotation` about its own axis, in degrees;
+- `slider`, -1 to 1;
+- `down`, and for a `button` step which button (its evdev code) and whether it was pressed.
+
+Each `pen` event is followed by the pointer event it means: touching is the left button, the stylus's first button
+the right one, its second the middle one. So buttons, sliders and text fields work with a pen. A drawing app reads the
+`pen` events for the stroke:
+
+```zig
+for (f.events) |e| switch (e) {
+    .pen => |p| if (p.down) try stroke.append(gpa, .{ .x = p.x, .y = p.y, .width = 1 + 7 * p.pressure }),
+    else => {},
+};
+```
+
+Pads (a tablet's own buttons, rings and strips) are destroyed as they come; the tool's wheel isn't read, and the
+compositor picks the cursor a tool shows.
+
 ## Specs
 
 - [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell),
@@ -219,12 +248,14 @@ for (f.events) |e| switch (e) {
   [cursor-shape-v1](https://wayland.app/protocols/cursor-shape-v1), [text-input-v3](https://wayland.app/protocols/text-input-unstable-v3),
   [primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)
 - [pointer-gestures-unstable-v1](https://wayland.app/protocols/pointer-gestures-unstable-v1)
+- [tablet-v2](https://wayland.app/protocols/tablet-v2)
 - [XKB keymap format](https://xkbcommon.org/doc/current/keymap-text-format-v1.html)
 
 ## Limits
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
-- One seat, one pointer, one keyboard and one touchscreen, shared by the app's windows. No tablets or pens yet. On a
+- One seat, one pointer, one keyboard and one touchscreen, shared by the app's windows. At most 8 tablets and 16
+  tools; no tablet pads, tool wheels or tool cursors. On a
   touchscreen only the first finger acts: no long press (a right click), no two-finger pinch, and a drag scrolls
   rather than selects text. Touch frames, shapes and orientations are left out, and at most ten fingers are
   followed.
