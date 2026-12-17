@@ -377,7 +377,6 @@ from the default again.
 - Each script's default language system only: there is no way yet to say the text's language (Turkish, Serbian),
   which picks a script's other language systems. Brackets pair up to 32 deep; deeper, the outermost are forgotten.
 - `text.width` and `text.draw` (no shaped run) kern with Latin's features and don't cut text by script.
-- Variable CFF2 fonts draw their default instance only.
 - Colour emoji: COLRv1 glyphs (gradients, transforms) and Apple's `sbix` aren't drawn in colour; such fonts draw
   their outlines, if any. A COLR table's version 0 glyphs still are. Bitmap emoji are scaled from their strike, so
   above its size (109 px for Noto) they soften. A font's own glyph for a character and a variation selector (cmap
