@@ -2,10 +2,17 @@
 
 const std = @import("std");
 
+/// A description's limit, in characters: room for notes, steps and
+/// links.
+pub const max_description = 10_000;
+
 pub const Status = enum { todo, in_progress, done };
 pub const status_names = [_][]const u8{ "To do", "In progress", "Done" };
 pub const Priority = enum { low, medium, high };
 pub const priority_names = [_][]const u8{ "Low", "Medium", "High" };
+
+// ---------------------------------------------------------------------
+// The data: issues, and the file they're kept in.
 
 /// One issue.
 pub const Issue = struct {
@@ -39,7 +46,7 @@ pub const Store = struct {
     }
 
     /// `it` with its text copied into `gpa`.
-    fn dupe(gpa: std.mem.Allocator, it: Issue) !Issue {
+    pub fn dupe(gpa: std.mem.Allocator, it: Issue) !Issue {
         var out = it;
         out.title = try gpa.dupe(u8, it.title);
         errdefer gpa.free(out.title);

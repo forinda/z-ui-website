@@ -32,10 +32,14 @@ message under it, and the control named and described by them for screen readers
 
 An error shows once the field is left or the form sent, not while the first letters are typed.
 
+The fields sit in a view under the drawer's header, where the actions stay. In a short window they scroll (the
+wheel, the scrollbar), and a field the focus comes to is scrolled into view.
+
 ## Submitting
 
-`submit` runs every rule. When one fails, the first field to fix takes the focus and the save stops; when all pass,
-the issue is saved, `finish` ends the submit, and the drawer closes:
+The title is trimmed first, so the rules check what will be stored: " ab " is too short. `submit` then runs every
+rule. When one fails, the first field to fix takes the focus and the save stops; when all pass, the issue is saved,
+`finish` ends the submit, and the drawer closes:
 
 <<< @/code/tutorials/tasks/steps/03-validation/src/main.zig#submit
 

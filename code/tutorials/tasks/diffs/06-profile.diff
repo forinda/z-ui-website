@@ -31,7 +31,7 @@ diff --git src/main.zig src/main.zig
  
  const db = @import("store.zig");
  const Issue = db.Issue;
-@@ -39,7 +45,28 @@ const issues_name = db.issues_name;
+@@ -40,7 +46,28 @@ const max_description = db.max_description;
  const Text = std.ArrayList(u8);
  
  // ---------------------------------------------------------------------
@@ -61,7 +61,7 @@ diff --git src/main.zig src/main.zig
  
  /// An issue as its form edits it.
  pub const Draft = struct {
-@@ -135,13 +162,17 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
+@@ -137,8 +164,10 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
  pub const App = struct {
      gpa: std.mem.Allocator,
      io: std.Io,
@@ -71,32 +71,54 @@ diff --git src/main.zig src/main.zig
      data_dir: []const u8,
 +    config: zui.Settings,
      store: Store,
-     /// Why the issues file couldn't be read or saved; shown in a bar.
-     problem: ?[]const u8 = null,
-     problem_shown: bool = false,
+     /// What went wrong with the files; shown in a bar.
+     problem: ?Problem = null,
+@@ -149,7 +178,10 @@ pub const App = struct {
+     /// A file that didn't read and couldn't be kept aside: never
+     /// written over.
+     read_only: bool = false,
++    config_read_only: bool = false,
  
 +    profile: P,
 +    has_profile: bool,
      draft: D,
      /// The issue being edited: none, a new one, or one by its number.
      editing: union(enum) { none, new, issue: u32 } = .none,
-@@ -159,8 +190,13 @@ pub const App = struct {
-     deleted: ?Issue = null,
+@@ -168,16 +200,27 @@ pub const App = struct {
      undo_toast: u32 = 0,
  
--    /// Reads the issues from their directory.
+     /// What went wrong with the files.
+-    const Problem = enum { issues_unread, issues_unsaved, undo_failed };
++    const Problem = enum { config_unread, issues_unread, config_unsaved, issues_unsaved, undo_failed };
+ 
+-    /// Reads the issues from their directory. A file that doesn't read
+-    /// is kept aside (so saving doesn't overwrite what may be put right
+-    /// by hand) and the app starts without it; one that can't be kept
+-    /// aside is never written over.
 -    pub fn init(gpa: std.mem.Allocator, io: std.Io, data_dir: []const u8) !App {
-+    /// Reads the config and the issues from their directories.
++    /// Reads the config and the issues from their directories. A file
++    /// that doesn't read is kept aside (so saving doesn't overwrite
++    /// what may be put right by hand) and the app starts without it;
++    /// one that can't be kept aside is never written over.
 +    pub fn init(gpa: std.mem.Allocator, io: std.Io, config_dir: []const u8, data_dir: []const u8) !App {
+         var problem: ?Problem = null;
+         var kept_buf: [64]u8 = undefined;
+         var kept: ?[]const u8 = null;
++        var config_read_only = false;
 +        var config = zui.Settings.load(gpa, io, config_dir, config_name) catch |e| switch (e) {
 +            error.OutOfMemory => return error.OutOfMemory,
-+            else => try zui.Settings.init(gpa, io, config_dir, config_name),
++            else => broken: {
++                problem = .config_unread;
++                kept = db.keepAside(io, config_dir, config_name, &kept_buf) catch null;
++                config_read_only = kept == null;
++                break :broken try zui.Settings.init(gpa, io, config_dir, config_name);
++            },
 +        };
 +        errdefer config.deinit();
-         var problem: ?[]const u8 = null;
+         var read_only = false;
          var store = Store.load(gpa, io, data_dir) catch |e| switch (e) {
              error.OutOfMemory => return error.OutOfMemory,
-@@ -174,15 +210,30 @@ pub const App = struct {
+@@ -190,16 +233,32 @@ pub const App = struct {
          };
          errdefer store.deinit();
  
@@ -113,7 +135,7 @@ diff --git src/main.zig src/main.zig
 +        errdefer profile.deinit();
          const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules, .checks = &.{dueAfterCreated} });
  
-         return .{
+         var app: App = .{
              .gpa = gpa,
              .io = io,
 +            .config_dir = config_dir,
@@ -122,12 +144,24 @@ diff --git src/main.zig src/main.zig
              .store = store,
              .problem = problem,
              .problem_shown = problem != null,
+             .read_only = read_only,
++            .config_read_only = config_read_only,
 +            .profile = profile,
 +            .has_profile = config.getString("profile.key") != null,
              .draft = draft,
          };
-     }
-@@ -190,8 +241,16 @@ pub const App = struct {
+         if (kept) |k| {
+@@ -213,7 +272,9 @@ pub const App = struct {
+     pub fn problemText(app: *const App, buf: []u8) []const u8 {
+         const kept = app.kept_buf[0..app.kept_len];
+         return switch (app.problem orelse return "") {
++            .config_unread => if (app.config_read_only) "The settings couldn't be read, nor kept aside: they won't be saved over. Move " ++ config_name ++ " away and start again." else std.fmt.bufPrint(buf, "The settings couldn't be read. They were kept as {s}; starting afresh.", .{kept}) catch "The settings couldn't be read.",
+             .issues_unread => if (app.read_only) "The issues file couldn't be read, nor kept aside: nothing will be saved over it. Move " ++ issues_name ++ " away and start again." else std.fmt.bufPrint(buf, "The issues file couldn't be read. It was kept as {s}; starting empty.", .{kept}) catch "The issues file couldn't be read.",
++            .config_unsaved => "The settings couldn't be saved. Check the disk and try again.",
+             .issues_unsaved => "The issues couldn't be saved: nothing changed. Check the disk and try again.",
+             .undo_failed => "The issue couldn't be put back. Try Undo again.",
+         };
+@@ -232,8 +293,16 @@ pub const App = struct {
      pub fn deinit(app: *App) void {
          if (app.deleted) |*it| Store.free(app.gpa, it);
          app.draft.deinit();
@@ -141,24 +175,28 @@ diff --git src/main.zig src/main.zig
 +        return app.config.getString("profile.key") orelse "";
      }
 +
-     /// Saves the issues; a failure shows in the bar, the issues kept.
-     fn persist(app: *App) void {
-         app.store.save(app.io, app.data_dir) catch {
-@@ -201,6 +260,13 @@ pub const App = struct {
-         };
+     /// Saves the issues; false (and a warning) when they couldn't be:
+     /// the caller puts back what the file still holds.
+     fn persist(app: *App) bool {
+@@ -246,6 +315,17 @@ pub const App = struct {
+         return true;
      }
  
-+    fn saveConfig(app: *App) void {
++    /// Saves the settings; false (and a warning) when they couldn't be.
++    fn saveConfig(app: *App) bool {
++        if (app.config_read_only) return false;
 +        app.config.save() catch {
-+            app.problem = "The settings couldn't be saved.";
-+            app.problem_shown = true;
++            app.report(.config_unsaved);
++            return false;
 +        };
++        app.settle(.config_unsaved);
++        return true;
 +    }
 +
      pub fn build(app: *App, f: *zui.Ui.Frame) !void {
          f.title = "Tasks";
          // Roomier than zui's dense default, as web apps are: every
-@@ -209,6 +275,7 @@ pub const App = struct {
+@@ -254,6 +334,7 @@ pub const App = struct {
          defer f.popTheme();
          // zui draws only what's built: the window's background first.
          try f.add(.{ .rect = .{ .rect = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
@@ -166,24 +204,24 @@ diff --git src/main.zig src/main.zig
  
          const actions = [_]zui.Action{
              .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
-@@ -227,6 +294,7 @@ pub const App = struct {
-         const pad = @round(f.theme.spacing.xl * s);
-         const gap = @round(f.theme.spacing.sm * s);
-         const h = controlH(f);
-+
-         // A problem with the files: a bar over the rest.
-         var area = f.content;
-         if (app.problem) |msg| {
-@@ -280,7 +348,7 @@ pub const App = struct {
+@@ -322,6 +403,7 @@ pub const App = struct {
+ 
      /// The form's drawer, in logical pixels.
      const drawer_w = 420;
++
+     /// A problem with the files: a bar at the top of `area`. The rest.
+     fn problemBar(app: *App, f: *zui.Ui.Frame, area: Rect) !Rect {
+         if (app.problem == null) return area;
+@@ -332,7 +414,7 @@ pub const App = struct {
+         return .{ .x = area.x, .y = area.y + bar.height, .w = area.w, .h = @max(0, area.h - bar.height) };
+     }
  
 -    /// The sidebar: the app's mark and its pages.
 +    /// The sidebar: the app's mark, its pages, and who's using it.
      fn sidebar(app: *App, f: *zui.Ui.Frame, rect: Rect, open: usize) !void {
          const w = zui.widgets;
          const L = zui.layout;
-@@ -290,12 +358,20 @@ pub const App = struct {
+@@ -342,12 +424,20 @@ pub const App = struct {
          try f.add(.{ .rect = .{ .rect = rect, .color = c.surface } });
          try f.add(.{ .rect = .{ .rect = .{ .x = rect.x + rect.w - @max(1, @round(s)), .y = rect.y, .w = @max(1, @round(s)), .h = rect.h }, .color = c.border.fade(0.5) } });
  
@@ -204,7 +242,7 @@ diff --git src/main.zig src/main.zig
          l.solve(rect);
  
          try logo(f, l.rect(mark));
-@@ -314,6 +390,98 @@ pub const App = struct {
+@@ -366,6 +456,104 @@ pub const App = struct {
              if (row.index == 0) try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, try std.fmt.allocPrint(f.arena, "{d}", .{open}), .{ .role = .caption, .@"align" = .end });
          }
          _ = try list.end();
@@ -212,13 +250,16 @@ diff --git src/main.zig src/main.zig
 +        // Who's using it: initials on an accent disc.
 +        const a = l.rect(avatar);
 +        try f.add(.{ .rect = .{ .rect = a, .color = c.accent, .radius = .all(a.w / 2) } });
-+        var initials: [2]u8 = undefined;
++        // Each word's first character, whole (É, not half of it).
++        var initials: [8]u8 = undefined;
 +        var n: usize = 0;
 +        var words = std.mem.tokenizeScalar(u8, name, ' ');
-+        while (words.next()) |word| if (n < 2) {
-+            initials[n] = std.ascii.toUpper(word[0]);
-+            n += 1;
-+        };
++        for (0..2) |_| {
++            const word = words.next() orelse break;
++            const len = @min(word.len, std.unicode.utf8ByteSequenceLength(word[0]) catch 1);
++            const cp = std.unicode.utf8Decode(word[0..len]) catch continue;
++            n += std.unicode.utf8Encode(zui.text.case.upper(cp), initials[n..]) catch 0;
++        }
 +        try w.label(f, a, initials[0..n], .{ .role = .caption, .color = c.on_accent, .weight = .semibold, .@"align" = .center });
 +        try w.label(f, l.rect(who_name), name, .{ .weight = .semibold });
 +        try w.label(f, l.rect(who_email), email, .{ .role = .caption });
@@ -235,6 +276,7 @@ diff --git src/main.zig src/main.zig
 +        const pad = @round(f.theme.spacing.xl * s);
 +        const width = @round(420 * s);
 +        const intro = "Set up your profile to start. Your key numbers your issues: ZUI-1, ZUI-2 and on.";
++        const area = try app.problemBar(f, f.content);
 +        var l: L.Layout = .init(f.arena);
 +        const page = try l.node(.none, .{ .dir = .column, .width = .grow, .height = .grow, .main_align = .center, .cross_align = .center, .padding = .all(pad), .gap = @round(f.theme.spacing.lg * s) });
 +        const mark = try l.node(page, .{ .width = .fixed(@round(72 * s)), .height = .fixed(@round(72 * s)) });
@@ -242,7 +284,7 @@ diff --git src/main.zig src/main.zig
 +        const text = try l.node(page, .{ .width = .fixed(width), .content = try w.labelContent(f, intro, .{ .wrap = true, .color = f.theme.colors.text_muted }) });
 +        const box = try l.node(page, .{ .width = .fixed(width), .height = .fixed(profileHeight(f) + 3 * pad), .padding = .all(pad) });
 +        const fields = try l.node(box, .{ .width = .grow, .height = .grow });
-+        l.solve(f.content);
++        l.solve(area);
 +        try logo(f, l.rect(mark));
 +        try w.label(f, l.rect(title), "Welcome to Tasks", .{ .role = .title, .@"align" = .center });
 +        try w.label(f, l.rect(text), intro, .{ .wrap = true, .@"align" = .center, .color = f.theme.colors.text_muted });
@@ -295,15 +337,17 @@ diff --git src/main.zig src/main.zig
 +        try app.config.setString("profile.name", std.mem.trim(u8, v.name.items, " "));
 +        try app.config.setString("profile.email", std.mem.trim(u8, v.email.items, " "));
 +        try app.config.setString("profile.key", v.key.items);
-+        app.saveConfig();
++        const saved = app.saveConfig();
 +        app.profile.finish();
++        // Not saved: the values stay to try again, the bar says why.
++        if (!saved) return false;
 +        try app.profile.reset(v.*); // saved: nothing changed since
 +        _ = app.toasts.show("Profile saved", .{});
 +        return true;
      }
  
      // -- The issues. ----------------------------------------------------
-@@ -381,7 +549,7 @@ pub const App = struct {
+@@ -439,7 +627,7 @@ pub const App = struct {
              const lx = r.x + pad;
              const lw = @max(0, rx - lx - pad);
              const key_w = @round(64 * s);
@@ -312,7 +356,7 @@ diff --git src/main.zig src/main.zig
              try w.label(f, .{ .x = lx + key_w, .y = top, .w = @max(0, lw - key_w), .h = line }, it.title, .{ .weight = .semibold });
              const first = std.mem.sliceTo(it.description, '\n');
              if (first.len > 0) try w.label(f, .{ .x = lx + key_w, .y = top + line, .w = @max(0, lw - key_w), .h = line }, first, .{ .role = .caption, .color = muted });
-@@ -442,7 +610,7 @@ pub const App = struct {
+@@ -502,7 +690,7 @@ pub const App = struct {
          const gap = @round(f.theme.spacing.md * s);
          const pad = @round(f.theme.spacing.xl * s);
          const heading = switch (app.editing) {
@@ -320,8 +364,8 @@ diff --git src/main.zig src/main.zig
 +            .issue => |n| try std.fmt.allocPrint(f.arena, "Edit {s}-{d}", .{ app.key(), n }),
              else => "New Issue",
          };
-         const ctl = try w.fixedContent(f, 0, h);
-@@ -557,7 +725,7 @@ pub const App = struct {
+         // Ctrl+S from a field: as Save's click would, it leaves the
+@@ -675,7 +863,7 @@ pub const App = struct {
          // Saved: the drawer closes, the toast says so.
          app.editing = .none;
          var buf: [64]u8 = undefined;
@@ -329,17 +373,17 @@ diff --git src/main.zig src/main.zig
 +        _ = app.toasts.show(std.fmt.bufPrint(&buf, "Saved {s}-{d}", .{ app.key(), number }) catch "Saved", .{});
      }
  
-     /// Deletes the issue being edited; a toast offers Undo.
-@@ -572,7 +740,7 @@ pub const App = struct {
+     /// Deletes the issue being edited; a toast offers Undo (the latest
+@@ -696,7 +884,7 @@ pub const App = struct {
+         app.deleted = it;
          app.editing = .none;
-         app.persist();
          var buf: [64]u8 = undefined;
 -        app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted #{d}", .{n}) catch "Deleted", .{ .action = "Undo" });
 +        app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted {s}-{d}", .{ app.key(), n }) catch "Deleted", .{ .action = "Undo" });
      }
  
-     fn undoDelete(app: *App) !void {
-@@ -595,7 +763,7 @@ pub fn main(init: std.process.Init) !void {
+     /// Puts the issue last deleted back. One that couldn't be (no
+@@ -739,7 +927,7 @@ pub fn main(init: std.process.Init) !void {
  
      var dirs = try zui.paths.dirs(gpa, init.environ_map, app_id);
      defer dirs.deinit(gpa);
@@ -347,8 +391,8 @@ diff --git src/main.zig src/main.zig
 +    var app = try App.init(gpa, io, dirs.config, dirs.data);
      defer app.deinit();
  
-     var ui = zui.Ui.init(gpa);
-@@ -620,11 +788,13 @@ const testing = std.testing;
+     var sans: zui.fonts.Sans = undefined;
+@@ -762,11 +950,13 @@ const testing = std.testing;
  const Headless = zui.headless.Window;
  const Finder = zui.testing.Finder;
  
@@ -363,7 +407,7 @@ diff --git src/main.zig src/main.zig
      data_len: usize = 0,
      ui: zui.Ui,
      sans: zui.fonts.Sans = undefined,
-@@ -636,13 +806,22 @@ const Harness = struct {
+@@ -780,13 +970,22 @@ const Harness = struct {
      /// 9 December 2026 at noon, UTC: the wall clock in every step.
      const noon: i96 = (@as(i96, 20796) * std.time.s_per_day + 12 * std.time.s_per_hour) * std.time.ns_per_s;
  
@@ -388,7 +432,7 @@ diff --git src/main.zig src/main.zig
          return h;
      }
  
-@@ -654,6 +833,9 @@ const Harness = struct {
+@@ -798,6 +997,9 @@ const Harness = struct {
          testing.allocator.destroy(h);
      }
  
@@ -398,7 +442,7 @@ diff --git src/main.zig src/main.zig
      fn dataDir(h: *const Harness) []const u8 {
          return h.data_dir[0..h.data_len];
      }
-@@ -713,9 +895,44 @@ const Harness = struct {
+@@ -857,9 +1059,44 @@ const Harness = struct {
          return true;
      }
  };
@@ -445,7 +489,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try testing.expect(h.has(.{ .role = .label, .label_contains = "No issues yet" }));
-@@ -743,7 +960,7 @@ test "an issue is checked, saved, numbered, and there at the next launch" {
+@@ -887,7 +1124,7 @@ test "an issue is checked, saved, numbered, and there at the next launch" {
      try testing.expectEqual(1, it.number);
      try testing.expectEqualStrings("Write the tutorial", it.title);
      try testing.expectEqualStrings("2026-12-10", it.due);
@@ -454,7 +498,7 @@ diff --git src/main.zig src/main.zig
  
      var audit = try zui.testing.audit(testing.allocator, .fromUi(&h.ui, h.w.?.bitmap()));
      defer audit.deinit();
-@@ -758,14 +975,17 @@ test "an issue is checked, saved, numbered, and there at the next launch" {
+@@ -902,14 +1139,17 @@ test "an issue is checked, saved, numbered, and there at the next launch" {
      try testing.expectEqualStrings("Write the tutorial", again.issues.items[0].title);
      try testing.expectEqual(2, again.next_number);
  }
@@ -473,7 +517,7 @@ diff --git src/main.zig src/main.zig
      defer app.deinit();
      try testing.expect(app.problem != null);
      try testing.expectEqual(0, app.store.issues.items.len);
-@@ -774,8 +994,8 @@ test "a damaged issues file is kept aside, not overwritten, and the app starts e
+@@ -918,8 +1158,8 @@ test "a damaged issues file is kept aside, not overwritten, and the app starts e
      try testing.expectEqualStrings("{ not json", kept);
  }
  
@@ -484,7 +528,7 @@ diff --git src/main.zig src/main.zig
  fn twoIssues(h: *Harness) !void {
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -790,12 +1010,12 @@ fn twoIssues(h: *Harness) !void {
+@@ -934,12 +1174,12 @@ fn twoIssues(h: *Harness) !void {
  }
  
  test "a title too short is refused; an issue edited keeps its number and when it was made" {
@@ -499,7 +543,7 @@ diff --git src/main.zig src/main.zig
      try testing.expect(h.app.editing == .issue and h.app.editing.issue == 1);
      {
          // The row clicked is selected and focused: its text still reads.
-@@ -826,10 +1046,10 @@ test "a title too short is refused; an issue edited keeps its number and when it
+@@ -970,10 +1210,10 @@ test "a title too short is refused; an issue edited keeps its number and when it
  }
  
  test "a deleted issue comes back with Undo, and both are saved" {
@@ -512,30 +556,206 @@ diff --git src/main.zig src/main.zig
      try h.click(.{ .role = .button, .label = "Delete" });
      try testing.expect(h.app.store.find(1) == null);
      {
+@@ -995,16 +1235,33 @@ fn tmpPath(buf: []u8, tmp: *const testing.TmpDir, sub: []const u8) ![]const u8 {
+     return std.fmt.bufPrint(buf, ".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, sub });
+ }
+ 
++test "a damaged config is kept aside too, never written over" {
++    var tmp = testing.tmpDir(.{});
++    defer tmp.cleanup();
++    try tmp.dir.createDirPath(testing.io, "config");
++    try tmp.dir.writeFile(testing.io, .{ .sub_path = "config/" ++ config_name, .data = "= not settings" });
++    var b1: [256]u8 = undefined;
++    var b2: [256]u8 = undefined;
++    var app = try App.init(testing.allocator, testing.io, try tmpPath(&b1, &tmp, "config"), try tmpPath(&b2, &tmp, "data"));
++    defer app.deinit();
++    try testing.expect(app.problem != null);
++    const kept = try tmp.dir.readFileAlloc(testing.io, "config/" ++ config_name ++ ".broken", testing.allocator, .limited(100));
++    defer testing.allocator.free(kept);
++    try testing.expectEqualStrings("= not settings", kept);
++}
++
+ test "a second damaged file is kept beside the first, and one that can't be kept aside is never written over" {
+     var tmp = testing.tmpDir(.{});
+     defer tmp.cleanup();
+     try tmp.dir.createDirPath(testing.io, "data");
+     try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name ++ ".broken", .data = "first" });
+     try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "second" });
++    var b1: [256]u8 = undefined;
+     var b2: [256]u8 = undefined;
++    const config = try tmpPath(&b1, &tmp, "config");
+     const data = try tmpPath(&b2, &tmp, "data");
+     {
+-        var app = try App.init(testing.allocator, testing.io, data);
++        var app = try App.init(testing.allocator, testing.io, config, data);
+         defer app.deinit();
+         var pb: [256]u8 = undefined;
+         try testing.expect(std.mem.indexOf(u8, app.problemText(&pb), issues_name ++ ".broken-2") != null);
+@@ -1024,7 +1281,7 @@ test "a second damaged file is kept beside the first, and one that can't be kept
+         try tmp.dir.writeFile(testing.io, .{ .sub_path = try std.fmt.bufPrint(&nb, "data/" ++ issues_name ++ ".broken-{d}", .{k}), .data = "x" });
+     }
+     try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "third" });
+-    var app = try App.init(testing.allocator, testing.io, data);
++    var app = try App.init(testing.allocator, testing.io, config, data);
+     defer app.deinit();
+     try testing.expect(app.read_only);
+     try testing.expect(!app.persist());
+@@ -1034,7 +1291,7 @@ test "a second damaged file is kept beside the first, and one that can't be kept
+ }
+ 
+ test "a save that fails keeps the form open, takes no number, and the warning goes once it works" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     try h.run();
+     // A file where the data directory goes: nothing can be saved.
+@@ -1056,7 +1313,7 @@ test "a save that fails keeps the form open, takes no number, and the warning go
+ }
+ 
+ test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     try h.run();
+     try h.press(.n, .{ .ctrl = true });
+@@ -1072,7 +1329,7 @@ test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+ }
+ 
+ test "every field of the form is in reach at 800 by 600" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     h.size = .{ 800, 600 };
+     try h.run();
+@@ -1087,8 +1344,34 @@ test "every field of the form is in reach at 800 by 600" {
+     try testing.expect(due.bounds.y + due.bounds.h <= 600);
+ }
+ 
++test "initials are whole characters" {
++    const h = try Harness.create(true);
++    defer h.destroy();
++    try h.app.config.setString("profile.name", "élodie ünal");
++    try h.run();
++    try testing.expect(h.has(.{ .role = .label, .label = "ÉÜ" }));
++}
++
++test "a profile that can't be saved says so and stays to try again" {
++    const h = try Harness.create(false);
++    defer h.destroy();
++    try h.run();
++    try std.Io.Dir.cwd().writeFile(testing.io, .{ .sub_path = h.configDir(), .data = "" });
++    try h.fill(.{ .role = .text_input, .label = "Name" }, "Ada Lovelace");
++    try h.fill(.{ .role = .text_input, .label = "Email" }, "ada@example.org");
++    try h.fill(.{ .role = .text_input, .label = "Key" }, "ZUI");
++    try h.click(.{ .role = .button, .label = "Get Started" });
++    try testing.expect(!h.app.has_profile);
++    try testing.expect(h.has(.{ .role = .alert, .label_contains = "settings couldn't be saved" }));
++    try testing.expectEqualStrings("Ada Lovelace", h.app.profile.values.name.items);
++
++    try std.Io.Dir.cwd().deleteFile(testing.io, h.configDir());
++    try h.click(.{ .role = .button, .label = "Get Started" });
++    try testing.expect(h.app.has_profile);
++}
++
+ test "a card due tomorrow turns late at midnight" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     const ten_days_ago = @divFloor(Harness.noon, std.time.ns_per_s) - 10 * std.time.s_per_day;
+     try h.app.store.put(.{ .number = 1, .title = "Soon", .due = "2026-12-10", .created = @intCast(ten_days_ago), .updated = @intCast(ten_days_ago) });
+@@ -1099,7 +1382,7 @@ test "a card due tomorrow turns late at midnight" {
+ }
+ 
+ test "an issue made late in the evening keeps its day when edited" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     var env: std.process.Environ.Map = .init(testing.allocator);
+     defer env.deinit();
+@@ -1114,14 +1397,14 @@ test "an issue made late in the evening keeps its day when edited" {
+     try h.press(.enter, .{});
+     try h.press(.s, .{ .ctrl = true });
+     try testing.expectEqual(1, h.app.store.issues.items.len);
+-    try h.click(.{ .role = .label, .label = "#1" });
++    try h.click(.{ .role = .label, .label = "ZUI-1" });
+     try h.fill(.{ .role = .text_input, .label = "Title" }, "Late one, edited");
+     try h.press(.s, .{ .ctrl = true });
+     try testing.expectEqualStrings("Late one, edited", h.app.store.issues.items[0].title);
+ }
+ 
+ test "a title past its limit in characters is refused, not cut" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     try h.run();
+     try h.press(.n, .{ .ctrl = true });
+@@ -1136,7 +1419,7 @@ test "a title past its limit in characters is refused, not cut" {
+ }
+ 
+ test "Ctrl+S takes the date typed, or refuses it, without Enter" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     try h.run();
+     try h.press(.n, .{ .ctrl = true });
+@@ -1151,7 +1434,7 @@ test "Ctrl+S takes the date typed, or refuses it, without Enter" {
+ }
+ 
+ test "a new issue saved after midnight is checked against the day it's saved" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     h.wall = Harness.noon + (11 * std.time.s_per_hour + 59 * std.time.s_per_min) * std.time.ns_per_s;
+     try h.run();
+@@ -1166,7 +1449,7 @@ test "a new issue saved after midnight is checked against the day it's saved" {
+ }
+ 
+ test "a title is checked as it will be saved, spaces trimmed" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     try h.run();
+     try h.press(.n, .{ .ctrl = true });
+@@ -1180,12 +1463,12 @@ test "a title is checked as it will be saved, spaces trimmed" {
+ }
+ 
+ test "only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     try twoIssues(h);
+-    try h.click(.{ .role = .label, .label = "#1" });
++    try h.click(.{ .role = .label, .label = "ZUI-1" });
+     try h.click(.{ .role = .button, .label = "Delete" });
+-    try h.click(.{ .role = .label, .label = "#2" });
++    try h.click(.{ .role = .label, .label = "ZUI-2" });
+     try h.click(.{ .role = .button, .label = "Delete" });
+     try testing.expectEqual(1, try h.count(.{ .role = .button, .label = "Undo" }));
+ 
 diff --git src/store.zig src/store.zig
 --- src/store.zig
 +++ src/store.zig
-@@ -65,6 +65,7 @@ pub const Store = struct {
+@@ -73,6 +73,7 @@ pub const Store = struct {
          out.due = try gpa.dupe(u8, it.due);
          return out;
      }
 +
      /// The issues in `dir`/`issues_name`: none when there's no file.
-     /// A file that doesn't read is `error.Malformed`.
-     pub fn load(gpa: std.mem.Allocator, io: std.Io, dir: []const u8) !Store {
-@@ -96,6 +97,7 @@ pub const Store = struct {
+     /// A file that doesn't read, or names an issue twice, is
+     /// `error.Malformed`.
+@@ -109,6 +110,7 @@ pub const Store = struct {
          s.next_number = @max(s.next_number, parsed.value.next_number);
          return s;
      }
 +
      /// Writes the issues to `dir`/`issues_name`: a new file, synced, then
      /// renamed over the old one, so a crash leaves one or the other.
-     pub fn save(s: *const Store, io: std.Io, dir: []const u8) !void {
-@@ -129,6 +131,7 @@ pub const Store = struct {
+     /// More than `load` reads back is `error.TooLarge`, the file left.
+@@ -160,6 +162,7 @@ pub const Store = struct {
          }
      }
  };
 +
- /// Renames a file that doesn't read to `issues.json.broken`.
- pub fn keepAside(io: std.Io, dir: []const u8) !void {
-     var d = try std.Io.Dir.cwd().openDir(io, dir, .{});
+ /// How many files that didn't read are kept, each under a name of its
+ /// own: `issues.json.broken`, then `.broken-2`...
+ pub const max_kept_aside = 9;

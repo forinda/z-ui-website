@@ -91,7 +91,6 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
 pub const App = struct {
     gpa: std.mem.Allocator,
     store: Store,
-
     // #region state
     /// The issue being edited: none, a new one, or one by its number.
     editing: union(enum) { none, new, issue: u32 } = .none,
@@ -100,8 +99,8 @@ pub const App = struct {
     status: Status = .todo,
     // #endregion state
 
-    /// The issue row selected in the list.
-    selected: usize = 0,
+    /// The issue selected in the list, by number (0: none).
+    selected: u32 = 0,
     /// The sidebar's selected page.
     nav: usize = 0,
 
@@ -137,11 +136,14 @@ pub const App = struct {
             .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none },
         };
         var save_now = false;
+        var new_now = false;
         for (try zui.action.dispatch(f, &actions)) |i| switch (i) {
-            0 => try app.startNew(),
+            0 => new_now = true,
             1 => save_now = true,
             else => {},
         };
+        // Saved first: a new draft replaces this one only once it is.
+        if (new_now and !save_now) try app.startNew();
 
         const w = zui.widgets;
         const L = zui.layout;
@@ -187,6 +189,7 @@ pub const App = struct {
             try app.issueForm(f, .{ .x = r.x, .y = r.y, .w = @round(drawer_w * s), .h = r.h }, save_now);
             try f.add(.pop_clip);
         }
+        if (new_now and save_now and app.editing == .none) try app.startNew();
 
         if (try w.toasts(f, @src(), &app.toasts)) |id| if (id == app.undo_toast) try app.undoDelete();
     }
@@ -253,10 +256,14 @@ pub const App = struct {
         const s = f.scale;
         const rows = try app.newestFirst(f.arena);
         if (rows.len == 0) return app.empty(f, rect);
-        app.selected = @min(app.selected, rows.len - 1);
+        // The selected issue's row; none when it isn't shown.
+        const shown = for (rows, 0..) |k, i| {
+            if (app.store.issues.items[k].number == app.selected) break i;
+        } else null;
+        var index = shown orelse 0;
         const pad = @round(f.theme.spacing.lg * s);
         const line = @round(f.theme.text.body * s * 1.5);
-        var list = try w.beginList(f, @src(), rect, rows.len, &app.selected, .{ .label = "Issues", .row_h = 76 });
+        var list = try w.beginList(f, @src(), rect, rows.len, &index, .{ .label = "Issues", .row_h = 76, .none_selected = shown == null });
         while (try list.next()) |row| {
             const it = app.store.issues.items[rows[row.index]];
             const r = row.inner();
@@ -279,6 +286,7 @@ pub const App = struct {
             try w.label(f, .{ .x = lx + key_w, .y = top, .w = @max(0, lw - key_w), .h = line }, it.title, .{ .weight = .semibold });
         }
         const res = try list.end();
+        if (shown != null or index != 0) app.selected = app.store.issues.items[rows[@min(index, rows.len - 1)]].number;
         if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(app.store.issues.items[rows[k]].number);
     }
     // #endregion list
@@ -316,6 +324,7 @@ pub const App = struct {
     fn openIssue(app: *App, number: u32) !void {
         const k = app.store.find(number) orelse return;
         const it = app.store.issues.items[k];
+        app.selected = number;
         app.title.clearRetainingCapacity();
         try app.title.appendSlice(app.gpa, it.title);
         app.status = it.status;
@@ -404,35 +413,44 @@ pub const App = struct {
     }
     // #endregion save
 
-    /// Deletes the issue being edited; a toast offers Undo.
+    /// Deletes the issue being edited; a toast offers Undo (the latest
+    /// delete's only).
     fn deleteIssue(app: *App) !void {
         const n = switch (app.editing) {
             .issue => |n| n,
             else => return,
         };
         const k = app.store.find(n) orelse return;
+        const it = app.store.issues.orderedRemove(k);
         if (app.deleted) |*old| Store.free(app.gpa, old);
-        app.deleted = app.store.issues.orderedRemove(k);
+        app.toasts.dismiss(app.undo_toast);
+        app.deleted = it;
         app.editing = .none;
         var buf: [64]u8 = undefined;
         app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted #{d}", .{n}) catch "Deleted", .{ .action = "Undo" });
     }
 
+    /// Puts the issue last deleted back. One that couldn't be (no
+    /// memory) is kept, Undo offered again.
     fn undoDelete(app: *App) !void {
-        var it = app.deleted orelse return;
+        const it = app.deleted orelse return;
+        app.store.put(it) catch {
+            app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
+            return;
+        };
+        Store.free(app.gpa, &app.deleted.?);
         app.deleted = null;
-        defer Store.free(app.gpa, &it);
-        try app.store.put(it);
     }
 };
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
-    var app: App = .init(gpa);
-    defer app.deinit();
 
     var ui = zui.Ui.init(gpa);
     defer ui.deinit();
+    var app: App = .init(gpa);
+    defer app.deinit();
+
     var sans: zui.fonts.Sans = undefined;
     try sans.init(&ui);
 
@@ -461,6 +479,8 @@ const Harness = struct {
     sans: zui.fonts.Sans = undefined,
     app: App = undefined,
     w: ?Headless = null,
+    /// Each step's window's size.
+    size: [2]i32 = .{ 1280, 800 },
 
     fn create() !*Harness {
         const h = try testing.allocator.create(Harness);
@@ -481,7 +501,7 @@ const Harness = struct {
     /// A fresh window for the next step's input.
     fn window(h: *Harness) !*Headless {
         if (h.w) |*w| w.close();
-        h.w = try .open(testing.allocator, 1280, 800, 1);
+        h.w = try .open(testing.allocator, h.size[0], h.size[1], 1);
         return &h.w.?;
     }
 
@@ -616,6 +636,57 @@ test "a deleted issue comes back with Undo" {
     try testing.expectEqualStrings("Write the tutorial", back.title);
     // Numbers aren't given again: the next is still 3.
     try testing.expectEqual(3, h.app.store.next_number);
+}
+
+test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+    const h = try Harness.create();
+    defer h.destroy();
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
+    const w = try h.window();
+    zui.testing.press(w, .s, .{ .ctrl = true });
+    zui.testing.press(w, .n, .{ .ctrl = true });
+    try h.run();
+    try testing.expectEqual(1, h.app.store.issues.items.len);
+    try testing.expectEqualStrings("Write the tutorial", h.app.store.issues.items[0].title);
+    try testing.expect(h.app.editing == .new);
+    try testing.expectEqual(0, h.app.title.items.len);
+}
+
+test "every field of the form is in reach at 800 by 600" {
+    const h = try Harness.create();
+    defer h.destroy();
+    h.size = .{ 800, 600 };
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    // Below the drawer's fold: the focus (Tab, a screen reader) brings
+    // it into view.
+    zui.testing.focus(&h.ui, try h.one(.{ .role = .combobox, .label = "Status" }));
+    _ = try h.window();
+    try h.run();
+    const last = try h.one(.{ .role = .combobox, .label = "Status" });
+    try testing.expect(!last.state.clipped);
+    try testing.expect(last.bounds.y + last.bounds.h <= 600);
+}
+
+test "only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {
+    const h = try Harness.create();
+    defer h.destroy();
+    try twoIssues(h);
+    try h.click(.{ .role = .label, .label = "#1" });
+    try h.click(.{ .role = .button, .label = "Delete" });
+    try h.click(.{ .role = .label, .label = "#2" });
+    try h.click(.{ .role = .button, .label = "Delete" });
+    try testing.expectEqual(1, try h.count(.{ .role = .button, .label = "Undo" }));
+
+    var failing: testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
+    h.app.store.gpa = failing.allocator();
+    try h.app.undoDelete();
+    h.app.store.gpa = testing.allocator;
+    try testing.expect(h.app.deleted != null);
+    try h.app.undoDelete();
+    try testing.expect(h.app.store.find(2) != null);
 }
 
 test {

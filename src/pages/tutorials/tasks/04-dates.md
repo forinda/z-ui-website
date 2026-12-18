@@ -19,7 +19,9 @@ Alt+Down. The form keeps the date as ISO 8601 text, so its rules and checks see 
 
 <<< @/code/tutorials/tasks/steps/04-dates/src/main.zig#date-field
 
-The `due` rule is `.date(null, null)`: when anything is there, it must be a real date.
+The `due` rule is `.date(null, null)`: when anything is there, it must be a real date. The widget takes what's
+typed on Enter or when the focus leaves it, so Ctrl+S first clears the focus (`f.focus(.none)`), as clicking Save
+would: a date typed and saved at once is taken, or refused.
 
 ## A check across fields
 
@@ -28,10 +30,13 @@ whole form that names the field at fault:
 
 <<< @/code/tutorials/tasks/steps/04-dates/src/main.zig#check
 
+The day it's checked against is the local day: a new issue's is set when it's saved (a form opened before midnight
+and saved after is made the next day), an edited one's from when it was made, in the same zone (`dayOf`).
+
 ## Times on the cards
 
 Under the status pill a card shows "Due 18 Dec 2026", in red once it has passed; under the priority, a `timeLabel`
-of when it was last updated: "now", "5 min ago", "yesterday", then the date. It changes only when its text would, and its tooltip gives the date and time in full:
+of when it was last updated: "now", "5 min ago", "yesterday", then the date. It changes only when its text would, and its tooltip gives the date and time in full. A card due later asks a frame at midnight (`f.redrawAt`), when it may turn late:
 
 <<< @/code/tutorials/tasks/steps/04-dates/src/main.zig#cells
 

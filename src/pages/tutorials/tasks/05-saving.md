@@ -14,18 +14,22 @@ Issues now outlive the app: they're kept as JSON in its data folder, `~/.local/s
 
 ## Writing it safely
 
-A save writes a new file, syncs it to disk, then renames it over the old one. A rename is atomic, so a crash or a
-full disk leaves the old file or the new one, never half of each:
+A save writes a new file, syncs it to disk, then renames it over the old one and syncs the folder, so the new name
+lasts too. A rename is atomic, so a crash or a full disk leaves the old file or the new one, never half of each.
+A file bigger than `load` reads back is refused before anything is written:
 
 <<< @/code/tutorials/tasks/steps/05-saving/src/store.zig#save
 
 ## Reading it
 
-`load` reads the file back with `std.json`. No file yet is an empty store:
+`load` reads the file back with `std.json`. No file yet is an empty store; two issues of one number are refused,
+as their rows couldn't be told apart:
 
 <<< @/code/tutorials/tasks/steps/05-saving/src/store.zig#load
 
-A file that doesn't read (edited by hand, cut short) isn't overwritten by the next save: it's renamed aside first.
+A file that doesn't read (edited by hand, cut short) isn't overwritten by the next save: it's renamed aside first,
+to `issues.json.broken`, or `.broken-2` and on when that's taken, never over an earlier one. If it can't be moved,
+the app never saves over it:
 
 <<< @/code/tutorials/tasks/steps/05-saving/src/store.zig#keep-aside
 
@@ -37,9 +41,13 @@ Problems with the files show in an info bar at the top of the window: a warning 
 
 <<< @/code/tutorials/tasks/steps/05-saving/src/main.zig#bar
 
-Each change is saved as it's made:
+Each change is saved as it's made. A save the disk doesn't take is undone in memory, so the store matches the
+file. The form stays open to try again, and the warning goes once a save works:
 
 <<< @/code/tutorials/tasks/steps/05-saving/src/main.zig#persist
+
+Two copies of the app would each save over the other's issues, so `main` asks `ui.singleInstance` first: a second
+launch hands off to the one running and exits.
 
 ## Testing it
 

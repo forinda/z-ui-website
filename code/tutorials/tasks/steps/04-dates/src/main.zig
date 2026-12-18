@@ -31,6 +31,7 @@ const Status = db.Status;
 const Priority = db.Priority;
 const status_names = db.status_names;
 const priority_names = db.priority_names;
+const max_description = db.max_description;
 
 const Text = std.ArrayList(u8);
 
@@ -50,9 +51,10 @@ pub const Draft = struct {
 };
 const D = zui.Form(Draft);
 
-/// A description's limit, in characters: room for notes, steps and
-/// links.
-const max_description = 10_000;
+/// The rules count characters; the fields hold bytes: room for each
+/// character's UTF-8, so text past a limit is refused, not cut.
+// ponytail: a character (a grapheme) of more than 4 bytes counts as more.
+const max_utf8 = 4;
 
 const draft_rules = [_]D.PathRules{
     D.rule("title", &.{ .required, .minLen(3), .maxLen(120) }),
@@ -133,13 +135,12 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
 pub const App = struct {
     gpa: std.mem.Allocator,
     store: Store,
-
     draft: D,
     /// The issue being edited: none, a new one, or one by its number.
     editing: union(enum) { none, new, issue: u32 } = .none,
 
-    /// The issue row selected in the list.
-    selected: usize = 0,
+    /// The issue selected in the list, by number (0: none).
+    selected: u32 = 0,
     /// The sidebar's selected page.
     nav: usize = 0,
 
@@ -181,11 +182,14 @@ pub const App = struct {
             .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none },
         };
         var save_now = false;
+        var new_now = false;
         for (try zui.action.dispatch(f, &actions)) |i| switch (i) {
-            0 => try app.startNew(f),
+            0 => new_now = true,
             1 => save_now = true,
             else => {},
         };
+        // Saved first: a new draft replaces this one only once it is.
+        if (new_now and !save_now) try app.startNew(f);
 
         const w = zui.widgets;
         const L = zui.layout;
@@ -231,6 +235,7 @@ pub const App = struct {
             try app.issueForm(f, .{ .x = r.x, .y = r.y, .w = @round(drawer_w * s), .h = r.h }, save_now);
             try f.add(.pop_clip);
         }
+        if (new_now and save_now and app.editing == .none) try app.startNew(f);
 
         if (try w.toasts(f, @src(), &app.toasts)) |id| if (id == app.undo_toast) try app.undoDelete();
     }
@@ -297,11 +302,15 @@ pub const App = struct {
         const s = f.scale;
         const rows = try app.newestFirst(f.arena);
         if (rows.len == 0) return app.empty(f, rect);
-        app.selected = @min(app.selected, rows.len - 1);
+        // The selected issue's row; none when it isn't shown.
+        const shown = for (rows, 0..) |k, i| {
+            if (app.store.issues.items[k].number == app.selected) break i;
+        } else null;
+        var index = shown orelse 0;
         const today = f.today();
         const pad = @round(f.theme.spacing.lg * s);
         const line = @round(f.theme.text.body * s * 1.5);
-        var list = try w.beginList(f, @src(), rect, rows.len, &app.selected, .{ .label = "Issues", .row_h = 76 });
+        var list = try w.beginList(f, @src(), rect, rows.len, &index, .{ .label = "Issues", .row_h = 76, .none_selected = shown == null });
         while (try list.next()) |row| {
             const it = app.store.issues.items[rows[row.index]];
             const r = row.inner();
@@ -333,6 +342,8 @@ pub const App = struct {
                 try out.writeAll("Due ");
                 try time.format(&out, due, .{ .date = .medium });
                 try w.label(f, second, try f.arena.dupe(u8, out.buffered()), .{ .role = .caption, .color = if (late and !row.selected) c.invalid else muted });
+                // Turning late at midnight: a frame then.
+                if (it.status != .done and !late) f.redrawAt(f.nextLocalMidnight());
             } else |_| {}
             try w.timeLabel(f, @src(), .{ .x = pr.x, .y = second.y, .w = pr.w, .h = line }, time.Instant.fromEpochSeconds(it.updated) catch .{ .ns = 0 }, .{ .key = it.number, .size = f.theme.text.small, .color = muted });
             // #endregion cells
@@ -347,6 +358,7 @@ pub const App = struct {
             if (first.len > 0) try w.label(f, .{ .x = lx + key_w, .y = top + line, .w = @max(0, lw - key_w), .h = line }, first, .{ .role = .caption, .color = muted });
         }
         const res = try list.end();
+        if (shown != null or index != 0) app.selected = app.store.issues.items[rows[@min(index, rows.len - 1)]].number;
         if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(f, app.store.issues.items[rows[k]].number);
     }
 
@@ -381,8 +393,9 @@ pub const App = struct {
     fn openIssue(app: *App, f: *zui.Ui.Frame, number: u32) !void {
         const k = app.store.find(number) orelse return;
         const it = app.store.issues.items[k];
+        app.selected = number;
         // Built in the frame's arena: `reset` keeps a copy of its own.
-        var v: Draft = .{ .status = it.status, .priority = it.priority, .created_day = dayOf(it.created) };
+        var v: Draft = .{ .status = it.status, .priority = it.priority, .created_day = dayOf(f, it.created) };
         try v.title.appendSlice(f.arena, it.title);
         try v.description.appendSlice(f.arena, it.description);
         try v.due.appendSlice(f.arena, it.due);
@@ -391,7 +404,7 @@ pub const App = struct {
     }
 
     /// The issue's form on a card: a header with its actions, then its
-    /// details and planning.
+    /// details and planning, scrolling when the drawer is too short.
     fn issueForm(app: *App, f: *zui.Ui.Frame, rect: Rect, save_now: bool) !void {
         const w = zui.widgets;
         const L = zui.layout;
@@ -405,20 +418,26 @@ pub const App = struct {
             .issue => |n| try std.fmt.allocPrint(f.arena, "Edit #{d}", .{n}),
             else => "New Issue",
         };
+        // Ctrl+S from a field: as Save's click would, it leaves the
+        // field, so a date typed is taken (or refused) before saving.
+        if (save_now) f.focus(.none);
+
+        // The header: its title, then the actions, at the top, where a
+        // toast in the window's corner never covers them.
+        var hl: L.Layout = .init(f.arena);
+        const head = try hl.node(.none, .{ .width = .grow, .cross_align = .center, .gap = gap });
+        const head_label = try hl.node(head, .{ .width = .grow, .content = try w.labelContent(f, heading, .{ .role = .heading }) });
+        const delete = if (app.editing == .issue) try hl.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) }) else null;
+        const save = try hl.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) });
+        const close = try hl.node(head, .{ .width = .fixed(h), .height = .fixed(h) });
+        hl.solve(.{ .x = rect.x + pad, .y = rect.y + pad, .w = rect.w - 2 * pad, .h = h });
+
+        // The fields, laid out from the top of a view under the header.
         const ctl = try w.fixedContent(f, 0, h);
         // Five lines, scrolling past them.
         const desc_content = try D.fieldContent(f, "Description", try w.fixedContent(f, 0, @round(f.theme.text.body * s * 1.5 * 5) + h / 2), .{});
         var l: L.Layout = .init(f.arena);
-        // As tall as it is, from the top: the window's bottom corner,
-        // where toasts show, stays clear.
-        const col = try l.node(.none, .{ .dir = .column, .width = .grow, .padding = .all(pad), .gap = gap });
-        const head = try l.node(col, .{ .width = .grow, .cross_align = .center, .gap = gap });
-        const head_label = try l.node(head, .{ .width = .grow, .content = try w.labelContent(f, heading, .{ .role = .heading }) });
-        // The actions at the top: a toast in the window's corner never
-        // covers them.
-        const delete = if (app.editing == .issue) try l.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) }) else null;
-        const save = try l.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) });
-        const close = try l.node(head, .{ .width = .fixed(h), .height = .fixed(h) });
+        const col = try l.node(.none, .{ .dir = .column, .width = .grow, .padding = .{ .left = pad, .right = pad, .bottom = pad }, .gap = gap });
         const details = try l.node(col, .{ .content = try w.labelContent(f, "Details", .{ .role = .caption, .weight = .semibold }) });
         const title = try l.node(col, .{ .width = .grow, .content = try D.fieldContent(f, "Title", ctl, .{}) });
         const desc = try l.node(col, .{ .width = .grow, .content = desc_content });
@@ -427,27 +446,47 @@ pub const App = struct {
         const status = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Status", ctl, .{}) });
         const priority = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Priority", ctl, .{}) });
         const due = try l.node(col, .{ .width = .grow, .content = try D.fieldContent(f, "Due", try w.dateFieldContent(f, .{}), .{ .hint = w.date_field_hint }) });
-        l.solve(rect);
-        const box = l.rect(col);
+        l.solve(.{ .x = rect.x, .y = 0, .w = rect.w, .h = 0 });
+        const content_h = l.rect(col).h;
+        const top = rect.y + pad + h + gap;
+        const view: Rect = .{ .x = rect.x, .y = top, .w = rect.w, .h = @max(0, @min(content_h, rect.y + rect.h - top)) };
+        // As tall as it is, from the top: the window's bottom corner,
+        // where toasts show, stays clear while it fits.
+        const box: Rect = .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = view.y + view.h - rect.y };
         try card(f, box);
         try f.beginNode(.{ .role = .group, .label = heading, .bounds = box });
         defer f.endNode();
 
-        try w.label(f, l.rect(head_label), heading, .{ .role = .heading });
+        try w.label(f, hl.rect(head_label), heading, .{ .role = .heading });
         // Delete: a destructive action, an outline in the error color.
-        if (delete) |d| if (try w.button(f, @src(), l.rect(d), "Delete", .{ .kind = .primary, .variant = .outline, .style = .{ .colors = .{ .accent = c.invalid } } })) {
+        if (delete) |d| if (try w.button(f, @src(), hl.rect(d), "Delete", .{ .kind = .primary, .variant = .outline, .style = .{ .colors = .{ .accent = c.invalid } } })) {
             try app.deleteIssue();
             return;
         };
-        const save_pressed = try w.button(f, @src(), l.rect(save), "Save", .{ .kind = .primary });
-        if (try w.iconButton(f, @src(), l.rect(close), zui.icons.lucide.x, "Close", .{ .variant = .flat })) {
+        const save_pressed = try w.button(f, @src(), hl.rect(save), "Save", .{ .kind = .primary });
+        if (try w.iconButton(f, @src(), hl.rect(close), zui.icons.lucide.x, "Close", .{ .variant = .flat })) {
             app.editing = .none;
             return;
         }
-        try w.label(f, l.rect(details), "Details", .{ .role = .caption, .weight = .semibold });
+
+        const sid = f.id(@src(), 0);
+        const sc = try f.state(zui.Scroll, sid);
+        const bar = @round(8 * s);
+        const bounds: zui.Scroll.Bounds = .{ .hit = view, .view = view, .content_w = view.w, .content_h = content_h, .step = 3 * h, .bar = bar };
+        try sc.update(f, sid, bounds);
+        const dy: f32 = view.y - @as(f32, @floatCast(sc.y));
+        const at = struct {
+            fn at(lay: *const L.Layout, n: L.Node, by: f32) Rect {
+                const r = lay.rect(n);
+                return .{ .x = r.x, .y = r.y + by, .w = r.w, .h = r.h };
+            }
+        }.at;
+        const regions = if (f.input) |inp| inp.next.items.len else 0;
+        try sc.begin(f, view);
+        try w.label(f, at(&l, details, dy), "Details", .{ .role = .caption, .weight = .semibold });
         {
-            const fld = try form.field(f, "title", .{}, l.rect(title), "Title", .{});
-            const typed = try w.textInput(f, @src(), fld.control, form.gpa, fld.value, .{ .max_len = 120, .placeholder = "What needs doing?" });
+            const fld = try form.field(f, "title", .{}, at(&l, title, dy), "Title", .{});
+            const typed = try w.textInput(f, @src(), fld.control, form.gpa, fld.value, .{ .max_len = 120 * max_utf8, .placeholder = "What needs doing?" });
             try form.endField(f, fld);
             if (app.focus_title) {
                 f.focus(typed.id);
@@ -455,22 +494,22 @@ pub const App = struct {
             }
         }
         {
-            const fld = try form.field(f, "description", .{}, l.rect(desc), "Description", .{});
-            _ = try w.textArea(f, @src(), fld.control, form.gpa, fld.value, .{ .label = "Description", .max_len = max_description, .placeholder = "Steps, links, what done looks like…" });
+            const fld = try form.field(f, "description", .{}, at(&l, desc, dy), "Description", .{});
+            _ = try w.textArea(f, @src(), fld.control, form.gpa, fld.value, .{ .label = "Description", .max_len = max_description * max_utf8, .placeholder = "Steps, links, what done looks like…" });
             try form.endField(f, fld);
         }
         // A line between the issue and its planning.
-        const pl = l.rect(planning);
-        try f.add(.{ .rect = .{ .rect = .{ .x = pl.x, .y = pl.y - @round(gap / 2), .w = l.rect(col).w - 2 * pad, .h = @max(1, @round(s)) }, .color = c.border.fade(0.5) } });
+        const pl = at(&l, planning, dy);
+        try f.add(.{ .rect = .{ .rect = .{ .x = pl.x, .y = pl.y - @round(gap / 2), .w = rect.w - 2 * pad, .h = @max(1, @round(s)) }, .color = c.border.fade(0.5) } });
         try w.label(f, pl, "Planning", .{ .role = .caption, .weight = .semibold });
         {
-            const fld = try form.field(f, "status", .{}, l.rect(status), "Status", .{});
+            const fld = try form.field(f, "status", .{}, at(&l, status, dy), "Status", .{});
             var k: usize = @backingInt(fld.value.*);
             if (try w.dropdown(f, @src(), fld.control, &status_names, &k, .{ .label = "Status" })) fld.value.* = @fromBackingInt(@intCast(k));
             try form.endField(f, fld);
         }
         {
-            const fld = try form.field(f, "priority", .{}, l.rect(priority), "Priority", .{});
+            const fld = try form.field(f, "priority", .{}, at(&l, priority, dy), "Priority", .{});
             var k: usize = @backingInt(fld.value.*);
             if (try w.dropdown(f, @src(), fld.control, &priority_names, &k, .{ .label = "Priority" })) fld.value.* = @fromBackingInt(@intCast(k));
             try form.endField(f, fld);
@@ -479,7 +518,7 @@ pub const App = struct {
             // #region date-field
             // The date field reads typed words and the calendar; the
             // form keeps the date as ISO 8601 text.
-            var fld = try form.field(f, "due", .{}, l.rect(due), "Due", .{ .hint = w.date_field_hint });
+            var fld = try form.field(f, "due", .{}, at(&l, due, dy), "Due", .{ .hint = w.date_field_hint });
             var date: ?time.PlainDate = time.iso.parseDate(fld.value.items) catch null;
             if ((try w.dateField(f, @src(), fld.control, &date, .{ .label = "Due", .field = &fld.field })).changed) {
                 fld.value.clearRetainingCapacity();
@@ -488,6 +527,24 @@ pub const App = struct {
             try form.endField(f, fld);
             // #endregion date-field
         }
+        try sc.end(f);
+        // What's scrolled out takes no pointer (input isn't clipped with
+        // drawing); a field the focus comes to is scrolled into view.
+        if (f.input) |inp| for (inp.next.items[@min(regions, inp.next.items.len)..]) |*r| {
+            if (r.id == inp.focused) {
+                const up: f64 = r.rect.y - view.y;
+                const below: f64 = r.rect.y + r.rect.h - (view.y + view.h);
+                const y = if (up < 0) sc.y + up else if (below > 0) sc.y + @min(below, up) else sc.y;
+                if (y != sc.y) {
+                    sc.y = std.math.clamp(y, 0, @max(0, content_h - view.h));
+                    f.redraw = true;
+                }
+            }
+            const x0 = @max(r.rect.x, view.x);
+            const y0 = @max(r.rect.y, view.y);
+            r.rect = .{ .x = x0, .y = y0, .w = @max(0, @min(r.rect.x + r.rect.w, view.x + view.w) - x0), .h = @max(0, @min(r.rect.y + r.rect.h, view.y + view.h) - y0) };
+        };
+        try sc.bars(f, sid, bounds, f.theme.scrollbar());
         // Saved once its fields have taken this frame's input.
         if (save_pressed or save_now) try app.saveIssue(f);
     }
@@ -495,9 +552,16 @@ pub const App = struct {
     /// Checks the form and, when it passes, saves the issue.
     fn saveIssue(app: *App, f: *zui.Ui.Frame) !void {
         const form = &app.draft;
+        const v = &form.values;
+        // Checked as it will be stored: the title trimmed.
+        const t = std.mem.trim(u8, v.title.items, " ");
+        std.mem.copyForwards(u8, v.title.items, t);
+        v.title.items.len = t.len;
+        // A new issue is made the day it's saved, not opened.
+        if (app.editing == .new) v.created_day = f.today().epochDays();
         // Every rule and check; the first field to fix gets the focus.
         if (!try form.submit(f)) return;
-        const v = &form.values;
+        defer form.finish();
         const now = f.now().epochSeconds();
         const number, const created = switch (app.editing) {
             .issue => |n| .{ n, app.store.issues.items[app.store.find(n) orelse return].created },
@@ -505,7 +569,7 @@ pub const App = struct {
         };
         try app.store.put(.{
             .number = number,
-            .title = std.mem.trim(u8, v.title.items, " "),
+            .title = v.title.items,
             .description = v.description.items,
             .status = v.status,
             .priority = v.priority,
@@ -514,47 +578,57 @@ pub const App = struct {
             .updated = now,
         });
         if (app.editing == .new) app.store.next_number += 1;
-        form.finish();
         // Saved: the drawer closes, the toast says so.
         app.editing = .none;
         var buf: [64]u8 = undefined;
         _ = app.toasts.show(std.fmt.bufPrint(&buf, "Saved #{d}", .{number}) catch "Saved", .{});
     }
 
-    /// Deletes the issue being edited; a toast offers Undo.
+    /// Deletes the issue being edited; a toast offers Undo (the latest
+    /// delete's only).
     fn deleteIssue(app: *App) !void {
         const n = switch (app.editing) {
             .issue => |n| n,
             else => return,
         };
         const k = app.store.find(n) orelse return;
+        const it = app.store.issues.orderedRemove(k);
         if (app.deleted) |*old| Store.free(app.gpa, old);
-        app.deleted = app.store.issues.orderedRemove(k);
+        app.toasts.dismiss(app.undo_toast);
+        app.deleted = it;
         app.editing = .none;
         var buf: [64]u8 = undefined;
         app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted #{d}", .{n}) catch "Deleted", .{ .action = "Undo" });
     }
 
+    /// Puts the issue last deleted back. One that couldn't be (no
+    /// memory) is kept, Undo offered again.
     fn undoDelete(app: *App) !void {
-        var it = app.deleted orelse return;
+        const it = app.deleted orelse return;
+        app.store.put(it) catch {
+            app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
+            return;
+        };
+        Store.free(app.gpa, &app.deleted.?);
         app.deleted = null;
-        defer Store.free(app.gpa, &it);
-        try app.store.put(it);
     }
 };
 
-/// The day (days since 1970, UTC) of a time in seconds since 1970.
-fn dayOf(seconds: i64) i32 {
-    return @intCast(std.math.clamp(@divFloor(seconds, std.time.s_per_day), std.math.minInt(i32), std.math.maxInt(i32)));
+/// The local day (days since 1970) of a time in seconds since 1970: as
+/// `today` counts it, so an issue's day doesn't move when it's edited.
+fn dayOf(f: *const zui.Ui.Frame, seconds: i64) i32 {
+    const at: time.ZonedDateTime = .{ .instant = time.Instant.fromEpochSeconds(seconds) catch .{ .ns = 0 }, .zone = f.zone() };
+    return at.local().date.epochDays();
 }
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
-    var app = try App.init(gpa);
-    defer app.deinit();
 
     var ui = zui.Ui.init(gpa);
     defer ui.deinit();
+    var app = try App.init(gpa);
+    defer app.deinit();
+
     var sans: zui.fonts.Sans = undefined;
     try sans.init(&ui);
 
@@ -584,6 +658,8 @@ const Harness = struct {
     w: ?Headless = null,
     /// The wall clock each step's window starts at.
     wall: i96 = noon,
+    /// Each step's window's size.
+    size: [2]i32 = .{ 1280, 800 },
 
     // #region clock
     /// 9 December 2026 at noon, UTC: the wall clock in every step.
@@ -609,7 +685,7 @@ const Harness = struct {
     /// A fresh window for the next step's input.
     fn window(h: *Harness) !*Headless {
         if (h.w) |*w| w.close();
-        h.w = try .open(testing.allocator, 1280, 800, 1);
+        h.w = try .open(testing.allocator, h.size[0], h.size[1], 1);
         h.w.?.wall_ns = h.wall;
         return &h.w.?;
     }
@@ -765,6 +841,149 @@ test "a deleted issue comes back with Undo" {
     try testing.expectEqualStrings("Write the tutorial", back.title);
     // Numbers aren't given again: the next is still 3.
     try testing.expectEqual(3, h.app.store.next_number);
+}
+
+test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+    const h = try Harness.create();
+    defer h.destroy();
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
+    const w = try h.window();
+    zui.testing.press(w, .s, .{ .ctrl = true });
+    zui.testing.press(w, .n, .{ .ctrl = true });
+    try h.run();
+    try testing.expectEqual(1, h.app.store.issues.items.len);
+    try testing.expectEqualStrings("Write the tutorial", h.app.store.issues.items[0].title);
+    try testing.expect(h.app.editing == .new);
+    try testing.expectEqual(0, h.app.draft.values.title.items.len);
+}
+
+test "every field of the form is in reach at 800 by 600" {
+    const h = try Harness.create();
+    defer h.destroy();
+    h.size = .{ 800, 600 };
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    // Below the drawer's fold: the focus (Tab, a screen reader) brings
+    // it into view.
+    zui.testing.focus(&h.ui, try h.one(.{ .role = .text_input, .label = "Due" }));
+    _ = try h.window();
+    try h.run();
+    const due = try h.one(.{ .role = .text_input, .label = "Due" });
+    try testing.expect(!due.state.clipped);
+    try testing.expect(due.bounds.y + due.bounds.h <= 600);
+}
+
+test "a card due tomorrow turns late at midnight" {
+    const h = try Harness.create();
+    defer h.destroy();
+    const ten_days_ago = @divFloor(Harness.noon, std.time.ns_per_s) - 10 * std.time.s_per_day;
+    try h.app.store.put(.{ .number = 1, .title = "Soon", .due = "2026-12-10", .created = @intCast(ten_days_ago), .updated = @intCast(ten_days_ago) });
+    h.app.store.next_number = 2;
+    try h.run();
+    const midnight: i96 = @as(i96, 20797) * std.time.s_per_day * std.time.ns_per_s;
+    try testing.expect(h.w.?.wall_timer.? <= midnight);
+}
+
+test "an issue made late in the evening keeps its day when edited" {
+    const h = try Harness.create();
+    defer h.destroy();
+    var env: std.process.Environ.Map = .init(testing.allocator);
+    defer env.deinit();
+    try env.put("TZ", "EST5");
+    try h.ui.loadLocalZone(&env);
+    // 23:30 on 9 December in New York: 04:30 on the 10th in UTC.
+    h.wall = Harness.noon + (16 * std.time.s_per_hour + 30 * std.time.s_per_min) * std.time.ns_per_s;
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    try h.fill(.{ .role = .text_input, .label = "Title" }, "Late one");
+    try h.fill(.{ .role = .text_input, .label = "Due" }, "2026-12-09");
+    try h.press(.enter, .{});
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqual(1, h.app.store.issues.items.len);
+    try h.click(.{ .role = .label, .label = "#1" });
+    try h.fill(.{ .role = .text_input, .label = "Title" }, "Late one, edited");
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqualStrings("Late one, edited", h.app.store.issues.items[0].title);
+}
+
+test "a title past its limit in characters is refused, not cut" {
+    const h = try Harness.create();
+    defer h.destroy();
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    var lb: [121 * 2]u8 = undefined;
+    for (0..121) |k| @memcpy(lb[2 * k ..][0..2], "é");
+    const long: []const u8 = &lb;
+    try h.fill(.{ .role = .text_input, .label = "Title" }, long);
+    try testing.expectEqualStrings(long, h.app.draft.values.title.items);
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqual(0, h.app.store.issues.items.len);
+    try testing.expect(h.has(.{ .role = .alert, .label = "At most 120 characters." }));
+}
+
+test "Ctrl+S takes the date typed, or refuses it, without Enter" {
+    const h = try Harness.create();
+    defer h.destroy();
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
+    try h.fill(.{ .role = .text_input, .label = "Due" }, "not a date");
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqual(0, h.app.store.issues.items.len);
+    try h.fill(.{ .role = .text_input, .label = "Due" }, "tomorrow");
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqual(1, h.app.store.issues.items.len);
+    try testing.expectEqualStrings("2026-12-10", h.app.store.issues.items[0].due);
+}
+
+test "a new issue saved after midnight is checked against the day it's saved" {
+    const h = try Harness.create();
+    defer h.destroy();
+    h.wall = Harness.noon + (11 * std.time.s_per_hour + 59 * std.time.s_per_min) * std.time.ns_per_s;
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
+    try h.fill(.{ .role = .text_input, .label = "Due" }, "2026-12-09");
+    try h.press(.enter, .{});
+    h.wall += 2 * std.time.ns_per_min;
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqual(0, h.app.store.issues.items.len);
+    try testing.expect(h.has(.{ .role = .alert, .label = "Can't be before the issue was made." }));
+}
+
+test "a title is checked as it will be saved, spaces trimmed" {
+    const h = try Harness.create();
+    defer h.destroy();
+    try h.run();
+    try h.press(.n, .{ .ctrl = true });
+    try h.fill(.{ .role = .text_input, .label = "Title" }, " ab ");
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqual(0, h.app.store.issues.items.len);
+    try testing.expect(h.has(.{ .role = .alert, .label = "At least 3 characters." }));
+    try h.fill(.{ .role = .text_input, .label = "Title" }, " abc ");
+    try h.press(.s, .{ .ctrl = true });
+    try testing.expectEqualStrings("abc", h.app.store.issues.items[0].title);
+}
+
+test "only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {
+    const h = try Harness.create();
+    defer h.destroy();
+    try twoIssues(h);
+    try h.click(.{ .role = .label, .label = "#1" });
+    try h.click(.{ .role = .button, .label = "Delete" });
+    try h.click(.{ .role = .label, .label = "#2" });
+    try h.click(.{ .role = .button, .label = "Delete" });
+    try testing.expectEqual(1, try h.count(.{ .role = .button, .label = "Undo" }));
+
+    var failing: testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });
+    h.app.store.gpa = failing.allocator();
+    try h.app.undoDelete();
+    h.app.store.gpa = testing.allocator;
+    try testing.expect(h.app.deleted != null);
+    try h.app.undoDelete();
+    try testing.expect(h.app.store.find(2) != null);
 }
 
 test {

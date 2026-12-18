@@ -5,6 +5,9 @@ const std = @import("std");
 pub const Status = enum { todo, in_progress, done };
 pub const status_names = [_][]const u8{ "To do", "In progress", "Done" };
 
+// ---------------------------------------------------------------------
+// The data: issues, and the file they're kept in.
+
 /// One issue.
 pub const Issue = struct {
     number: u32,
@@ -28,7 +31,7 @@ pub const Store = struct {
     }
 
     /// `it` with its text copied into `gpa`.
-    fn dupe(gpa: std.mem.Allocator, it: Issue) !Issue {
+    pub fn dupe(gpa: std.mem.Allocator, it: Issue) !Issue {
         var out = it;
         out.title = try gpa.dupe(u8, it.title);
         return out;

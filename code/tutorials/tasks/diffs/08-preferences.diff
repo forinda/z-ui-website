@@ -30,7 +30,7 @@ diff --git src/main.zig src/main.zig
  const config_name = "settings.toml";
  
  const db = @import("store.zig");
-@@ -102,11 +105,25 @@ fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
+@@ -104,11 +107,25 @@ fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
  // ---------------------------------------------------------------------
  // The app.
  
@@ -59,7 +59,7 @@ diff --git src/main.zig src/main.zig
  
  const Rect = zui.DrawList.Rect;
  
-@@ -169,6 +186,9 @@ pub const App = struct {
+@@ -171,6 +188,9 @@ pub const App = struct {
      config_dir: []const u8,
      data_dir: []const u8,
      config: zui.Settings,
@@ -67,11 +67,11 @@ diff --git src/main.zig src/main.zig
 +    /// both exist).
 +    ui: ?*zui.Ui = null,
      store: Store,
-     /// Why the issues file couldn't be read or saved; shown in a bar.
-     problem: ?[]const u8 = null,
-@@ -186,9 +206,16 @@ pub const App = struct {
-     /// (`sort_names`).
-     selected: usize = 0,
+     /// What went wrong with the files; shown in a bar.
+     problem: ?Problem = null,
+@@ -195,9 +215,16 @@ pub const App = struct {
+     /// order rows are in (`sort_names`).
+     selected: u32 = 0,
      sort: usize = 0,
 -    /// The sidebar's selected page.
 +    /// The sidebar's selected page (only Issues is one: Preferences is
@@ -87,15 +87,15 @@ diff --git src/main.zig src/main.zig
      /// A new issue's title takes the focus in its first frame.
      focus_title: bool = false,
  
-@@ -230,6 +257,7 @@ pub const App = struct {
+@@ -253,6 +280,7 @@ pub const App = struct {
          errdefer profile.deinit();
          const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules, .checks = &.{dueAfterCreated} });
  
 +        const style = config.getString("appearance.style") orelse "system";
-         return .{
+         var app: App = .{
              .gpa = gpa,
              .io = io,
-@@ -242,6 +270,9 @@ pub const App = struct {
+@@ -267,6 +295,9 @@ pub const App = struct {
              .profile = profile,
              .has_profile = config.getString("profile.key") != null,
              .draft = draft,
@@ -103,9 +103,9 @@ diff --git src/main.zig src/main.zig
 +            .high_contrast = config.getBool("appearance.high_contrast") orelse false,
 +            .reduced_motion = config.getBool("appearance.reduced_motion") orelse false,
          };
-     }
- 
-@@ -253,6 +284,27 @@ pub const App = struct {
+         if (kept) |k| {
+             @memcpy(app.kept_buf[0..k.len], k);
+@@ -305,6 +336,27 @@ pub const App = struct {
          app.store.deinit();
          app.config.deinit();
      }
@@ -133,31 +133,38 @@ diff --git src/main.zig src/main.zig
  
      /// The profile's key ("ZUI"), the issues' prefix.
      fn key(app: *const App) []const u8 {
-@@ -287,12 +339,14 @@ pub const App = struct {
+@@ -344,15 +396,19 @@ pub const App = struct {
+         try f.add(.{ .rect = .{ .rect = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
+         if (!app.has_profile) return app.welcome(f);
  
++        // The issue's shortcuts wait while Preferences, a modal dialog,
++        // have the keyboard.
          const actions = [_]zui.Action{
-             .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
+-            .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
+-            .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none },
++            .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n), .enabled = !app.prefs_open },
 +            .{ .name = "preferences", .label = "Preferences", .shortcut = .ctrl(.comma) },
-             .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none },
++            .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none and !app.prefs_open },
          };
          var save_now = false;
+         var new_now = false;
          for (try zui.action.dispatch(f, &actions)) |i| switch (i) {
-             0 => try app.startNew(f),
+             0 => new_now = true,
 -            1 => save_now = true,
 +            1 => app.prefs_open = true,
 +            2 => save_now = true,
              else => {},
          };
- 
-@@ -364,6 +418,7 @@ pub const App = struct {
-             try f.add(.pop_clip);
+         // Saved first: a new draft replaces this one only once it is.
+@@ -420,6 +476,7 @@ pub const App = struct {
          }
+         if (new_now and save_now and app.editing == .none) try app.startNew(f);
  
 +        try app.preferences(f);
          if (try w.toasts(f, @src(), &app.toasts)) |id| if (id == app.undo_toast) try app.undoDelete();
      }
  
-@@ -411,7 +466,11 @@ pub const App = struct {
+@@ -477,7 +534,11 @@ pub const App = struct {
              try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, nav_names[row.index], .{});
              if (row.index == 0) try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, try std.fmt.allocPrint(f.arena, "{d}", .{open}), .{ .role = .caption, .@"align" = .end });
          }
@@ -170,7 +177,7 @@ diff --git src/main.zig src/main.zig
  
          // Who's using it: initials on an accent disc.
          const a = l.rect(avatar);
-@@ -508,6 +567,7 @@ pub const App = struct {
+@@ -580,6 +641,7 @@ pub const App = struct {
      }
  
      // -- The issues. ----------------------------------------------------
@@ -178,9 +185,9 @@ diff --git src/main.zig src/main.zig
      /// The issues the search and filter let through, sorted: indexes
      /// into the store.
      fn visible(app: *const App, arena: std.mem.Allocator) ![]usize {
-@@ -799,13 +859,47 @@ pub const App = struct {
-         try app.store.put(it);
-         app.persist();
+@@ -954,6 +1016,41 @@ pub const App = struct {
+         if (app.problem != .issues_unsaved) app.report(.undo_failed);
+         app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
      }
 +
 +    // -- Preferences. ---------------------------------------------------
@@ -197,17 +204,17 @@ diff --git src/main.zig src/main.zig
 +                        2 => "dark",
 +                        else => "system",
 +                    });
-+                    app.saveConfig();
++                    _ = app.saveConfig();
 +                    app.restyle();
 +                }
 +                if (try g.switchRow(@src(), "High contrast", &app.high_contrast, .{})) {
 +                    try app.config.setBool("appearance.high_contrast", app.high_contrast);
-+                    app.saveConfig();
++                    _ = app.saveConfig();
 +                    app.restyle();
 +                }
 +                if (try g.switchRow(@src(), "Reduce motion", &app.reduced_motion, .{})) {
 +                    try app.config.setBool("appearance.reduced_motion", app.reduced_motion);
-+                    app.saveConfig();
++                    _ = app.saveConfig();
 +                    app.restyle();
 +                }
 +                _ = try g.end();
@@ -219,15 +226,16 @@ diff --git src/main.zig src/main.zig
 +    }
  };
  
- /// The day (days since 1970, UTC) of a time in seconds since 1970.
- fn dayOf(seconds: i64) i32 {
-     return @intCast(std.math.clamp(@divFloor(seconds, std.time.s_per_day), std.math.minInt(i32), std.math.maxInt(i32)));
+ /// The local day (days since 1970) of a time in seconds since 1970: as
+@@ -962,7 +1059,6 @@ fn dayOf(f: *const zui.Ui.Frame, seconds: i64) i32 {
+     const at: time.ZonedDateTime = .{ .instant = time.Instant.fromEpochSeconds(seconds) catch .{ .ns = 0 }, .zone = f.zone() };
+     return at.local().date.epochDays();
  }
 -
  pub fn main(init: std.process.Init) !void {
      const gpa = init.gpa;
      const io = init.io;
-@@ -823,10 +917,16 @@ pub fn main(init: std.process.Init) !void {
+@@ -985,10 +1081,16 @@ pub fn main(init: std.process.Init) !void {
      var window = try zui.Window.openFromEnv(gpa, init.environ_map, "Tasks", null);
      defer window.close();
      try window.setAppId(app_id);
@@ -241,11 +249,11 @@ diff --git src/main.zig src/main.zig
      try ui.run(io, &window, &app, App.build);
 +
 +    zui.WindowState.of(&window).save(&app.config) catch {};
-+    app.config.save() catch {};
++    _ = app.saveConfig();
  }
  
  // ---------------------------------------------------------------------
-@@ -871,6 +971,8 @@ const Harness = struct {
+@@ -1035,6 +1137,8 @@ const Harness = struct {
              try s.save();
          }
          h.app = try .init(testing.allocator, testing.io, h.configDir(), h.dataDir());
@@ -254,7 +262,7 @@ diff --git src/main.zig src/main.zig
          return h;
      }
  
-@@ -1043,6 +1145,21 @@ test "a damaged issues file is kept aside, not overwritten, and the app starts e
+@@ -1207,6 +1311,21 @@ test "a damaged issues file is kept aside, not overwritten, and the app starts e
      defer testing.allocator.free(kept);
      try testing.expectEqualStrings("{ not json", kept);
  }
@@ -276,7 +284,7 @@ diff --git src/main.zig src/main.zig
  
  /// Two issues saved through the form: "Write the tutorial" (ZUI-1) and
  /// "Fix the build" (ZUI-2, done).
-@@ -1094,6 +1211,7 @@ test "a title too short is refused; an issue edited keeps its number and when it
+@@ -1258,6 +1377,7 @@ test "a title too short is refused; an issue edited keeps its number and when it
      try testing.expect(it.updated > made);
      try testing.expectEqual(2, h.app.store.issues.items.len);
  }
@@ -284,7 +292,7 @@ diff --git src/main.zig src/main.zig
  test "the filter and the search choose the rows" {
      const h = try Harness.create(true);
      defer h.destroy();
-@@ -1136,6 +1254,24 @@ test "a deleted issue comes back with Undo, and both are saved" {
+@@ -1300,6 +1420,24 @@ test "a deleted issue comes back with Undo, and both are saved" {
      try testing.expectEqual(3, saved.next_number);
  }
  
@@ -306,6 +314,26 @@ diff --git src/main.zig src/main.zig
 +    try testing.expectEqualStrings("WEB", s.getString("profile.key").?);
 +}
 +
- test {
-     _ = db; // store.zig's tests too
+ /// A tmp dir's path from where the tests run.
+ fn tmpPath(buf: []u8, tmp: *const testing.TmpDir, sub: []const u8) ![]const u8 {
+     return std.fmt.bufPrint(buf, ".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, sub });
+@@ -1382,6 +1520,19 @@ test "a save that fails keeps the form open, takes no number, and the warning go
+     try testing.expectEqual(1, h.app.store.issues.items[0].number);
  }
+ 
++test "the issue's shortcuts wait while Preferences are open" {
++    const h = try Harness.create(true);
++    defer h.destroy();
++    try h.run();
++    try h.press(.n, .{ .ctrl = true });
++    try h.fill(.{ .role = .text_input, .label = "Title" }, "Half written");
++    try h.press(.comma, .{ .ctrl = true });
++    try h.press(.n, .{ .ctrl = true });
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqualStrings("Half written", h.app.draft.values.title.items);
++    try testing.expectEqual(0, h.app.store.issues.items.len);
++}
++
+ test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+     const h = try Harness.create(true);
+     defer h.destroy();

@@ -26,10 +26,10 @@ diff --git src/main.zig src/main.zig
  const status_names = db.status_names;
  const priority_names = db.priority_names;
 +const issues_name = db.issues_name;
+ const max_description = db.max_description;
  
  const Text = std.ArrayList(u8);
- 
-@@ -59,6 +63,7 @@ const draft_rules = [_]D.PathRules{
+@@ -61,6 +65,7 @@ const draft_rules = [_]D.PathRules{
      D.rule("description", &.{.maxLen(max_description)}),
      D.rule("due", &.{.date(null, null)}),
  };
@@ -37,7 +37,7 @@ diff --git src/main.zig src/main.zig
  /// A check across fields: the due date can't come before the issue was
  /// made.
  fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
-@@ -129,7 +134,13 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
+@@ -131,7 +136,20 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
  /// The app's state; `build` draws a frame from it.
  pub const App = struct {
      gpa: std.mem.Allocator,
@@ -45,27 +45,42 @@ diff --git src/main.zig src/main.zig
 +    /// Where the issues are kept (borrowed).
 +    data_dir: []const u8,
      store: Store,
-+    /// Why the issues file couldn't be read or saved; shown in a bar.
-+    problem: ?[]const u8 = null,
++    /// What went wrong with the files; shown in a bar.
++    problem: ?Problem = null,
 +    problem_shown: bool = false,
- 
++    /// The name a file that didn't read was kept as.
++    kept_buf: [64]u8 = undefined,
++    kept_len: usize = 0,
++    /// A file that didn't read and couldn't be kept aside: never
++    /// written over.
++    read_only: bool = false,
++
      draft: D,
      /// The issue being edited: none, a new one, or one by its number.
-@@ -148,12 +159,30 @@ pub const App = struct {
+     editing: union(enum) { none, new, issue: u32 } = .none,
+@@ -149,14 +167,66 @@ pub const App = struct {
      deleted: ?Issue = null,
      undo_toast: u32 = 0,
  
 -    pub fn init(gpa: std.mem.Allocator) !App {
-+    /// Reads the issues from their directory.
++    /// What went wrong with the files.
++    const Problem = enum { issues_unread, issues_unsaved, undo_failed };
++
++    /// Reads the issues from their directory. A file that doesn't read
++    /// is kept aside (so saving doesn't overwrite what may be put right
++    /// by hand) and the app starts without it; one that can't be kept
++    /// aside is never written over.
 +    pub fn init(gpa: std.mem.Allocator, io: std.Io, data_dir: []const u8) !App {
-+        var problem: ?[]const u8 = null;
++        var problem: ?Problem = null;
++        var kept_buf: [64]u8 = undefined;
++        var kept: ?[]const u8 = null;
++        var read_only = false;
 +        var store = Store.load(gpa, io, data_dir) catch |e| switch (e) {
 +            error.OutOfMemory => return error.OutOfMemory,
 +            else => broken: {
-+                // Kept aside, so saving doesn't overwrite what may be
-+                // put right by hand.
-+                db.keepAside(io, data_dir) catch {};
-+                problem = "The issues file couldn't be read. It was kept as issues.json.broken; starting empty.";
++                problem = .issues_unread;
++                kept = db.keepAside(io, data_dir, issues_name, &kept_buf) catch null;
++                read_only = kept == null;
 +                break :broken Store{ .gpa = gpa };
 +            },
 +        };
@@ -73,7 +88,8 @@ diff --git src/main.zig src/main.zig
 +
          const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules, .checks = &.{dueAfterCreated} });
  
-         return .{
+-        return .{
++        var app: App = .{
              .gpa = gpa,
 -            .store = .{ .gpa = gpa },
 +            .io = io,
@@ -81,40 +97,65 @@ diff --git src/main.zig src/main.zig
 +            .store = store,
 +            .problem = problem,
 +            .problem_shown = problem != null,
++            .read_only = read_only,
              .draft = draft,
          };
++        if (kept) |k| {
++            @memcpy(app.kept_buf[0..k.len], k);
++            app.kept_len = k.len;
++        }
++        return app;
++    }
++
++    /// The bar's text for `app.problem`, in `buf`.
++    pub fn problemText(app: *const App, buf: []u8) []const u8 {
++        const kept = app.kept_buf[0..app.kept_len];
++        return switch (app.problem orelse return "") {
++            .issues_unread => if (app.read_only) "The issues file couldn't be read, nor kept aside: nothing will be saved over it. Move " ++ issues_name ++ " away and start again." else std.fmt.bufPrint(buf, "The issues file couldn't be read. It was kept as {s}; starting empty.", .{kept}) catch "The issues file couldn't be read.",
++            .issues_unsaved => "The issues couldn't be saved: nothing changed. Check the disk and try again.",
++            .undo_failed => "The issue couldn't be put back. Try Undo again.",
++        };
++    }
++
++    fn report(app: *App, p: Problem) void {
++        app.problem = p;
++        app.problem_shown = true;
++    }
++
++    /// Ends `p`'s warning once what it was about worked; another's stays.
++    fn settle(app: *App, p: Problem) void {
++        if (app.problem == p) app.problem = null;
      }
-@@ -163,6 +192,14 @@ pub const App = struct {
+ 
+     pub fn deinit(app: *App) void {
+@@ -164,6 +234,17 @@ pub const App = struct {
          app.draft.deinit();
          app.store.deinit();
      }
-+    /// Saves the issues; a failure shows in the bar, the issues kept.
-+    fn persist(app: *App) void {
++    /// Saves the issues; false (and a warning) when they couldn't be:
++    /// the caller puts back what the file still holds.
++    fn persist(app: *App) bool {
++        if (app.read_only) return false;
 +        app.store.save(app.io, app.data_dir) catch {
-+            app.problem = "The issues couldn't be saved. They're kept while the app runs; check the disk and try again.";
-+            app.problem_shown = true;
-+            return;
++            app.report(.issues_unsaved);
++            return false;
 +        };
++        app.settle(.issues_unsaved);
++        return true;
 +    }
  
      pub fn build(app: *App, f: *zui.Ui.Frame) !void {
          f.title = "Tasks";
-@@ -190,6 +227,14 @@ pub const App = struct {
-         const pad = @round(f.theme.spacing.xl * s);
+@@ -195,6 +276,8 @@ pub const App = struct {
          const gap = @round(f.theme.spacing.sm * s);
          const h = controlH(f);
-+        // A problem with the files: a bar over the rest.
-+        var area = f.content;
-+        if (app.problem) |msg| {
-+            const bar = try w.infoBar(f, @src(), area, msg, &app.problem_shown, .{ .severity = .warning });
-+            area.y += bar.height;
-+            area.h = @max(0, area.h - bar.height);
-+            if (!app.problem_shown) app.problem = null;
-+        }
  
++        const area = try app.problemBar(f, f.content);
++
          var open: usize = 0;
          for (app.store.issues.items) |it| open += @intFromBool(it.status != .done);
-@@ -212,7 +257,7 @@ pub const App = struct {
+         const counts = try std.fmt.allocPrint(f.arena, "{d} open · {d} done", .{ open, app.store.issues.items.len - open });
+@@ -216,7 +299,7 @@ pub const App = struct {
          const body = try l.node(page, .{ .width = .grow, .height = .{ .kind = .grow, .min = 0 }, .gap = if (drawer_t > 0) pad else 0 });
          const list = try l.node(body, .{ .width = .grow, .height = .grow });
          const drawer = if (drawer_t > 0) try l.node(body, .{ .width = .fixed(@round(drawer_w * s * drawer_t)), .height = .grow }) else null;
@@ -123,44 +164,124 @@ diff --git src/main.zig src/main.zig
  
          try app.sidebar(f, l.rect(side), open);
          try w.label(f, l.rect(title), "Issues", .{ .role = .title });
-@@ -507,6 +552,7 @@ pub const App = struct {
+@@ -239,6 +322,15 @@ pub const App = struct {
+ 
+     /// The form's drawer, in logical pixels.
+     const drawer_w = 420;
++    /// A problem with the files: a bar at the top of `area`. The rest.
++    fn problemBar(app: *App, f: *zui.Ui.Frame, area: Rect) !Rect {
++        if (app.problem == null) return area;
++        var buf: [256]u8 = undefined;
++        const msg = try f.arena.dupe(u8, app.problemText(&buf));
++        const bar = try zui.widgets.infoBar(f, @src(), area, msg, &app.problem_shown, .{ .severity = .warning });
++        if (!app.problem_shown) app.problem = null;
++        return .{ .x = area.x, .y = area.y + bar.height, .w = area.w, .h = @max(0, area.h - bar.height) };
++    }
+ 
+     /// The sidebar: the app's mark and its pages.
+     fn sidebar(app: *App, f: *zui.Ui.Frame, rect: Rect, open: usize) !void {
+@@ -542,7 +634,8 @@ pub const App = struct {
+         if (save_pressed or save_now) try app.saveIssue(f);
+     }
+ 
+-    /// Checks the form and, when it passes, saves the issue.
++    /// Checks the form and, when it passes, saves the issue; one the
++    /// disk didn't take stays in the form, the store as the file is.
+     fn saveIssue(app: *App, f: *zui.Ui.Frame) !void {
+         const form = &app.draft;
+         const v = &form.values;
+@@ -560,6 +653,9 @@ pub const App = struct {
+             .issue => |n| .{ n, app.store.issues.items[app.store.find(n) orelse return].created },
+             else => .{ app.store.next_number, now },
+         };
++        // What the file holds now, to put back if it doesn't take this.
++        var old: ?Issue = if (app.store.find(number)) |k| try Store.dupe(app.gpa, app.store.issues.items[k]) else null;
++        defer if (old) |*o| Store.free(app.gpa, o);
+         try app.store.put(.{
+             .number = number,
+             .title = v.title.items,
+@@ -571,6 +667,11 @@ pub const App = struct {
              .updated = now,
          });
          if (app.editing == .new) app.store.next_number += 1;
-+        app.persist();
-         form.finish();
++        if (!app.persist()) {
++            if (old) |o| try app.store.put(o) else app.store.remove(number);
++            if (app.editing == .new) app.store.next_number -= 1;
++            return;
++        }
          // Saved: the drawer closes, the toast says so.
          app.editing = .none;
-@@ -524,6 +570,7 @@ pub const App = struct {
-         if (app.deleted) |*old| Store.free(app.gpa, old);
-         app.deleted = app.store.issues.orderedRemove(k);
-         app.editing = .none;
-+        app.persist();
          var buf: [64]u8 = undefined;
-         app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted #{d}", .{n}) catch "Deleted", .{ .action = "Undo" });
+@@ -578,7 +679,7 @@ pub const App = struct {
      }
-@@ -533,6 +580,7 @@ pub const App = struct {
-         app.deleted = null;
-         defer Store.free(app.gpa, &it);
-         try app.store.put(it);
-+        app.persist();
+ 
+     /// Deletes the issue being edited; a toast offers Undo (the latest
+-    /// delete's only).
++    /// delete's only). One the disk didn't take stays.
+     fn deleteIssue(app: *App) !void {
+         const n = switch (app.editing) {
+             .issue => |n| n,
+@@ -586,6 +687,10 @@ pub const App = struct {
+         };
+         const k = app.store.find(n) orelse return;
+         const it = app.store.issues.orderedRemove(k);
++        if (!app.persist()) {
++            app.store.issues.insertAssumeCapacity(k, it);
++            return;
++        }
+         if (app.deleted) |*old| Store.free(app.gpa, old);
+         app.toasts.dismiss(app.undo_toast);
+         app.deleted = it;
+@@ -595,15 +700,22 @@ pub const App = struct {
+     }
+ 
+     /// Puts the issue last deleted back. One that couldn't be (no
+-    /// memory) is kept, Undo offered again.
++    /// memory, the disk) is kept, Undo offered again.
+     fn undoDelete(app: *App) !void {
+         const it = app.deleted orelse return;
+-        app.store.put(it) catch {
+-            app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
++        put: {
++            app.store.put(it) catch break :put;
++            if (!app.persist()) {
++                app.store.remove(it.number);
++                break :put;
++            }
++            app.settle(.undo_failed);
++            Store.free(app.gpa, &app.deleted.?);
++            app.deleted = null;
+             return;
+-        };
+-        Store.free(app.gpa, &app.deleted.?);
+-        app.deleted = null;
++        }
++        if (app.problem != .issues_unsaved) app.report(.undo_failed);
++        app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
      }
  };
  
-@@ -543,7 +591,11 @@ fn dayOf(seconds: i64) i32 {
+@@ -616,10 +728,18 @@ fn dayOf(f: *const zui.Ui.Frame, seconds: i64) i32 {
  
  pub fn main(init: std.process.Init) !void {
      const gpa = init.gpa;
--    var app = try App.init(gpa);
 +    const io = init.io;
+ 
+     var ui = zui.Ui.init(gpa);
+     defer ui.deinit();
+-    var app = try App.init(gpa);
++    // One Tasks a session: a second launch brings the first to the
++    // front, so two never save over each other's issues.
++    // ponytail: two sessions (or users) on one data directory still can.
++    if (try ui.singleInstance(init.environ_map, app_id, &.{}) == .handed_off) return;
 +
 +    var dirs = try zui.paths.dirs(gpa, init.environ_map, app_id);
 +    defer dirs.deinit(gpa);
 +    var app = try App.init(gpa, io, dirs.data);
      defer app.deinit();
  
-     var ui = zui.Ui.init(gpa);
-@@ -557,7 +609,7 @@ pub fn main(init: std.process.Init) !void {
+     var sans: zui.fonts.Sans = undefined;
+@@ -631,7 +751,7 @@ pub fn main(init: std.process.Init) !void {
      // The desktop's settings: its style and accent, which zui follows.
      try ui.connectDesktop(init.environ_map);
  
@@ -169,7 +290,7 @@ diff --git src/main.zig src/main.zig
  }
  
  // ---------------------------------------------------------------------
-@@ -568,24 +620,29 @@ const testing = std.testing;
+@@ -642,9 +762,12 @@ const testing = std.testing;
  const Headless = zui.headless.Window;
  const Finder = zui.testing.Finder;
  
@@ -184,9 +305,10 @@ diff --git src/main.zig src/main.zig
      ui: zui.Ui,
      sans: zui.fonts.Sans = undefined,
      app: App = undefined,
-     w: ?Headless = null,
-     /// The wall clock each step's window starts at.
+@@ -653,15 +776,17 @@ const Harness = struct {
      wall: i96 = noon,
+     /// Each step's window's size.
+     size: [2]i32 = .{ 1280, 800 },
 +
      /// 9 December 2026 at noon, UTC: the wall clock in every step.
      const noon: i96 = (@as(i96, 20796) * std.time.s_per_day + 12 * std.time.s_per_hour) * std.time.ns_per_s;
@@ -203,7 +325,7 @@ diff --git src/main.zig src/main.zig
          return h;
      }
  
-@@ -593,9 +650,14 @@ const Harness = struct {
+@@ -669,9 +794,14 @@ const Harness = struct {
          if (h.w) |*w| w.close();
          h.app.deinit();
          h.ui.deinit();
@@ -218,7 +340,7 @@ diff --git src/main.zig src/main.zig
      /// A fresh window for the next step's input.
      fn window(h: *Harness) !*Headless {
          if (h.w) |*w| w.close();
-@@ -652,7 +714,7 @@ const Harness = struct {
+@@ -728,7 +858,7 @@ const Harness = struct {
      }
  };
  
@@ -227,7 +349,7 @@ diff --git src/main.zig src/main.zig
      const h = try Harness.create();
      defer h.destroy();
      try h.run();
-@@ -688,6 +750,28 @@ test "an issue is checked, saved and numbered" {
+@@ -764,6 +894,28 @@ test "an issue is checked, saved and numbered" {
      // ponytail: the date field's calendar button is 19 px at scale 1
      // (#840); drop this once it's 24.
      try audit.expectAccessible(.{ .exempt = &.{.{ .rule = .target_size, .label = "Choose Date" }} });
@@ -256,7 +378,7 @@ diff --git src/main.zig src/main.zig
  }
  
  /// Two issues saved through the form: "Write the tutorial" (#1) and
-@@ -741,18 +825,25 @@ test "a title too short is refused; an issue edited keeps its number and when it
+@@ -817,18 +969,90 @@ test "a title too short is refused; an issue edited keeps its number and when it
      try testing.expectEqual(2, h.app.store.issues.items.len);
  }
  
@@ -283,13 +405,86 @@ diff --git src/main.zig src/main.zig
      // Numbers aren't given again: the next is still 3.
 -    try testing.expectEqual(3, h.app.store.next_number);
 +    try testing.expectEqual(3, saved.next_number);
++}
++
++/// A tmp dir's path from where the tests run.
++fn tmpPath(buf: []u8, tmp: *const testing.TmpDir, sub: []const u8) ![]const u8 {
++    return std.fmt.bufPrint(buf, ".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, sub });
++}
++
++test "a second damaged file is kept beside the first, and one that can't be kept aside is never written over" {
++    var tmp = testing.tmpDir(.{});
++    defer tmp.cleanup();
++    try tmp.dir.createDirPath(testing.io, "data");
++    try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name ++ ".broken", .data = "first" });
++    try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "second" });
++    var b2: [256]u8 = undefined;
++    const data = try tmpPath(&b2, &tmp, "data");
++    {
++        var app = try App.init(testing.allocator, testing.io, data);
++        defer app.deinit();
++        var pb: [256]u8 = undefined;
++        try testing.expect(std.mem.indexOf(u8, app.problemText(&pb), issues_name ++ ".broken-2") != null);
++        try testing.expect(!app.read_only);
++    }
++    const first = try tmp.dir.readFileAlloc(testing.io, "data/" ++ issues_name ++ ".broken", testing.allocator, .limited(100));
++    defer testing.allocator.free(first);
++    try testing.expectEqualStrings("first", first);
++    const second = try tmp.dir.readFileAlloc(testing.io, "data/" ++ issues_name ++ ".broken-2", testing.allocator, .limited(100));
++    defer testing.allocator.free(second);
++    try testing.expectEqualStrings("second", second);
++
++    // Every name taken: the file stays where it is, and nothing is
++    // saved over it.
++    for (3..db.max_kept_aside + 1) |k| {
++        var nb: [64]u8 = undefined;
++        try tmp.dir.writeFile(testing.io, .{ .sub_path = try std.fmt.bufPrint(&nb, "data/" ++ issues_name ++ ".broken-{d}", .{k}), .data = "x" });
++    }
++    try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "third" });
++    var app = try App.init(testing.allocator, testing.io, data);
++    defer app.deinit();
++    try testing.expect(app.read_only);
++    try testing.expect(!app.persist());
++    const third = try tmp.dir.readFileAlloc(testing.io, "data/" ++ issues_name, testing.allocator, .limited(100));
++    defer testing.allocator.free(third);
++    try testing.expectEqualStrings("third", third);
++}
++
++test "a save that fails keeps the form open, takes no number, and the warning goes once it works" {
++    const h = try Harness.create();
++    defer h.destroy();
++    try h.run();
++    // A file where the data directory goes: nothing can be saved.
++    try std.Io.Dir.cwd().writeFile(testing.io, .{ .sub_path = h.dataDir(), .data = "" });
++    try h.press(.n, .{ .ctrl = true });
++    try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expect(h.app.problem != null);
++    try testing.expect(h.app.editing == .new);
++    try testing.expectEqual(0, h.app.store.issues.items.len);
++    try testing.expectEqual(1, h.app.store.next_number);
++    try testing.expect(!h.has(.{ .role = .status, .label_contains = "Saved" }));
++
++    try std.Io.Dir.cwd().deleteFile(testing.io, h.dataDir());
++    try h.click(.{ .role = .button, .label = "Save" });
++    try testing.expect(h.app.problem == null);
++    try testing.expect(h.app.editing == .none);
++    try testing.expectEqual(1, h.app.store.issues.items[0].number);
  }
  
- test {
+ test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+@@ -970,6 +1194,7 @@ test "only the latest delete offers Undo, and an Undo that fails keeps the issue
+     try h.app.undoDelete();
+     h.app.store.gpa = testing.allocator;
+     try testing.expect(h.app.deleted != null);
++    try testing.expect(h.app.problem != null);
+     try h.app.undoDelete();
+     try testing.expect(h.app.store.find(2) != null);
+ }
 diff --git src/store.zig src/store.zig
 --- src/store.zig
 +++ src/store.zig
-@@ -1,13 +1,20 @@
+@@ -1,6 +1,14 @@
 -//! The issues, kept in memory while the app runs.
 +//! The issues and the file they're kept in: JSON in the app's data
 +//! directory, written to a new file and renamed over the old, so a
@@ -297,22 +492,24 @@ diff --git src/store.zig src/store.zig
 +//! aside, not overwritten.
  
  const std = @import("std");
++const builtin = @import("builtin");
 +const zui = @import("zui");
 +
 +/// The issues' file, in the data directory.
 +pub const issues_name = "issues.json";
  
- pub const Status = enum { todo, in_progress, done };
- pub const status_names = [_][]const u8{ "To do", "In progress", "Done" };
- pub const Priority = enum { low, medium, high };
- pub const priority_names = [_][]const u8{ "Low", "Medium", "High" };
+ /// A description's limit, in characters: room for notes, steps and
+ /// links.
+@@ -14,7 +22,7 @@ pub const priority_names = [_][]const u8{ "Low", "Medium", "High" };
+ // ---------------------------------------------------------------------
+ // The data: issues, and the file they're kept in.
  
 -/// One issue.
 +/// One issue, as kept and saved.
  pub const Issue = struct {
      number: u32,
      title: []const u8,
-@@ -21,12 +28,22 @@ pub const Issue = struct {
+@@ -28,12 +36,22 @@ pub const Issue = struct {
      updated: i64,
  };
  
@@ -335,12 +532,13 @@ diff --git src/store.zig src/store.zig
      pub fn deinit(s: *Store) void {
          for (s.issues.items) |*it| free(s.gpa, it);
          s.issues.deinit(s.gpa);
-@@ -48,6 +65,50 @@ pub const Store = struct {
+@@ -55,6 +73,67 @@ pub const Store = struct {
          out.due = try gpa.dupe(u8, it.due);
          return out;
      }
 +    /// The issues in `dir`/`issues_name`: none when there's no file.
-+    /// A file that doesn't read is `error.Malformed`.
++    /// A file that doesn't read, or names an issue twice, is
++    /// `error.Malformed`.
 +    pub fn load(gpa: std.mem.Allocator, io: std.Io, dir: []const u8) !Store {
 +        var s: Store = .{ .gpa = gpa };
 +        errdefer s.deinit();
@@ -363,7 +561,11 @@ diff --git src/store.zig src/store.zig
 +        };
 +        defer parsed.deinit();
 +        try s.issues.ensureTotalCapacity(gpa, parsed.value.issues.len);
++        // Two of one number: a row's issue couldn't be told apart.
++        var seen: std.AutoHashMapUnmanaged(u32, void) = .empty;
++        defer seen.deinit(gpa);
 +        for (parsed.value.issues) |it| {
++            if ((try seen.getOrPut(gpa, it.number)).found_existing) return error.Malformed;
 +            s.issues.appendAssumeCapacity(try dupe(gpa, it));
 +            s.next_number = @max(s.next_number, it.number +| 1);
 +        }
@@ -372,9 +574,11 @@ diff --git src/store.zig src/store.zig
 +    }
 +    /// Writes the issues to `dir`/`issues_name`: a new file, synced, then
 +    /// renamed over the old one, so a crash leaves one or the other.
++    /// More than `load` reads back is `error.TooLarge`, the file left.
 +    pub fn save(s: *const Store, io: std.Io, dir: []const u8) !void {
 +        const json = try std.json.Stringify.valueAlloc(s.gpa, Saved{ .next_number = s.next_number, .issues = s.issues.items }, .{ .whitespace = .indent_2 });
 +        defer s.gpa.free(json);
++        if (json.len > max_bytes) return error.TooLarge;
 +        var d = try std.Io.Dir.cwd().createDirPathOpen(io, dir, .{ .permissions = zui.paths.private_dir });
 +        defer d.close(io);
 +        var file = try d.createFileAtomic(io, issues_name, .{ .replace = true });
@@ -382,19 +586,56 @@ diff --git src/store.zig src/store.zig
 +        try file.file.writeStreamingAll(io, json);
 +        try file.file.sync(io);
 +        try file.replace(io);
++        // The rename lasts once the directory is synced too (POSIX: a
++        // file's sync doesn't cover its name). Windows can't sync one.
++        // ponytail: a data directory made by this save isn't synced in
++        // its parent; a crash then may lose the first save.
++        if (builtin.os.tag != .windows) {
++            // A handle that can be synced (`d`'s may be a path only).
++            var sd = d.openDir(io, ".", .{ .iterate = true }) catch return;
++            defer sd.close(io);
++            (std.Io.File{ .handle = sd.handle, .flags = .{ .nonblocking = false } }).sync(io) catch {};
++        }
 +    }
  
      /// The index of issue `number`.
      pub fn find(s: *const Store, number: u32) ?usize {
-@@ -68,18 +129,30 @@ pub const Store = struct {
+@@ -62,6 +141,12 @@ pub const Store = struct {
+         return null;
+     }
+ 
++    /// Takes issue `number` out, if it's there.
++    pub fn remove(s: *Store, number: u32) void {
++        var it = s.issues.orderedRemove(s.find(number) orelse return);
++        free(s.gpa, &it);
++    }
++
+     /// Puts `it` in (its text copied), replacing the issue of its number.
+     pub fn put(s: *Store, it: Issue) !void {
+         const copy = try dupe(s.gpa, it);
+@@ -75,18 +160,70 @@ pub const Store = struct {
          }
      }
  };
-+/// Renames a file that doesn't read to `issues.json.broken`.
-+pub fn keepAside(io: std.Io, dir: []const u8) !void {
++/// How many files that didn't read are kept, each under a name of its
++/// own: `issues.json.broken`, then `.broken-2`...
++pub const max_kept_aside = 9;
++
++/// Renames `name` in `dir`, a file that doesn't read, to the first of
++/// its `.broken` names not taken (never over an earlier one): that name,
++/// in `buf`. Every name taken is `error.PathAlreadyExists`.
++pub fn keepAside(io: std.Io, dir: []const u8, name: []const u8, buf: []u8) ![]const u8 {
 +    var d = try std.Io.Dir.cwd().openDir(io, dir, .{});
 +    defer d.close(io);
-+    try std.Io.Dir.rename(d, issues_name, d, issues_name ++ ".broken", io);
++    for (1..max_kept_aside + 1) |k| {
++        const to = if (k == 1) try std.fmt.bufPrint(buf, "{s}.broken", .{name}) else try std.fmt.bufPrint(buf, "{s}.broken-{d}", .{ name, k });
++        std.Io.Dir.renamePreserve(d, name, d, to, io) catch |e| switch (e) {
++            error.PathAlreadyExists => continue,
++            else => return e,
++        };
++        return to;
++    }
++    return error.PathAlreadyExists;
 +}
  
  const testing = std.testing;
@@ -410,6 +651,11 @@ diff --git src/store.zig src/store.zig
 -    try testing.expectEqual(2, s.issues.items.len);
 -    try testing.expectEqualStrings("First, edited", s.issues.items[s.find(1).?].title);
 -    try testing.expect(s.find(3) == null);
++/// A tmp dir's path from where the tests run.
++fn tmpPath(buf: []u8, tmp: *const testing.TmpDir, sub: []const u8) ![]const u8 {
++    return std.fmt.bufPrint(buf, ".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, sub });
++}
++
 +test "an issues file that isn't the shape the app saves is refused" {
 +    var tmp = testing.tmpDir(.{});
 +    defer tmp.cleanup();
@@ -422,9 +668,30 @@ diff --git src/store.zig src/store.zig
 +        "{\"issues\": [{\"number\": 1}]}",
 +        "{\"issues\": [{\"number\": -1, \"title\": \"x\", \"created\": 0, \"updated\": 0}]}",
 +        "{\"issues\": [{\"number\": 1, \"title\": \"x\", \"status\": \"lost\", \"created\": 0, \"updated\": 0}]}",
++        // Two issues of one number: neither row could be told apart.
++        "{\"issues\": [{\"number\": 1, \"title\": \"x\", \"created\": 0, \"updated\": 0}, {\"number\": 1, \"title\": \"y\", \"created\": 0, \"updated\": 0}]}",
 +    };
 +    for (bad) |bytes| {
 +        try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = bytes });
 +        try testing.expectError(error.Malformed, Store.load(testing.allocator, testing.io, data));
 +    }
++}
++
++test "issues too big to read back aren't saved over the file" {
++    const gpa = testing.allocator;
++    var tmp = testing.tmpDir(.{});
++    defer tmp.cleanup();
++    var buf: [256]u8 = undefined;
++    const data = try tmpPath(&buf, &tmp, "data");
++    try tmp.dir.createDirPath(testing.io, "data");
++    try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "{\"issues\": []}" });
++    const long: [max_description]u8 = @splat('a');
++    var s: Store = .{ .gpa = gpa };
++    defer s.issues.deinit(gpa); // the text is borrowed
++    for (0..Store.max_bytes / max_description + 1) |k|
++        try s.issues.append(gpa, .{ .number = @intCast(k + 1), .title = "t", .description = &long, .created = 0, .updated = 0 });
++    try testing.expectError(error.TooLarge, s.save(testing.io, data));
++    const kept = try tmp.dir.readFileAlloc(testing.io, "data/" ++ issues_name, gpa, .limited(100));
++    defer gpa.free(kept);
++    try testing.expectEqualStrings("{\"issues\": []}", kept);
  }
