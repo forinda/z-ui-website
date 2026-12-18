@@ -32,6 +32,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # Node runs the diff script alone: no pnpm here to cache for.
+          package-manager-cache: false
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.0
