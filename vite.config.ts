@@ -43,12 +43,12 @@ export default defineConfig({
           ['link', { rel: 'icon', href: '/favicon.ico', sizes: '48x48' }],
           ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
           ['meta', { name: 'theme-color', content: '#fda51d' }],
-          // Google tag (gtag.js): Google Analytics, the same property as learn-zig-with-forinda.
-          ['script', { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-RV6YZYYD1F' }],
+          // Google tag (gtag.js): Google Analytics, this site's own stream (zui.forinda.org).
+          ['script', { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-ZV2ZX4B98F' }],
           [
             'script',
             {},
-            "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', 'G-RV6YZYYD1F');",
+            "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\ngtag('config', 'G-ZV2ZX4B98F');",
           ],
         ],
       },
