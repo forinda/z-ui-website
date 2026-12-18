@@ -1,6 +1,6 @@
 ---
 title: "Examples"
-description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, and a tour of every widget. What each shows and how to run it."
+description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, an issue tracker, and a tour of every widget. What each shows and how to run it."
 group: "Start"
 order: 2
 ---
@@ -79,6 +79,19 @@ plan. It shows:
 - the last step shown listing what will be sent, and Create account going to the step to fix, an empty card not
   counted on the free plan;
 - a column laid out by `zui.layout`, the buttons pushed to the bottom by a growing spacer.
+## tasks
+
+```sh
+zig build tasks
+```
+
+An issue tracker for one person: a first-run splash asking who you are, a sidebar beside the issues as cards
+(status pills, priority, due dates, when each was updated), filtered by tabs, searched and sorted, an issue's form in
+a drawer sliding in beside them with rules and a check across fields, due dates typed in words, issues saved as JSON,
+and preferences for the style. The [Tasks tutorial](/tutorials/tasks/01-window) builds it step by step.
+
+![The tasks example: a sidebar with the app's mark, Issues and Preferences, and Ada Lovelace at its foot; three issue cards under All, Open and Done tabs, ZUI-3 "Polish the issue cards" selected with an In progress pill, High priority and a due date; its form in a drawer on the right with Delete, Save and close at the top, then Title, Description, Status, Priority and Due](/examples/tasks.png)
+
 ## widgets
 
 ```sh

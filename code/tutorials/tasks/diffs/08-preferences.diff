@@ -1,0 +1,339 @@
+diff --git src/main.zig src/main.zig
+--- src/main.zig
++++ src/main.zig
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: MIT
+ 
+-//! Tasks, an issue tracker for one person, on zui: step 7 of the Tasks
+-//! tutorial (https://zui.forinda.org/tutorials/tasks/07-finding).
++//! Tasks, an issue tracker for one person, on zui: step 8, the last, of
++//! the Tasks tutorial (https://zui.forinda.org/tutorials/tasks/08-preferences).
+ //!
+ //! - A first run that asks who you are, centred under the app's mark
+ //!   (`zui.Form`: name, email, a key like ZUI that numbers the issues
+@@ -18,6 +18,9 @@
+ //! - Issues saved as JSON in the app's data directory, written whole to
+ //!   a new file and renamed over the old (never half written); a file
+ //!   that doesn't read is kept aside, not overwritten.
++//! - Preferences (Ctrl+,): the style (follow the desktop, light, dark),
++//!   high contrast, reduced motion, and the profile again; the window's
++//!   size remembered (`zui.WindowState`).
+ //!
+ //! `zig build run` runs it (Linux, Wayland); `zig build test` tests it.
+ 
+@@ -30,7 +33,7 @@ pub const std_options: std.Options = .{ .log_level = .info };
+ 
+ /// The app's id: its directories' name and the desktop's name for it.
+ const app_id = "org.zui.Tasks";
+-/// The config file: the profile.
++/// The config file: the profile, the appearance, the window's size.
+ const config_name = "settings.toml";
+ 
+ const db = @import("store.zig");
+@@ -104,11 +107,25 @@ fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
+ // ---------------------------------------------------------------------
+ // The app.
+ 
++/// The preferences dialog's pages, and the rows its search finds.
++const pref_pages = [_]zui.widgets.PreferencesPage{
++    .{ .name = "appearance", .title = "Appearance", .icon = zui.icons.lucide.palette, .rows = &.{
++        .{ .title = "Style", .subtitle = "Follow the desktop, light or dark" },
++        .{ .title = "High contrast" },
++        .{ .title = "Reduce motion" },
++    } },
++    .{ .name = "profile", .title = "Profile", .icon = zui.icons.lucide.user, .rows = &.{
++        .{ .title = "Name" },
++        .{ .title = "Email" },
++        .{ .title = "Key", .subtitle = "The issues' prefix" },
++    } },
++};
++const style_names = [_][]const u8{ "Follow the desktop", "Light", "Dark" };
+ const filter_names = [_][]const u8{ "All", "Open", "Done" };
+ const sort_names = [_][]const u8{ "Newest first", "Title", "Priority", "Due date", "Last updated" };
+-/// The sidebar's pages: Issues, for now.
+-const nav_names = [_][]const u8{"Issues"};
+-const nav_icons = [_]zui.icons.Icon{zui.icons.lucide.list_todo};
++/// The sidebar's pages: Issues, and Preferences (a dialog).
++const nav_names = [_][]const u8{ "Issues", "Preferences" };
++const nav_icons = [_]zui.icons.Icon{ zui.icons.lucide.list_todo, zui.icons.lucide.settings };
+ 
+ const Rect = zui.DrawList.Rect;
+ 
+@@ -171,6 +188,9 @@ pub const App = struct {
+     config_dir: []const u8,
+     data_dir: []const u8,
+     config: zui.Settings,
++    /// The Ui drawing it, for the theme a preference changes (set once
++    /// both exist).
++    ui: ?*zui.Ui = null,
+     store: Store,
+     /// What went wrong with the files; shown in a bar.
+     problem: ?Problem = null,
+@@ -195,9 +215,16 @@ pub const App = struct {
+     /// order rows are in (`sort_names`).
+     selected: u32 = 0,
+     sort: usize = 0,
+-    /// The sidebar's selected page.
++    /// The sidebar's selected page (only Issues is one: Preferences is
++    /// a dialog).
+     nav: usize = 0,
+ 
++    prefs_open: bool = false,
++    prefs: zui.widgets.Preferences = .{},
++    style: usize = 0,
++    high_contrast: bool = false,
++    reduced_motion: bool = false,
++
+     /// A new issue's title takes the focus in its first frame.
+     focus_title: bool = false,
+ 
+@@ -253,6 +280,7 @@ pub const App = struct {
+         errdefer profile.deinit();
+         const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules, .checks = &.{dueAfterCreated} });
+ 
++        const style = config.getString("appearance.style") orelse "system";
+         var app: App = .{
+             .gpa = gpa,
+             .io = io,
+@@ -267,6 +295,9 @@ pub const App = struct {
+             .profile = profile,
+             .has_profile = config.getString("profile.key") != null,
+             .draft = draft,
++            .style = if (std.mem.eql(u8, style, "light")) 1 else if (std.mem.eql(u8, style, "dark")) 2 else 0,
++            .high_contrast = config.getBool("appearance.high_contrast") orelse false,
++            .reduced_motion = config.getBool("appearance.reduced_motion") orelse false,
+         };
+         if (kept) |k| {
+             @memcpy(app.kept_buf[0..k.len], k);
+@@ -305,6 +336,27 @@ pub const App = struct {
+         app.store.deinit();
+         app.config.deinit();
+     }
++    /// The style and the switches into `ui`: the theme drawn with.
++    pub fn applyAppearance(app: *const App, ui: *zui.Ui) void {
++        ui.follow_system = app.style == 0;
++        ui.theme = switch (app.style) {
++            1 => .light,
++            2 => .dark,
++            // The desktop's: dark or light, with its accent.
++            else => t: {
++                var t: zui.Theme = if (ui.system.color_scheme == .light) .light else .dark;
++                if (ui.system.accent) |a| t = t.withAccent(a);
++                break :t t;
++            },
++        };
++        // Not set: the desktop's choice.
++        ui.high_contrast = app.config.getBool("appearance.high_contrast");
++        ui.reduced_motion = app.config.getBool("appearance.reduced_motion");
++    }
++
++    fn restyle(app: *const App) void {
++        if (app.ui) |ui| app.applyAppearance(ui);
++    }
+ 
+     /// The profile's key ("ZUI"), the issues' prefix.
+     fn key(app: *const App) []const u8 {
+@@ -344,15 +396,19 @@ pub const App = struct {
+         try f.add(.{ .rect = .{ .rect = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
+         if (!app.has_profile) return app.welcome(f);
+ 
++        // The issue's shortcuts wait while Preferences, a modal dialog,
++        // have the keyboard.
+         const actions = [_]zui.Action{
+-            .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
+-            .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none },
++            .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n), .enabled = !app.prefs_open },
++            .{ .name = "preferences", .label = "Preferences", .shortcut = .ctrl(.comma) },
++            .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none and !app.prefs_open },
+         };
+         var save_now = false;
+         var new_now = false;
+         for (try zui.action.dispatch(f, &actions)) |i| switch (i) {
+             0 => new_now = true,
+-            1 => save_now = true,
++            1 => app.prefs_open = true,
++            2 => save_now = true,
+             else => {},
+         };
+         // Saved first: a new draft replaces this one only once it is.
+@@ -420,6 +476,7 @@ pub const App = struct {
+         }
+         if (new_now and save_now and app.editing == .none) try app.startNew(f);
+ 
++        try app.preferences(f);
+         if (try w.toasts(f, @src(), &app.toasts)) |id| if (id == app.undo_toast) try app.undoDelete();
+     }
+ 
+@@ -477,7 +534,11 @@ pub const App = struct {
+             try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, nav_names[row.index], .{});
+             if (row.index == 0) try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, try std.fmt.allocPrint(f.arena, "{d}", .{open}), .{ .role = .caption, .@"align" = .end });
+         }
+-        _ = try list.end();
++        const res = try list.end();
++        if (res.pressed orelse res.activated) |k| if (k == 1) {
++            app.prefs_open = true;
++            app.nav = 0;
++        };
+ 
+         // Who's using it: initials on an accent disc.
+         const a = l.rect(avatar);
+@@ -580,6 +641,7 @@ pub const App = struct {
+     }
+ 
+     // -- The issues. ----------------------------------------------------
++
+     /// The issues the search and filter let through, sorted: indexes
+     /// into the store.
+     fn visible(app: *const App, arena: std.mem.Allocator) ![]usize {
+@@ -954,6 +1016,41 @@ pub const App = struct {
+         if (app.problem != .issues_unsaved) app.report(.undo_failed);
+         app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
+     }
++
++    // -- Preferences. ---------------------------------------------------
++    fn preferences(app: *App, f: *zui.Ui.Frame) !void {
++        const w = zui.widgets;
++        var d = (try w.beginPreferencesDialog(f, @src(), &app.prefs_open, app.gpa, &app.prefs, &pref_pages, .{})) orelse return;
++        while (try d.next()) |p| {
++            const body = p.rect;
++            if (std.mem.eql(u8, p.name, "appearance")) {
++                var g = try w.beginPreferencesGroup(f, @src(), .{ .x = body.x, .y = body.y, .w = body.w, .h = 0 }, "", "How the window looks", .{});
++                if (try g.comboRow(@src(), "Style", &style_names, &app.style, .{ .subtitle = "Follow the desktop, light or dark" })) {
++                    try app.config.setString("appearance.style", switch (app.style) {
++                        1 => "light",
++                        2 => "dark",
++                        else => "system",
++                    });
++                    _ = app.saveConfig();
++                    app.restyle();
++                }
++                if (try g.switchRow(@src(), "High contrast", &app.high_contrast, .{})) {
++                    try app.config.setBool("appearance.high_contrast", app.high_contrast);
++                    _ = app.saveConfig();
++                    app.restyle();
++                }
++                if (try g.switchRow(@src(), "Reduce motion", &app.reduced_motion, .{})) {
++                    try app.config.setBool("appearance.reduced_motion", app.reduced_motion);
++                    _ = app.saveConfig();
++                    app.restyle();
++                }
++                _ = try g.end();
++            } else if (std.mem.eql(u8, p.name, "profile")) {
++                _ = try app.profileFields(f, .{ .x = body.x, .y = body.y, .w = body.w, .h = profileHeight(f) }, "Save Profile", false);
++            }
++        }
++        try w.endPreferencesDialog(f, &d);
++    }
+ };
+ 
+ /// The local day (days since 1970) of a time in seconds since 1970: as
+@@ -962,7 +1059,6 @@ fn dayOf(f: *const zui.Ui.Frame, seconds: i64) i32 {
+     const at: time.ZonedDateTime = .{ .instant = time.Instant.fromEpochSeconds(seconds) catch .{ .ns = 0 }, .zone = f.zone() };
+     return at.local().date.epochDays();
+ }
+-
+ pub fn main(init: std.process.Init) !void {
+     const gpa = init.gpa;
+     const io = init.io;
+@@ -985,10 +1081,16 @@ pub fn main(init: std.process.Init) !void {
+     var window = try zui.Window.openFromEnv(gpa, init.environ_map, "Tasks", null);
+     defer window.close();
+     try window.setAppId(app_id);
+-    // The desktop's settings: its style and accent, which zui follows.
++    // The size it had last time, and the desktop's style.
++    if (zui.WindowState.load(&app.config)) |ws| ws.apply(&window) catch {};
+     try ui.connectDesktop(init.environ_map);
++    app.ui = &ui;
++    app.applyAppearance(&ui);
+ 
+     try ui.run(io, &window, &app, App.build);
++
++    zui.WindowState.of(&window).save(&app.config) catch {};
++    _ = app.saveConfig();
+ }
+ 
+ // ---------------------------------------------------------------------
+@@ -1035,6 +1137,8 @@ const Harness = struct {
+             try s.save();
+         }
+         h.app = try .init(testing.allocator, testing.io, h.configDir(), h.dataDir());
++        h.app.ui = &h.ui;
++        h.app.applyAppearance(&h.ui);
+         return h;
+     }
+ 
+@@ -1207,6 +1311,21 @@ test "a damaged issues file is kept aside, not overwritten, and the app starts e
+     defer testing.allocator.free(kept);
+     try testing.expectEqualStrings("{ not json", kept);
+ }
++test "the style chosen in Preferences is the theme drawn with, and kept" {
++    const h = try Harness.create(true);
++    defer h.destroy();
++    try h.run();
++    try h.press(.comma, .{ .ctrl = true });
++    try testing.expect(h.app.prefs_open);
++    try h.click(.{ .role = .combobox, .label = "Style" });
++    try h.click(.{ .role = .menuitem, .label = "Light" });
++    try testing.expectEqual(1, h.app.style);
++    try testing.expect(!h.ui.follow_system);
++    try testing.expectEqual(zui.Theme.light, h.ui.theme);
++    var s = try zui.Settings.load(testing.allocator, testing.io, h.configDir(), config_name);
++    defer s.deinit();
++    try testing.expectEqualStrings("light", s.getString("appearance.style").?);
++}
+ 
+ /// Two issues saved through the form: "Write the tutorial" (ZUI-1) and
+ /// "Fix the build" (ZUI-2, done).
+@@ -1258,6 +1377,7 @@ test "a title too short is refused; an issue edited keeps its number and when it
+     try testing.expect(it.updated > made);
+     try testing.expectEqual(2, h.app.store.issues.items.len);
+ }
++
+ test "the filter and the search choose the rows" {
+     const h = try Harness.create(true);
+     defer h.destroy();
+@@ -1300,6 +1420,24 @@ test "a deleted issue comes back with Undo, and both are saved" {
+     try testing.expectEqual(3, saved.next_number);
+ }
+ 
++test "the profile's email must be one, and Preferences edit the profile" {
++    const h = try Harness.create(true);
++    defer h.destroy();
++    try h.run();
++    try h.press(.comma, .{ .ctrl = true });
++    try h.click(.{ .role = .list_item, .label = "Profile" });
++    try h.fill(.{ .role = .text_input, .label = "Email" }, "ada at example");
++    try h.click(.{ .role = .button, .label = "Save Profile" });
++    try testing.expect(h.has(.{ .role = .alert, .label_contains = "email" }));
++    try h.fill(.{ .role = .text_input, .label = "Email" }, "ada@example.com");
++    try h.fill(.{ .role = .text_input, .label = "Key" }, "WEB");
++    try h.click(.{ .role = .button, .label = "Save Profile" });
++    var s = try zui.Settings.load(testing.allocator, testing.io, h.configDir(), config_name);
++    defer s.deinit();
++    try testing.expectEqualStrings("ada@example.com", s.getString("profile.email").?);
++    try testing.expectEqualStrings("WEB", s.getString("profile.key").?);
++}
++
+ /// A tmp dir's path from where the tests run.
+ fn tmpPath(buf: []u8, tmp: *const testing.TmpDir, sub: []const u8) ![]const u8 {
+     return std.fmt.bufPrint(buf, ".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, sub });
+@@ -1382,6 +1520,19 @@ test "a save that fails keeps the form open, takes no number, and the warning go
+     try testing.expectEqual(1, h.app.store.issues.items[0].number);
+ }
+ 
++test "the issue's shortcuts wait while Preferences are open" {
++    const h = try Harness.create(true);
++    defer h.destroy();
++    try h.run();
++    try h.press(.n, .{ .ctrl = true });
++    try h.fill(.{ .role = .text_input, .label = "Title" }, "Half written");
++    try h.press(.comma, .{ .ctrl = true });
++    try h.press(.n, .{ .ctrl = true });
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqualStrings("Half written", h.app.draft.values.title.items);
++    try testing.expectEqual(0, h.app.store.issues.items.len);
++}
++
+ test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+     const h = try Harness.create(true);
+     defer h.destroy();

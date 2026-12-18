@@ -1,0 +1,491 @@
+diff --git src/main.zig src/main.zig
+--- src/main.zig
++++ src/main.zig
+@@ -1,18 +1,22 @@
+ // SPDX-License-Identifier: MIT
+ 
+-//! Tasks, an issue tracker for one person, on zui: step 3 of the Tasks
+-//! tutorial (https://zui.forinda.org/tutorials/tasks/03-validation).
++//! Tasks, an issue tracker for one person, on zui: step 4 of the Tasks
++//! tutorial (https://zui.forinda.org/tutorials/tasks/04-dates).
+ //!
+ //! - A sidebar (the mark, the pages) beside the issues as cards
+-//!   (`widgets.beginList`): status pills and priority, newest first.
+-//! - An issue's form in a drawer sliding in beside them (`zui.Form`):
+-//!   title, a long description, status and priority, with rules per
+-//!   field.
++//!   (`widgets.beginList`): status pills, priority, when each is due
++//!   and was updated ("2 hours ago": `widgets.timeLabel`), newest first.
++//! - An issue's form in a drawer sliding in beside them: title, a long
++//!   description, status, priority and a due date typed as words ("next
++//!   fri") or picked (`widgets.dateField`); rules per field and a check
++//!   across fields (the due date can't come before the issue was made:
++//!   `zui.time`).
+ //!
+ //! `zig build run` runs it (Linux, Wayland); `zig build test` tests it.
+ 
+ const std = @import("std");
+ const zui = @import("zui");
++const time = zui.time;
+ 
+ /// zui logs every Wayland message at `debug`; keep the terminal quiet.
+ pub const std_options: std.Options = .{ .log_level = .info };
+@@ -33,12 +37,17 @@ const Text = std.ArrayList(u8);
+ 
+ // ---------------------------------------------------------------------
+ // The form: an issue being edited.
++
+ /// An issue as its form edits it.
+ pub const Draft = struct {
+     title: Text = .empty,
+     description: Text = .empty,
+     status: Status = .todo,
+     priority: Priority = .medium,
++    /// ISO 8601, empty for none: what the date field reads and writes.
++    due: Text = .empty,
++    /// The day it was made (days since 1970), for the check below.
++    created_day: i32 = 0,
+ };
+ const D = zui.Form(Draft);
+ 
+@@ -50,7 +59,14 @@ const max_utf8 = 4;
+ const draft_rules = [_]D.PathRules{
+     D.rule("title", &.{ .required, .minLen(3), .maxLen(120) }),
+     D.rule("description", &.{.maxLen(max_description)}),
++    D.rule("due", &.{.date(null, null)}),
+ };
++/// A check across fields: the due date can't come before the issue was
++/// made.
++fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
++    const due = time.iso.parseDate(v.due.items) catch return; // the rule speaks
++    if (due.epochDays() < v.created_day) issues.fail("due", .{}, "Can't be before the issue was made.");
++}
+ 
+ // ---------------------------------------------------------------------
+ // The app.
+@@ -134,7 +150,7 @@ pub const App = struct {
+     undo_toast: u32 = 0,
+ 
+     pub fn init(gpa: std.mem.Allocator) !App {
+-        const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules });
++        const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules, .checks = &.{dueAfterCreated} });
+ 
+         return .{
+             .gpa = gpa,
+@@ -170,7 +186,7 @@ pub const App = struct {
+             else => {},
+         };
+         // Saved first: a new draft replaces this one only once it is.
+-        if (new_now and !save_now) try app.startNew();
++        if (new_now and !save_now) try app.startNew(f);
+ 
+         const w = zui.widgets;
+         const L = zui.layout;
+@@ -205,7 +221,7 @@ pub const App = struct {
+         try app.sidebar(f, l.rect(side), open);
+         try w.label(f, l.rect(title), "Issues", .{ .role = .title });
+         try w.label(f, l.rect(sub), counts, .{ .role = .caption });
+-        if (try w.button(f, @src(), l.rect(new), "New Issue", .{ .kind = .primary })) try app.startNew();
++        if (try w.button(f, @src(), l.rect(new), "New Issue", .{ .kind = .primary })) try app.startNew(f);
+ 
+         try app.issueList(f, l.rect(list));
+         if (drawer) |d| {
+@@ -216,7 +232,7 @@ pub const App = struct {
+             try app.issueForm(f, .{ .x = r.x, .y = r.y, .w = @round(drawer_w * s), .h = r.h }, save_now);
+             try f.add(.pop_clip);
+         }
+-        if (new_now and save_now and app.editing == .none) try app.startNew();
++        if (new_now and save_now and app.editing == .none) try app.startNew(f);
+ 
+         if (try w.toasts(f, @src(), &app.toasts)) |id| if (id == app.undo_toast) try app.undoDelete();
+     }
+@@ -276,7 +292,7 @@ pub const App = struct {
+     }
+ 
+     /// The issues as cards: key and title, the description's first line,
+-    /// status and priority.
++    /// status, priority, when it's due and when it last changed.
+     fn issueList(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
+         const w = zui.widgets;
+         const c = f.theme.colors;
+@@ -288,6 +304,7 @@ pub const App = struct {
+             if (app.store.issues.items[k].number == app.selected) break i;
+         } else null;
+         var index = shown orelse 0;
++        const today = f.today();
+         const pad = @round(f.theme.spacing.lg * s);
+         const line = @round(f.theme.text.body * s * 1.5);
+         var list = try w.beginList(f, @src(), rect, rows.len, &index, .{ .label = "Issues", .row_h = 76, .none_selected = shown == null });
+@@ -299,7 +316,7 @@ pub const App = struct {
+             // A hairline between cards.
+             try f.add(.{ .rect = .{ .rect = .{ .x = r.x + pad, .y = r.y + r.h - @max(1, @round(s)), .w = @max(0, r.w - 2 * pad), .h = @max(1, @round(s)) }, .color = c.border.fade(0.4) } });
+             const top = @round(r.y + (r.h - 2 * line) / 2);
+-            // Right: status and priority.
++            // Right: status and priority, then due and updated.
+             const right_w = @round(250 * s);
+             const rx = r.x + r.w - pad - right_w;
+             const pill_w = @round(118 * s);
+@@ -312,6 +329,19 @@ pub const App = struct {
+                 .low => zui.icons.lucide.chevron_down,
+             }, .{ .size = isz, .color = if (it.priority == .high) c.invalid else c.text_muted });
+             try w.label(f, .{ .x = pr.x + isz + @round(6 * s), .y = pr.y, .w = @max(0, pr.w - isz - @round(6 * s)), .h = line }, priority_names[@backingInt(it.priority)], .{ .role = .caption, .color = c.text });
++            const second: Rect = .{ .x = rx, .y = top + line, .w = pill_w, .h = line };
++            if (time.iso.parseDate(it.due)) |due| {
++                // Overdue, unless done: in the error color.
++                const late = it.status != .done and due.epochDays() < today.epochDays();
++                var buf: [64]u8 = undefined;
++                var out: std.Io.Writer = .fixed(&buf);
++                try out.writeAll("Due ");
++                try time.format(&out, due, .{ .date = .medium });
++                try w.label(f, second, try f.arena.dupe(u8, out.buffered()), .{ .role = .caption, .color = if (late and !row.selected) c.invalid else muted });
++                // Turning late at midnight: a frame then.
++                if (it.status != .done and !late) f.redrawAt(f.nextLocalMidnight());
++            } else |_| {}
++            try w.timeLabel(f, @src(), .{ .x = pr.x, .y = second.y, .w = pr.w, .h = line }, time.Instant.fromEpochSeconds(it.updated) catch .{ .ns = 0 }, .{ .key = it.number, .size = f.theme.text.small, .color = muted });
+ 
+             // Left: key and title, the description's first line.
+             const lx = r.x + pad;
+@@ -344,13 +374,13 @@ pub const App = struct {
+         try w.icon(f, l.rect(ic), zui.icons.lucide.inbox, .{ .size = @round(48 * s), .color = f.theme.colors.text_muted });
+         try w.label(f, l.rect(a), head, .{ .role = .heading, .@"align" = .center });
+         try w.label(f, l.rect(b), text, .{ .color = f.theme.colors.text_muted, .@"align" = .center });
+-        if (try w.button(f, @src(), l.rect(btn), "New Issue", .{ .key = 1 })) try app.startNew();
++        if (try w.button(f, @src(), l.rect(btn), "New Issue", .{ .key = 1 })) try app.startNew(f);
+     }
+ 
+     // -- An issue's form. -----------------------------------------------
+ 
+-    fn startNew(app: *App) !void {
+-        try app.draft.reset(.{});
++    fn startNew(app: *App, f: *zui.Ui.Frame) !void {
++        try app.draft.reset(.{ .created_day = f.today().epochDays() });
+         app.editing = .new;
+         app.focus_title = true;
+     }
+@@ -360,9 +390,10 @@ pub const App = struct {
+         const it = app.store.issues.items[k];
+         app.selected = number;
+         // Built in the frame's arena: `reset` keeps a copy of its own.
+-        var v: Draft = .{ .status = it.status, .priority = it.priority };
++        var v: Draft = .{ .status = it.status, .priority = it.priority, .created_day = dayOf(f, it.created) };
+         try v.title.appendSlice(f.arena, it.title);
+         try v.description.appendSlice(f.arena, it.description);
++        try v.due.appendSlice(f.arena, it.due);
+         try app.draft.reset(v);
+         app.editing = .{ .issue = number };
+     }
+@@ -382,6 +413,9 @@ pub const App = struct {
+             .issue => |n| try std.fmt.allocPrint(f.arena, "Edit #{d}", .{n}),
+             else => "New Issue",
+         };
++        // Ctrl+S from a field: as Save's click would, it leaves the
++        // field, so a date typed is taken (or refused) before saving.
++        if (save_now) f.focus(.none);
+ 
+         // The header: its title, then the actions, at the top, where a
+         // toast in the window's corner never covers them.
+@@ -406,6 +440,7 @@ pub const App = struct {
+         const pair = try l.node(col, .{ .width = .grow, .gap = gap });
+         const status = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Status", ctl, .{}) });
+         const priority = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Priority", ctl, .{}) });
++        const due = try l.node(col, .{ .width = .grow, .content = try D.fieldContent(f, "Due", try w.dateFieldContent(f, .{}), .{ .hint = w.date_field_hint }) });
+         l.solve(.{ .x = rect.x, .y = 0, .w = rect.w, .h = 0 });
+         const content_h = l.rect(col).h;
+         const top = rect.y + pad + h + gap;
+@@ -474,6 +509,17 @@ pub const App = struct {
+             if (try w.dropdown(f, @src(), fld.control, &priority_names, &k, .{ .label = "Priority" })) fld.value.* = @fromBackingInt(@intCast(k));
+             try form.endField(f, fld);
+         }
++        {
++            // The date field reads typed words and the calendar; the
++            // form keeps the date as ISO 8601 text.
++            var fld = try form.field(f, "due", .{}, at(&l, due, dy), "Due", .{ .hint = w.date_field_hint });
++            var date: ?time.PlainDate = time.iso.parseDate(fld.value.items) catch null;
++            if ((try w.dateField(f, @src(), fld.control, &date, .{ .label = "Due", .field = &fld.field })).changed) {
++                fld.value.clearRetainingCapacity();
++                if (date) |d| try fld.value.print(form.gpa, "{f}", .{d});
++            }
++            try form.endField(f, fld);
++        }
+         try sc.end(f);
+         // What's scrolled out takes no pointer (input isn't clipped with
+         // drawing); a field the focus comes to is scrolled into view.
+@@ -495,6 +541,7 @@ pub const App = struct {
+         // Saved once its fields have taken this frame's input.
+         if (save_pressed or save_now) try app.saveIssue(f);
+     }
++
+     /// Checks the form and, when it passes, saves the issue.
+     fn saveIssue(app: *App, f: *zui.Ui.Frame) !void {
+         const form = &app.draft;
+@@ -503,12 +550,15 @@ pub const App = struct {
+         const t = std.mem.trim(u8, v.title.items, " ");
+         std.mem.copyForwards(u8, v.title.items, t);
+         v.title.items.len = t.len;
++        // A new issue is made the day it's saved, not opened.
++        if (app.editing == .new) v.created_day = f.today().epochDays();
+         // Every rule and check; the first field to fix gets the focus.
+         if (!try form.submit(f)) return;
+         defer form.finish();
+-        const number = switch (app.editing) {
+-            .issue => |n| n,
+-            else => app.store.next_number,
++        const now = f.now().epochSeconds();
++        const number, const created = switch (app.editing) {
++            .issue => |n| .{ n, app.store.issues.items[app.store.find(n) orelse return].created },
++            else => .{ app.store.next_number, now },
+         };
+         try app.store.put(.{
+             .number = number,
+@@ -516,6 +566,9 @@ pub const App = struct {
+             .description = v.description.items,
+             .status = v.status,
+             .priority = v.priority,
++            .due = v.due.items,
++            .created = created,
++            .updated = now,
+         });
+         if (app.editing == .new) app.store.next_number += 1;
+         // Saved: the drawer closes, the toast says so.
+@@ -554,6 +607,13 @@ pub const App = struct {
+     }
+ };
+ 
++/// The local day (days since 1970) of a time in seconds since 1970: as
++/// `today` counts it, so an issue's day doesn't move when it's edited.
++fn dayOf(f: *const zui.Ui.Frame, seconds: i64) i32 {
++    const at: time.ZonedDateTime = .{ .instant = time.Instant.fromEpochSeconds(seconds) catch .{ .ns = 0 }, .zone = f.zone() };
++    return at.local().date.epochDays();
++}
++
+ pub fn main(init: std.process.Init) !void {
+     const gpa = init.gpa;
+ 
+@@ -589,8 +649,12 @@ const Harness = struct {
+     sans: zui.fonts.Sans = undefined,
+     app: App = undefined,
+     w: ?Headless = null,
++    /// The wall clock each step's window starts at.
++    wall: i96 = noon,
+     /// Each step's window's size.
+     size: [2]i32 = .{ 1280, 800 },
++    /// 9 December 2026 at noon, UTC: the wall clock in every step.
++    const noon: i96 = (@as(i96, 20796) * std.time.s_per_day + 12 * std.time.s_per_hour) * std.time.ns_per_s;
+ 
+     fn create() !*Harness {
+         const h = try testing.allocator.create(Harness);
+@@ -612,6 +676,7 @@ const Harness = struct {
+     fn window(h: *Harness) !*Headless {
+         if (h.w) |*w| w.close();
+         h.w = try .open(testing.allocator, h.size[0], h.size[1], 1);
++        h.w.?.wall_ns = h.wall;
+         return &h.w.?;
+     }
+ 
+@@ -677,16 +742,28 @@ test "an issue is checked, saved and numbered" {
+     try testing.expect(h.has(.{ .role = .alert, .label_contains = "required" }));
+ 
+     try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
++    // A due date before the issue was made: the check across fields.
++    try h.fill(.{ .role = .text_input, .label = "Due" }, "yesterday");
++    try h.press(.enter, .{});
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqual(0, h.app.store.issues.items.len);
++    try testing.expect(h.has(.{ .role = .alert, .label = "Can't be before the issue was made." }));
++
++    try h.fill(.{ .role = .text_input, .label = "Due" }, "tomorrow");
++    try h.press(.enter, .{});
+     try h.press(.s, .{ .ctrl = true });
+     try testing.expectEqual(1, h.app.store.issues.items.len);
+     const it = h.app.store.issues.items[0];
+     try testing.expectEqual(1, it.number);
+     try testing.expectEqualStrings("Write the tutorial", it.title);
++    try testing.expectEqualStrings("2026-12-10", it.due);
+     try testing.expect(h.has(.{ .role = .label, .label = "#1" }));
+ 
+     var audit = try zui.testing.audit(testing.allocator, .fromUi(&h.ui, h.w.?.bitmap()));
+     defer audit.deinit();
+-    try audit.expectAccessible(.{});
++    // ponytail: the date field's calendar button is 19 px at scale 1
++    // (#840); drop this once it's 24.
++    try audit.expectAccessible(.{ .exempt = &.{.{ .rule = .target_size, .label = "Choose Date" }} });
+ }
+ 
+ /// Two issues saved through the form: "Write the tutorial" (#1) and
+@@ -703,10 +780,12 @@ fn twoIssues(h: *Harness) !void {
+     try h.press(.s, .{ .ctrl = true });
+     try testing.expectEqual(2, h.app.store.issues.items.len);
+ }
+-test "a title too short is refused; an issue edited keeps its number" {
++
++test "a title too short is refused; an issue edited keeps its number and when it was made" {
+     const h = try Harness.create();
+     defer h.destroy();
+     try twoIssues(h);
++    const made = h.app.store.issues.items[0].created;
+ 
+     try h.click(.{ .role = .label, .label = "#1" });
+     try testing.expect(h.app.editing == .issue and h.app.editing.issue == 1);
+@@ -714,7 +793,7 @@ test "a title too short is refused; an issue edited keeps its number" {
+         // The row clicked is selected and focused: its text still reads.
+         var audit = try zui.testing.audit(testing.allocator, .fromUi(&h.ui, h.w.?.bitmap()));
+         defer audit.deinit();
+-        try audit.expectAccessible(.{});
++        try audit.expectAccessible(.{ .exempt = &.{.{ .rule = .target_size, .label = "Choose Date" }} });
+     }
+     try h.fill(.{ .role = .text_input, .label = "Title" }, "ab");
+     try h.press(.s, .{ .ctrl = true });
+@@ -724,13 +803,17 @@ test "a title too short is refused; an issue edited keeps its number" {
+         // The drawer open, an error showing: still accessible.
+         var audit = try zui.testing.audit(testing.allocator, .fromUi(&h.ui, h.w.?.bitmap()));
+         defer audit.deinit();
+-        try audit.expectAccessible(.{});
++        try audit.expectAccessible(.{ .exempt = &.{.{ .rule = .target_size, .label = "Choose Date" }} });
+     }
+ 
++    // The next day: edited, it keeps its number and when it was made.
++    h.wall += std.time.ns_per_day;
+     try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the whole tutorial");
+     try h.press(.s, .{ .ctrl = true });
+     const it = h.app.store.issues.items[h.app.store.find(1).?];
+     try testing.expectEqualStrings("Write the whole tutorial", it.title);
++    try testing.expectEqual(made, it.created);
++    try testing.expect(it.updated > made);
+     try testing.expectEqual(2, h.app.store.issues.items.len);
+ }
+ 
+@@ -772,12 +855,47 @@ test "every field of the form is in reach at 800 by 600" {
+     try h.press(.n, .{ .ctrl = true });
+     // Below the drawer's fold: the focus (Tab, a screen reader) brings
+     // it into view.
+-    zui.testing.focus(&h.ui, try h.one(.{ .role = .combobox, .label = "Priority" }));
++    zui.testing.focus(&h.ui, try h.one(.{ .role = .text_input, .label = "Due" }));
+     _ = try h.window();
+     try h.run();
+-    const last = try h.one(.{ .role = .combobox, .label = "Priority" });
+-    try testing.expect(!last.state.clipped);
+-    try testing.expect(last.bounds.y + last.bounds.h <= 600);
++    const due = try h.one(.{ .role = .text_input, .label = "Due" });
++    try testing.expect(!due.state.clipped);
++    try testing.expect(due.bounds.y + due.bounds.h <= 600);
++}
++
++test "a card due tomorrow turns late at midnight" {
++    const h = try Harness.create();
++    defer h.destroy();
++    const ten_days_ago = @divFloor(Harness.noon, std.time.ns_per_s) - 10 * std.time.s_per_day;
++    try h.app.store.put(.{ .number = 1, .title = "Soon", .due = "2026-12-10", .created = @intCast(ten_days_ago), .updated = @intCast(ten_days_ago) });
++    h.app.store.next_number = 2;
++    try h.run();
++    const midnight: i96 = @as(i96, 20797) * std.time.s_per_day * std.time.ns_per_s;
++    try testing.expect(h.w.?.wall_timer.? <= midnight);
++}
++
++test "an issue made late in the evening keeps its day when edited" {
++    // Off Linux the local zone is UTC, whatever TZ says.
++    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
++    const h = try Harness.create();
++    defer h.destroy();
++    var env: std.process.Environ.Map = .init(testing.allocator);
++    defer env.deinit();
++    try env.put("TZ", "EST5");
++    try h.ui.loadLocalZone(&env);
++    // 23:30 on 9 December in New York: 04:30 on the 10th in UTC.
++    h.wall = Harness.noon + (16 * std.time.s_per_hour + 30 * std.time.s_per_min) * std.time.ns_per_s;
++    try h.run();
++    try h.press(.n, .{ .ctrl = true });
++    try h.fill(.{ .role = .text_input, .label = "Title" }, "Late one");
++    try h.fill(.{ .role = .text_input, .label = "Due" }, "2026-12-09");
++    try h.press(.enter, .{});
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqual(1, h.app.store.issues.items.len);
++    try h.click(.{ .role = .label, .label = "#1" });
++    try h.fill(.{ .role = .text_input, .label = "Title" }, "Late one, edited");
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqualStrings("Late one, edited", h.app.store.issues.items[0].title);
+ }
+ 
+ test "a title past its limit in characters is refused, not cut" {
+@@ -795,6 +913,36 @@ test "a title past its limit in characters is refused, not cut" {
+     try testing.expect(h.has(.{ .role = .alert, .label = "At most 120 characters." }));
+ }
+ 
++test "Ctrl+S takes the date typed, or refuses it, without Enter" {
++    const h = try Harness.create();
++    defer h.destroy();
++    try h.run();
++    try h.press(.n, .{ .ctrl = true });
++    try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
++    try h.fill(.{ .role = .text_input, .label = "Due" }, "not a date");
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqual(0, h.app.store.issues.items.len);
++    try h.fill(.{ .role = .text_input, .label = "Due" }, "tomorrow");
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqual(1, h.app.store.issues.items.len);
++    try testing.expectEqualStrings("2026-12-10", h.app.store.issues.items[0].due);
++}
++
++test "a new issue saved after midnight is checked against the day it's saved" {
++    const h = try Harness.create();
++    defer h.destroy();
++    h.wall = Harness.noon + (11 * std.time.s_per_hour + 59 * std.time.s_per_min) * std.time.ns_per_s;
++    try h.run();
++    try h.press(.n, .{ .ctrl = true });
++    try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
++    try h.fill(.{ .role = .text_input, .label = "Due" }, "2026-12-09");
++    try h.press(.enter, .{});
++    h.wall += 2 * std.time.ns_per_min;
++    try h.press(.s, .{ .ctrl = true });
++    try testing.expectEqual(0, h.app.store.issues.items.len);
++    try testing.expect(h.has(.{ .role = .alert, .label = "Can't be before the issue was made." }));
++}
++
+ test "a title is checked as it will be saved, spaces trimmed" {
+     const h = try Harness.create();
+     defer h.destroy();
+diff --git src/store.zig src/store.zig
+--- src/store.zig
++++ src/store.zig
+@@ -21,6 +21,11 @@ pub const Issue = struct {
+     description: []const u8 = "",
+     status: Status = .todo,
+     priority: Priority = .medium,
++    /// The due date as ISO 8601 ("2026-12-18"), empty for none.
++    due: []const u8 = "",
++    /// When it was made and last changed, in seconds since 1970.
++    created: i64,
++    updated: i64,
+ };
+ 
+ /// The issues, each one's text owned (allocated with `gpa`).
+@@ -37,6 +42,7 @@ pub const Store = struct {
+     pub fn free(gpa: std.mem.Allocator, it: *Issue) void {
+         gpa.free(it.title);
+         gpa.free(it.description);
++        gpa.free(it.due);
+     }
+ 
+     /// `it` with its text copied into `gpa`.
+@@ -45,6 +51,8 @@ pub const Store = struct {
+         out.title = try gpa.dupe(u8, it.title);
+         errdefer gpa.free(out.title);
+         out.description = try gpa.dupe(u8, it.description);
++        errdefer gpa.free(out.description);
++        out.due = try gpa.dupe(u8, it.due);
+         return out;
+     }
+ 
+@@ -74,10 +82,10 @@ test "put copies an issue's text and replaces the issue of its number" {
+     var s: Store = .{ .gpa = testing.allocator };
+     defer s.deinit();
+     var title = "First".*;
+-    try s.put(.{ .number = 1, .title = &title });
++    try s.put(.{ .number = 1, .title = &title, .created = 0, .updated = 0 });
+     title[0] = 'X'; // the store kept its own copy
+-    try s.put(.{ .number = 2, .title = "Second" });
+-    try s.put(.{ .number = 1, .title = "First, edited" });
++    try s.put(.{ .number = 2, .title = "Second", .created = 0, .updated = 0 });
++    try s.put(.{ .number = 1, .title = "First, edited", .created = 0, .updated = 1 });
+     try testing.expectEqual(2, s.issues.items.len);
+     try testing.expectEqualStrings("First, edited", s.issues.items[s.find(1).?].title);
+     try testing.expect(s.find(3) == null);
