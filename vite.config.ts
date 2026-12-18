@@ -23,7 +23,7 @@ export default defineConfig({
       llms: {
         title: 'z-ui',
         summary:
-          'z-ui: zui, a lean desktop UI framework written from scratch in Zig 0.17 (Wayland wire protocol, software renderer, own font engine), and swala, the code editor built on it.',
+          'z-ui: zui, a lean desktop UI framework written from scratch in Zig 0.17 (Wayland wire protocol, software renderer, own font engine).',
         site,
       },
     }),

@@ -1,6 +1,6 @@
 ---
 title: "z-ui"
-description: "A lean, composable, cross-platform desktop UI framework in Zig, built from the ground up, and swala, the code editor built on it."
+description: "A lean, composable, cross-platform desktop UI framework in Zig, built from the ground up."
 layout: /src/layouts/home.tscl
 ---
 

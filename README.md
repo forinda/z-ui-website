@@ -6,8 +6,8 @@
 
 **Native desktop UI, from the window down to the glyph.**
 
-The docs and home of [z-ui](https://github.com/forinda/z-ui): zui, a desktop UI framework written from scratch in Zig,<br />
-and [swala](https://github.com/forinda/swala), the code editor built on it.
+The docs and home of [z-ui](https://github.com/forinda/z-ui): zui, a desktop UI framework written from scratch in Zig.<br />
+[swala](https://github.com/forinda/swala), the code editor built on it, has its own site: https://swala.forinda.org/.
 
 [**Open the site**](https://zui.forinda.org/) &nbsp;·&nbsp;
 [Getting started](https://zui.forinda.org/guide/getting-started) &nbsp;·&nbsp;
@@ -27,7 +27,7 @@ and [swala](https://github.com/forinda/swala), the code editor built on it.
 ## What it is
 
 z-ui's design, roadmap and how-it-works notes live here, not in the framework's repository. Every page is Markdown,
-kept in step with zui's and swala's code: names, behaviour and limits come from `main`. z-ui is pre-1.0, and the docs
+kept in step with zui's code: names, behaviour and limits come from `main`. z-ui is pre-1.0, and the docs
 don't describe what isn't built as if it were.
 
 - **[Guide](https://zui.forinda.org/guide/getting-started):** a first app, the examples, themes, forms
@@ -35,8 +35,8 @@ don't describe what isn't built as if it were.
 - **[Design](https://zui.forinda.org/design):** what z-ui is for, the decisions and why, the roadmap,
   and the Features page: where each area stands.
 - **[How it works](https://zui.forinda.org/how-it-works):** one page per layer, bottom up: Wayland,
-  D-Bus, the renderer, the font engine, text and frames, widgets, then swala's editor core and the tools that drive a
-  running app.
+  D-Bus, the renderer, the font engine, text and frames, widgets, then the tools that drive a running
+  app.
 
 <img src=".github/assets/home.png" alt="The home page in light mode: the headline beside the widgets example and its loupe" width="100%" />
 
