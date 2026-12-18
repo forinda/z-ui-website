@@ -354,7 +354,7 @@ diff --git src/main.zig src/main.zig
      try testing.expectEqual(2, h.app.store.issues.items.len);
  }
  
-@@ -772,12 +855,45 @@ test "every field of the form is in reach at 800 by 600" {
+@@ -772,12 +855,47 @@ test "every field of the form is in reach at 800 by 600" {
      try h.press(.n, .{ .ctrl = true });
      // Below the drawer's fold: the focus (Tab, a screen reader) brings
      // it into view.
@@ -382,6 +382,8 @@ diff --git src/main.zig src/main.zig
 +}
 +
 +test "an issue made late in the evening keeps its day when edited" {
++    // Off Linux the local zone is UTC, whatever TZ says.
++    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
 +    const h = try Harness.create();
 +    defer h.destroy();
 +    var env: std.process.Environ.Map = .init(testing.allocator);
@@ -404,7 +406,7 @@ diff --git src/main.zig src/main.zig
  }
  
  test "a title past its limit in characters is refused, not cut" {
-@@ -795,6 +911,36 @@ test "a title past its limit in characters is refused, not cut" {
+@@ -795,6 +913,36 @@ test "a title past its limit in characters is refused, not cut" {
      try testing.expect(h.has(.{ .role = .alert, .label = "At most 120 characters." }));
  }
  

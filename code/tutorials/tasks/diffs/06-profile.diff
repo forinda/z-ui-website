@@ -663,16 +663,16 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      const ten_days_ago = @divFloor(Harness.noon, std.time.ns_per_s) - 10 * std.time.s_per_day;
      try h.app.store.put(.{ .number = 1, .title = "Soon", .due = "2026-12-10", .created = @intCast(ten_days_ago), .updated = @intCast(ten_days_ago) });
-@@ -1099,7 +1382,7 @@ test "a card due tomorrow turns late at midnight" {
- }
- 
+@@ -1101,7 +1384,7 @@ test "a card due tomorrow turns late at midnight" {
  test "an issue made late in the evening keeps its day when edited" {
+     // Off Linux the local zone is UTC, whatever TZ says.
+     if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      var env: std.process.Environ.Map = .init(testing.allocator);
      defer env.deinit();
-@@ -1114,14 +1397,14 @@ test "an issue made late in the evening keeps its day when edited" {
+@@ -1116,14 +1399,14 @@ test "an issue made late in the evening keeps its day when edited" {
      try h.press(.enter, .{});
      try h.press(.s, .{ .ctrl = true });
      try testing.expectEqual(1, h.app.store.issues.items.len);
@@ -689,7 +689,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1136,7 +1419,7 @@ test "a title past its limit in characters is refused, not cut" {
+@@ -1138,7 +1421,7 @@ test "a title past its limit in characters is refused, not cut" {
  }
  
  test "Ctrl+S takes the date typed, or refuses it, without Enter" {
@@ -698,7 +698,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1151,7 +1434,7 @@ test "Ctrl+S takes the date typed, or refuses it, without Enter" {
+@@ -1153,7 +1436,7 @@ test "Ctrl+S takes the date typed, or refuses it, without Enter" {
  }
  
  test "a new issue saved after midnight is checked against the day it's saved" {
@@ -707,7 +707,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      h.wall = Harness.noon + (11 * std.time.s_per_hour + 59 * std.time.s_per_min) * std.time.ns_per_s;
      try h.run();
-@@ -1166,7 +1449,7 @@ test "a new issue saved after midnight is checked against the day it's saved" {
+@@ -1168,7 +1451,7 @@ test "a new issue saved after midnight is checked against the day it's saved" {
  }
  
  test "a title is checked as it will be saved, spaces trimmed" {
@@ -716,7 +716,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1180,12 +1463,12 @@ test "a title is checked as it will be saved, spaces trimmed" {
+@@ -1182,12 +1465,12 @@ test "a title is checked as it will be saved, spaces trimmed" {
  }
  
  test "only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {

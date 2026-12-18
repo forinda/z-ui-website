@@ -473,7 +473,7 @@ diff --git src/main.zig src/main.zig
  }
  
  test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
-@@ -970,6 +1194,7 @@ test "only the latest delete offers Undo, and an Undo that fails keeps the issue
+@@ -972,6 +1196,7 @@ test "only the latest delete offers Undo, and an Undo that fails keeps the issue
      try h.app.undoDelete();
      h.app.store.gpa = testing.allocator;
      try testing.expect(h.app.deleted != null);
