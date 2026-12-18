@@ -22,10 +22,9 @@ export const groups = {
   ],
   // What z-ui is for and why, and what comes next.
   design: [{ title: 'Decisions and plan', icon: 'book' }],
-  // zui's layers bottom up, then swala's editor core, then the tools that drive a running app.
+  // zui's layers bottom up, then the tools that drive a running app. swala's pages are on swala.forinda.org.
   'how-it-works': [
     { title: 'Layers', icon: 'layers' },
-    { title: 'swala', icon: 'code' },
     { title: 'Tools', icon: 'terminal' },
   ],
 } as const satisfies Record<SectionKey, G>

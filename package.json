@@ -2,7 +2,7 @@
   "name": "z-ui-website",
   "private": true,
   "type": "module",
-  "description": "The z-ui website: docs for zui, a desktop UI framework written from scratch in Zig, and swala, the code editor built on it. Built with clarusjs.",
+  "description": "The z-ui website: docs for zui, a desktop UI framework written from scratch in Zig. Built with clarusjs.",
   "license": "MIT",
   "packageManager": "pnpm@12.21.0",
   "engines": {

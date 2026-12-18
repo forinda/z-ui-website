@@ -19,10 +19,9 @@ zui is built from scratch in layers, each on the one below. One page per layer, 
    immediate-mode frame, layout, theme and semantic tree.
 5. [Widgets](/how-it-works/widgets): plain functions, from labels to split panes and tabs.
 
-swala, the editor:
-
-- [Editor core](/how-it-works/editor-core): huge files, edits as operations, undo per author, commands.
-- [Regex](/how-it-works/regex): swala's own regex engine, linear in time, Unicode-aware.
+swala, the editor, has its own site: its [editor core](https://swala.forinda.org/how-it-works/editor-core) (huge
+files, edits as operations, undo per author, commands) and its
+[regex engine](https://swala.forinda.org/how-it-works/regex) (linear in time, Unicode-aware).
 
 Tools:
 

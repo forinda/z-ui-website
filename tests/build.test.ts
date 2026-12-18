@@ -47,6 +47,14 @@ const SITE_MD = SITE.replace(/\/$/, '')
 /** A page's copy: src/pages/design/features.md → design/features.md, a folder's index.md stays index.md. */
 const copyOf = (file: string) => relative(PAGES, file)
 
+test('the build writes 404.html at the root for addresses the site has no page for, and lists it nowhere', () => {
+  const page = readFileSync(join(CLIENT, '404.html'), 'utf8')
+  assert.match(page, /<title>Page not found · [^<]+<\/title>/)
+  assert.match(page, /<h1>Page not found<\/h1>/)
+  assert.doesNotMatch(readFileSync(join(CLIENT, 'sitemap.xml'), 'utf8'), /404/)
+  assert.doesNotMatch(readFileSync(join(CLIENT, 'llms.txt'), 'utf8'), /404/)
+})
+
 test('the build writes each page as markdown, pages.json listing them, and llms.txt linking them', () => {
   const files = mdUnder(PAGES)
   for (const file of files) {

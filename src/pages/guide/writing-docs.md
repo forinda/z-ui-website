@@ -93,8 +93,8 @@ layer), but don't make a group for every page.
 ## Links
 
 - **Between pages:** link by route, from the site's root: `[Renderer](/how-it-works/renderer)`, with a heading's
-  anchor if needed: `[its limits](/how-it-works/editor-core#limits)`. Don't write the `/z-ui-website/` prefix; the
-  build adds it. `pnpm test` fails on a link to a page that doesn't exist.
+  anchor if needed: `[its limits](/how-it-works/renderer#limits)`. Don't write a base path; the build adds
+  one if it's set. `pnpm test` fails on a link to a page that doesn't exist.
 - **Headings are anchors.** A heading's anchor is made from its text (`## The view` is `#the-view`), so renaming a
   heading breaks links to it. Search for the old anchor before you rename.
 - **To z-ui's source:** link the file on GitHub, on `main`:

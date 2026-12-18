@@ -22,5 +22,5 @@ export const theme: ThemeConfig = {
   pages,
   // The framework's source, issues and milestones.
   social: [{ label: 'GitHub', href: 'https://github.com/forinda/z-ui', icon: 'github' }],
-  footer: 'z-ui: a desktop UI framework in Zig, built from the ground up, and swala, the editor that drives it.',
+  footer: 'z-ui: a desktop UI framework in Zig, built from the ground up.',
 }
