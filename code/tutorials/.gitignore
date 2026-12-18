@@ -1,0 +1,4 @@
+# What building a step leaves behind.
+.zig-cache/
+zig-out/
+zig-pkg/

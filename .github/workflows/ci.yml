@@ -22,3 +22,27 @@ jobs:
       - run: pnpm format:check
       - run: pnpm check
       - run: pnpm build
+
+  # The tutorials' code: every step of every tutorial (code/tutorials/<name>/steps/) formatted, built and tested
+  # against the zui it pins, and each step's diff (what its page shows changed) in step with its code.
+  tutorials:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - name: Diffs up to date
+        run: node scripts/tutorial-diffs.ts --check
+      - name: Format
+        run: zig fmt --check code/tutorials
+      - name: Build and test each step
+        run: |
+          for step in code/tutorials/*/steps/*/; do
+            echo "::group::$step"
+            (cd "$step" && zig build test --summary all) || { echo "::error::$step failed"; exit 1; }
+            echo "::endgroup::"
+          done

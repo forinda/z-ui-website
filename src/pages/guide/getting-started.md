@@ -263,6 +263,8 @@ keeping what it read for a quarter of an hour. Only pages `pages.json` lists are
 ## More
 
 - [Examples](/guide/examples): a to-do list and a tour of every widget
+- [Tutorial: Tasks](/tutorials/tasks/01-window): an issue tracker built in eight steps, from a window to forms,
+  dates, saving and preferences
 - [Contributing](/guide/contributing)
 - [Code style](/guide/code-style)
 - [Writing docs](/guide/writing-docs)

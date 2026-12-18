@@ -8,6 +8,7 @@ type G = readonly { title: string; icon: GroupIcon }[]
 
 export const sections = {
   guide: 'Guide',
+  tutorials: 'Tutorials',
   design: 'Design',
   'how-it-works': 'How it works',
 } as const
@@ -20,6 +21,8 @@ export const groups = {
     { title: 'Start', icon: 'rocket' },
     { title: 'Contributing', icon: 'wrench' },
   ],
+  // Apps built step by step, one group per tutorial; each step's code is a project in code/tutorials/<name>/steps/.
+  tutorials: [{ title: 'Tasks: an issue tracker', icon: 'form' }],
   // What z-ui is for and why, and what comes next.
   design: [{ title: 'Decisions and plan', icon: 'book' }],
   // zui's layers bottom up, then the tools that drive a running app. swala's pages are on swala.forinda.org.

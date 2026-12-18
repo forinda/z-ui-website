@@ -1,0 +1,239 @@
+diff --git src/main.zig src/main.zig
+--- src/main.zig
++++ src/main.zig
+@@ -1,15 +1,15 @@
+ // SPDX-License-Identifier: MIT
+ 
+-//! Tasks, an issue tracker for one person, on zui: step 6 of the Tasks
+-//! tutorial (https://zui.forinda.org/tutorials/tasks/06-profile).
++//! Tasks, an issue tracker for one person, on zui: step 7 of the Tasks
++//! tutorial (https://zui.forinda.org/tutorials/tasks/07-finding).
+ //!
+ //! - A first run that asks who you are, centred under the app's mark
+ //!   (`zui.Form`: name, email, a key like ZUI that numbers the issues
+ //!   ZUI-1, ZUI-2...), kept in the app's config file (`zui.Settings`).
+ //! - A sidebar (the mark, the pages, who's using it) beside the issues
+ //!   as cards (`widgets.beginList`): status pills, priority, when each
+-//!   is due and was updated ("2 hours ago": `widgets.timeLabel`),
+-//!   newest first.
++//!   is due and was updated ("2 hours ago": `widgets.timeLabel`);
++//!   filtered by tabs (All, Open, Done), searched and sorted.
+ //! - An issue's form in a drawer sliding in beside them: title, a long
+ //!   description, status, priority and a due date typed as words ("next
+ //!   fri") or picked (`widgets.dateField`); rules per field and a check
+@@ -46,6 +46,7 @@ const Text = std.ArrayList(u8);
+ 
+ // ---------------------------------------------------------------------
+ // The forms: the profile, and an issue being edited.
++
+ /// The person using the app.
+ pub const Profile = struct {
+     name: Text = .empty,
+@@ -101,6 +102,8 @@ fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
+ // ---------------------------------------------------------------------
+ // The app.
+ 
++const filter_names = [_][]const u8{ "All", "Open", "Done" };
++const sort_names = [_][]const u8{ "Newest first", "Title", "Priority", "Due date", "Last updated" };
+ /// The sidebar's pages: Issues, for now.
+ const nav_names = [_][]const u8{"Issues"};
+ const nav_icons = [_]zui.icons.Icon{zui.icons.lucide.list_todo};
+@@ -177,8 +180,12 @@ pub const App = struct {
+     /// The issue being edited: none, a new one, or one by its number.
+     editing: union(enum) { none, new, issue: u32 } = .none,
+ 
+-    /// The issue row selected in the list.
++    search: Text = .empty,
++    filter: usize = 0,
++    /// The issue row selected in the list, and the order rows are in
++    /// (`sort_names`).
+     selected: usize = 0,
++    sort: usize = 0,
+     /// The sidebar's selected page.
+     nav: usize = 0,
+ 
+@@ -240,6 +247,7 @@ pub const App = struct {
+ 
+     pub fn deinit(app: *App) void {
+         if (app.deleted) |*it| Store.free(app.gpa, it);
++        app.search.deinit(app.gpa);
+         app.draft.deinit();
+         app.profile.deinit();
+         app.store.deinit();
+@@ -311,8 +319,8 @@ pub const App = struct {
+         // The issue's form slides in from the right while one is edited.
+         const drawer_t: f32 = if (app.editing == .none) 0 else try f.animateFrom(f.id(@src(), 0), 0, 1, zui.animate.transition);
+ 
+-        // A sidebar; beside it a header, and the issues with the form's
+-        // drawer.
++        // A sidebar; beside it a header, a bar of filters, and the issues
++        // with the form's drawer.
+         var l: L.Layout = .init(f.arena);
+         const window = try l.node(.none, .{ .width = .grow, .height = .grow });
+         const side = try l.node(window, .{ .width = .fixed(@round(232 * s)), .height = .grow });
+@@ -321,7 +329,13 @@ pub const App = struct {
+         const heading = try l.node(header, .{ .dir = .column, .width = .grow });
+         const title = try l.node(heading, .{ .content = try w.labelContent(f, "Issues", .{ .role = .title }) });
+         const sub = try l.node(heading, .{ .content = try w.labelContent(f, counts, .{ .role = .caption }) });
++        const search = try l.node(header, .{ .width = .fixed(@round(280 * s)), .height = .fixed(h) });
+         const new = try l.node(header, .{ .width = .fixed(@round(120 * s)), .height = .fixed(h) });
++        const bar = try l.node(page, .{ .width = .grow, .gap = gap, .cross_align = .center });
++        const filter = try l.node(bar, .{ .width = .fixed(@round(240 * s)), .height = .fixed(@round(h * 1.4)) });
++        _ = try l.node(bar, .{ .width = .grow });
++        const sort_label = try l.node(bar, .{ .content = try w.labelContent(f, "Sort by", .{ .role = .caption }) });
++        const sort = try l.node(bar, .{ .width = .fixed(@round(160 * s)), .height = .fixed(h) });
+         const body = try l.node(page, .{ .width = .grow, .height = .{ .kind = .grow, .min = 0 }, .gap = if (drawer_t > 0) pad else 0 });
+         const list = try l.node(body, .{ .width = .grow, .height = .grow });
+         const drawer = if (drawer_t > 0) try l.node(body, .{ .width = .fixed(@round(drawer_w * s * drawer_t)), .height = .grow }) else null;
+@@ -330,7 +344,15 @@ pub const App = struct {
+         try app.sidebar(f, l.rect(side), open);
+         try w.label(f, l.rect(title), "Issues", .{ .role = .title });
+         try w.label(f, l.rect(sub), counts, .{ .role = .caption });
++        _ = try w.searchField(f, @src(), l.rect(search), app.gpa, &app.search, .{ .label = "Search issues", .placeholder = "Search issues" });
+         if (try w.button(f, @src(), l.rect(new), "New Issue", .{ .kind = .primary })) try app.startNew(f);
++        // The filter as tabs over the issues: a line under the bar, the
++        // chosen tab's underline sliding along it.
++        const fb = l.rect(bar);
++        try f.add(.{ .rect = .{ .rect = .{ .x = fb.x, .y = fb.y + fb.h - @max(1, @round(s)), .w = fb.w, .h = @max(1, @round(s)) }, .color = f.theme.colors.border.fade(0.5) } });
++        _ = try w.tabs(f, @src(), l.rect(filter), &filter_names, &app.filter, .{ .label = "Show" });
++        try w.label(f, l.rect(sort_label), "Sort by", .{ .role = .caption });
++        _ = try w.dropdown(f, @src(), l.rect(sort), &sort_names, &app.sort, .{ .label = "Sort by" });
+ 
+         try app.issueList(f, l.rect(list));
+         if (drawer) |d| {
+@@ -471,6 +493,7 @@ pub const App = struct {
+         if (try w.button(f, @src(), l.rect(button), action, .{ .kind = .primary })) return app.saveProfile(f);
+         return false;
+     }
++
+     fn saveProfile(app: *App, f: *zui.Ui.Frame) !bool {
+         if (!try app.profile.submit(f)) return false;
+         const v = &app.profile.values;
+@@ -485,18 +508,43 @@ pub const App = struct {
+     }
+ 
+     // -- The issues. ----------------------------------------------------
+-
+-    /// The issues newest first: indexes into the store.
+-    fn newestFirst(app: *const App, arena: std.mem.Allocator) ![]usize {
+-        const out = try arena.alloc(usize, app.store.issues.items.len);
+-        for (out, 0..) |*k, i| k.* = i;
++    /// The issues the search and filter let through, sorted: indexes
++    /// into the store.
++    fn visible(app: *const App, arena: std.mem.Allocator) ![]usize {
++        var out: std.ArrayList(usize) = .empty;
++        const query = std.mem.trim(u8, app.search.items, " ");
++        for (app.store.issues.items, 0..) |it, k| {
++            const shown = switch (app.filter) {
++                1 => it.status != .done,
++                2 => it.status == .done,
++                else => true,
++            };
++            if (!shown) continue;
++            if (query.len > 0 and std.ascii.findIgnoreCase(it.title, query) == null) continue;
++            try out.append(arena, k);
++        }
+         const By = struct {
+-            fn newer(issues: []const Issue, a: usize, b: usize) bool {
+-                return issues[a].number > issues[b].number;
++            issues: []const Issue,
++            sort: usize,
++            fn less(by: @This(), a: usize, b: usize) bool {
++                const x = by.issues[a];
++                const y = by.issues[b];
++                const order: std.math.Order = switch (by.sort) {
++                    1 => std.ascii.orderIgnoreCase(x.title, y.title),
++                    // Highest first.
++                    2 => std.math.order(@backingInt(y.priority), @backingInt(x.priority)),
++                    // Soonest first, none last; ISO dates sort as text.
++                    3 => if (x.due.len == 0 or y.due.len == 0) std.math.order(@intFromBool(x.due.len == 0), @intFromBool(y.due.len == 0)) else std.mem.order(u8, x.due, y.due),
++                    // Most recent first.
++                    4 => std.math.order(y.updated, x.updated),
++                    else => .eq,
++                };
++                // Ties, and Newest first: the newest first.
++                return if (order == .eq) x.number > y.number else order == .lt;
+             }
+         };
+-        std.sort.pdq(usize, out, app.store.issues.items, By.newer);
+-        return out;
++        std.sort.pdq(usize, out.items, By{ .issues = app.store.issues.items, .sort = app.sort }, By.less);
++        return out.items;
+     }
+ 
+     /// The issues as cards: key and title, the description's first line,
+@@ -505,7 +553,7 @@ pub const App = struct {
+         const w = zui.widgets;
+         const c = f.theme.colors;
+         const s = f.scale;
+-        const rows = try app.newestFirst(f.arena);
++        const rows = try app.visible(f.arena);
+         if (rows.len == 0) return app.empty(f, rect);
+         app.selected = @min(app.selected, rows.len - 1);
+         const today = f.today();
+@@ -558,24 +606,25 @@ pub const App = struct {
+         if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(f, app.store.issues.items[rows[k]].number);
+     }
+ 
+-    /// No issues yet.
++    /// No issues, or none the search and filter let through.
+     fn empty(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
+         const w = zui.widgets;
+         const L = zui.layout;
+         const s = f.scale;
+-        const head = "No issues yet";
+-        const text = "Track what needs doing: New Issue (Ctrl+N) makes one.";
++        const none = app.store.issues.items.len == 0;
++        const head = if (none) "No issues yet" else "No issues match.";
++        const text = if (none) "Track what needs doing: New Issue (Ctrl+N) makes one." else "Try other words, or show all issues.";
+         var l: L.Layout = .init(f.arena);
+         const col = try l.node(.none, .{ .dir = .column, .width = .grow, .height = .grow, .main_align = .center, .cross_align = .center, .gap = @round(f.theme.spacing.md * s) });
+         const ic = try l.node(col, .{ .width = .fixed(@round(48 * s)), .height = .fixed(@round(48 * s)) });
+         const a = try l.node(col, .{ .content = try w.labelContent(f, head, .{ .role = .heading }) });
+         const b = try l.node(col, .{ .content = try w.labelContent(f, text, .{}) });
+-        const btn = try l.node(col, .{ .width = .fixed(@round(140 * s)), .height = .fixed(controlH(f)) });
++        const btn = if (none) try l.node(col, .{ .width = .fixed(@round(140 * s)), .height = .fixed(controlH(f)) }) else null;
+         l.solve(rect);
+         try w.icon(f, l.rect(ic), zui.icons.lucide.inbox, .{ .size = @round(48 * s), .color = f.theme.colors.text_muted });
+         try w.label(f, l.rect(a), head, .{ .role = .heading, .@"align" = .center });
+         try w.label(f, l.rect(b), text, .{ .color = f.theme.colors.text_muted, .@"align" = .center });
+-        if (try w.button(f, @src(), l.rect(btn), "New Issue", .{ .key = 1 })) try app.startNew(f);
++        if (btn) |n| if (try w.button(f, @src(), l.rect(n), "New Issue", .{ .key = 1 })) try app.startNew(f);
+     }
+ 
+     // -- An issue's form. -----------------------------------------------
+@@ -895,6 +944,7 @@ const Harness = struct {
+         return true;
+     }
+ };
++
+ test "the first run asks for a profile, checks it, and keeps it" {
+     const h = try Harness.create(false);
+     defer h.destroy();
+@@ -1044,6 +1094,26 @@ test "a title too short is refused; an issue edited keeps its number and when it
+     try testing.expect(it.updated > made);
+     try testing.expectEqual(2, h.app.store.issues.items.len);
+ }
++test "the filter and the search choose the rows" {
++    const h = try Harness.create(true);
++    defer h.destroy();
++    try twoIssues(h);
++    try h.click(.{ .role = .tab, .label = "Open" });
++    try testing.expect(h.has(.{ .role = .label, .label = "ZUI-1" }));
++    try testing.expect(!h.has(.{ .role = .label, .label = "ZUI-2" }));
++    try h.click(.{ .role = .tab, .label = "Done" });
++    try testing.expect(!h.has(.{ .role = .label, .label = "ZUI-1" }));
++    try testing.expect(h.has(.{ .role = .label, .label = "ZUI-2" }));
++
++    try h.click(.{ .role = .tab, .label = "All" });
++    try h.fill(.{ .role = .search_input, .label = "Search issues" }, "BUILD");
++    try h.press(.enter, .{});
++    try testing.expect(!h.has(.{ .role = .label, .label = "ZUI-1" }));
++    try testing.expect(h.has(.{ .role = .label, .label = "ZUI-2" }));
++    try h.fill(.{ .role = .search_input, .label = "Search issues" }, "nothing like it");
++    try h.press(.enter, .{});
++    try testing.expect(h.has(.{ .role = .label, .label = "No issues match." }));
++}
+ 
+ test "a deleted issue comes back with Undo, and both are saved" {
+     const h = try Harness.create(true);
