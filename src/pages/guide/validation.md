@@ -2,7 +2,7 @@
 title: "Validation"
 description: "zui.validate's reference: the rules, what each passes and fails, its code and default message; issues with paths, as zod's; when errors show in a form; writing and bundling your own rules."
 group: "Start"
-order: 6
+order: 7
 ---
 
 # Validation

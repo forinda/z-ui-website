@@ -2,7 +2,7 @@
 title: "Icons"
 description: "Vector icons in a zui app: the bundled Lucide set, an app's own icons from any Iconify set or folder of SVGs, generated into Zig at build time or loaded at run time, and how they are drawn."
 group: "Start"
-order: 5
+order: 6
 ---
 
 # Icons
