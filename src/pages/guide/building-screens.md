@@ -124,7 +124,7 @@ ui.row().set(.gap, .sm).set(.main_align, .end).mount(.{
 }),
 ```
 
-They take `main_align` and `cross_align` (`start`, `center`, `end`, `stretch`); a row also takes `wrap`.
+They take `main_align` and `cross_align` (`start`, `center`, `end`, `stretch`); a row also takes `wrap`. Every option, with a picture of what it does: [Rows and columns](/reference/rows-and-columns).
 
 ## Grid
 
@@ -144,7 +144,7 @@ ui.grid().set(.columns, &.{ .fit, .fr(1) }).set(.gap, .lg).set(.row_gap, .sm).mo
 })
 ```
 
-A child spans with `.column_span` and `.row_span`. Set `.column`, `.row` or both only to take it out of the flow:
+See [Grids](/reference/grids) for pictures of each. A child spans with `.column_span` and `.row_span`. Set `.column`, `.row` or both only to take it out of the flow:
 the others go round it. Children are built, and take Tab, in the order of their cells. In its area it sits by `.cell_main_align` and `.cell_cross_align` (stretch by default). Those
 are named apart from a row's own `main_align`, which places that row's children.
 
