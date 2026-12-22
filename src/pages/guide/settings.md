@@ -2,7 +2,7 @@
 title: "Settings and files"
 description: "Where a zui app keeps its files (XDG directories per app id) and how it saves its settings: a typed store in a small text file, read with budgets and written atomically; the window's size and state kept between launches."
 group: "Start"
-order: 4
+order: 5
 ---
 
 # Settings and files

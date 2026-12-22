@@ -2,7 +2,7 @@
 title: "Examples"
 description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, an issue tracker, and a tour of every widget. What each shows and how to run it."
 group: "Start"
-order: 2
+order: 3
 ---
 
 # Examples

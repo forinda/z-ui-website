@@ -96,38 +96,42 @@ pub const std_options: std.Options = .{ .log_level = .info };
 pub const App = struct {
     clicks: u32 = 0,
 
-    pub fn build(app: *App, f: *zui.Ui.Frame) !void {
-        const w = zui.widgets;
-        f.title = "hello";
-        // zui draws only what's built: the window's background first.
-        try f.draw(.{ .rect = .{ .bounds = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
+    /// What the screen asks for: here, one thing.
+    pub const Msg = enum { clicked };
 
-        var buf: [64]u8 = undefined;
+    /// Changes the state for a message, after the frame's widgets.
+    pub fn update(app: *App, msg: Msg) void {
+        switch (msg) {
+            .clicked => app.clicks += 1,
+        }
+    }
+
+    /// The window: a column padded from its edges, the text (a title in
+    /// the theme's type scale: bold, larger), then the button, each as
+    /// big as its content. Sizes are logical pixels; spacing a theme
+    /// step.
+    fn screen(app: *const App, ui: *Ui) void {
         const text = switch (app.clicks) {
             0 => "Hello from zui.",
             1 => "Clicked once.",
-            else => try std.fmt.bufPrint(&buf, "Clicked {d} times.", .{app.clicks}),
+            else => ui.fmt("Clicked {d} times.", .{app.clicks}),
         };
+        _ = ui.root().set(.padding, .all(.xl)).set(.gap, .xl).mount(.{
+            ui.label(text).set(.role, .title),
+            ui.button("Click me").set(.kind, .primary).on(.click, .clicked),
+        });
+    }
 
-        // A column, padded from the window's edges: the text, then the
-        // button, each as big as its content (`labelContent`,
-        // `buttonContent`). `solve` places them in `f.client`: the
-        // window less its title bar, when zui draws one.
-        const pad = f.theme.spacing.xl * f.scale;
-        var l: zui.layout.Layout = .init(f.arena);
-        const column = try l.node(.none, .{ .dir = .column, .padding = .all(pad), .gap = pad });
-        // The text is a title in the theme's type scale (bold, larger).
-        const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{ .role = .title }) });
-        const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
-        l.solve(f.client);
-
-        // Then each widget is drawn at its node's rect. `@src()` gives
-        // the button a stable identity across frames, so zui can tell
-        // it's the one pressed (and keep its hover, focus).
-        try w.label(f, l.rect(label), text, .{ .role = .title });
-        if (try w.button(f, @src(), l.rect(button), "Click me", .{ .kind = .primary })) app.clicks += 1;
+    /// Draws a frame: lays the screen out in the window (less its title
+    /// bar, when zui draws one), builds its widgets, then sends
+    /// `update` what was clicked.
+    pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        f.title = "hello";
+        try zui.builder.render(f, app, screen);
     }
 };
+
+const Ui = zui.builder.Ui(App);
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
@@ -150,20 +154,23 @@ pub fn main(init: std.process.Init) !void {
 What the code does:
 
 - **Immediate mode.** `ui.run` calls `build` whenever something changed: input, a resize, a request from another
-  thread. `build` draws the whole window from the app's state, and each widget returns what happened to it, so
-  `button` is true on the frame it's clicked. Your data stays in your struct; zui keeps only what widgets need
-  between frames (hover, focus, a text field's caret).
-- **Identity.** `@src()` names the button by its place in your code, so zui knows it's the same button from frame to
-  frame. Widgets built in a loop also take a `key` option.
-- **Layout.** The text and the button are nodes of a `zui.layout.Layout`: a column with padding and a gap between
-  its children, each as big as its content (`labelContent`, `buttonContent`). `solve` places them, then each widget
-  is drawn at its node's `rect`. Rows, columns, grids and sizes that grow are in
-  [Layout](/how-it-works/text-and-frames#layout).
-- **Client.** `f.client` is where your app goes: the whole window, less the title bar when zui draws one (GNOME
-  leaves that to apps; KDE and Sway draw their own).
-- **Background.** zui draws only what you build, so the window's background is the first thing drawn.
-- **Pixels.** Rectangles are in pixels. The theme's spacings and text sizes are logical, so multiply them by
-  `f.scale` (2 on a HiDPI screen); `controlHeight` already does.
+  thread. `build` draws the whole window from the app's state. Your data stays in your struct; zui keeps only what
+  widgets need between frames (hover, focus, a text field's caret).
+- **Screens.** `screen` composes the window as chains ([Building screens](/guide/building-screens)): make a node,
+  `.set` its props (checked at compile time: a prop the kind lacks doesn't build), `.mount` its children.
+  `zui.builder.render` lays them out and builds each widget at its place.
+- **Messages.** `.on(.click, .clicked)` sends `.clicked` to `update` when the button is clicked. `update` runs once
+  per message, after the frame's widgets, in the order of the input behind them.
+- **Layout.** The root is a column with padding and a gap between its children, each as big as its content. Sizes
+  are logical pixels and spacing a theme step (`.xl`); `render` multiplies them by the window's scale (2 on a HiDPI
+  screen). Rows, columns, grids and sizes that grow are in [Building screens](/guide/building-screens).
+- **Text.** Text is borrowed until the frame is built: literals and your app's data live long enough, and `ui.fmt`
+  writes text you format into the frame's memory.
+- **Client.** The root fills `f.client`: the whole window, less the title bar when zui draws one (GNOME leaves that to
+  apps; KDE and Sway draw their own). `render` draws the window's background first.
+- **By hand.** The builder is made of `zui.layout` and the widget functions, which you can use yourself: a
+  `zui.layout.Layout` of nodes, `solve`, then each widget drawn at its node's `rect` with `@src()` as its identity
+  ([Layout](/how-it-works/text-and-frames#layout), [Widgets](/how-it-works/widgets)).
 - **Fonts.** Widgets draw text with `ui.faces`. zui bundles Inter (Regular, SemiBold and Bold) and JetBrains Mono
   (`fonts.mono`) and can [find system fonts](/how-it-works/font-engine). `fonts.Sans` sets up Inter's three weights as
   `ui.faces`, so titles and headings draw in real weights, not made-up bold. It is planned for
@@ -173,7 +180,8 @@ What the code does:
 - **Testable.** The same app runs on a [headless window](/how-it-works/text-and-frames) with injected clicks; the
   example's test does that.
 
-Next: the [widgets](/how-it-works/widgets) there are, and how [frames and layout](/how-it-works/text-and-frames) work.
+Next: [building screens](/guide/building-screens), the [widgets](/how-it-works/widgets) there are, and how
+[frames and layout](/how-it-works/text-and-frames) work.
 
 ## On the desktop
 

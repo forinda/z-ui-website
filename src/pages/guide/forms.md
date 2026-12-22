@@ -2,7 +2,7 @@
 title: "Forms"
 description: "zui.Form: a form over a plain Zig struct, with rules per path, checks across fields, server errors, touched and edited state, when errors show, submit and an error summary. A guide, then the reference."
 group: "Start"
-order: 7
+order: 8
 ---
 
 # Forms
