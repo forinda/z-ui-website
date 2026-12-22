@@ -46,13 +46,13 @@ zig build form
 
 ![The form example after Send: a box at the top reading "2 problems to fix" with two links, "Confirm password: Doesn't match the password." and "Link 2: This is required."; Name, Email, Password, Confirm password and Country labels in a column beside their fields (Country a combobox showing Kenya), two Link rows with Remove buttons, the second empty and marked "This is required." in red, an "Add a link" button, a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
 
-A form laid out by a [grid](/how-it-works/text-and-frames#grid): a column of labels as wide as the longest, a column
+A form whose screen is a [builder](/guide/building-screens) grid: a column of labels as wide as the longest, a column
 of fields taking the rest, and a row of buttons spanning both. Widen the window and the fields stretch while the
 labels keep their width. It shows:
 
-- a layout grid with a `fit` column and an `fr(1)` column;
+- a builder grid with a `fit` column and an `fr(1)` column;
 - a cell spanning two columns, holding a row of buttons aligned to its end;
-- labels sized for layout (`labelContent`) and centred on their field's row;
+- labels in a column of their own (`formLabel`), each field drawn `.beside` its label;
 - a [form](/guide/forms) (`zui.Form`) over one struct: rules per path (a required email, a password of 8 characters or
   more, every link's address), a check across fields (the confirmation matches the password), link rows added and
   removed, each keyed by its own id;
@@ -78,7 +78,8 @@ plan. It shows:
 - the step indicator at the top, a step already passed clicked to go back;
 - the last step shown listing what will be sent, and Create account going to the step to fix, an empty card not
   counted on the free plan;
-- a column laid out by `zui.layout`, the buttons pushed to the bottom by a growing spacer.
+- a builder column, the buttons pushed to the bottom by a growing spacer, and `update(app, f, msg)` calling the
+  form's `next` and `submit` with the frame.
 ## tasks
 
 ```sh
@@ -114,8 +115,8 @@ the divider to resize the sidebar, press Tab to walk the focus, and turn on **Li
 
 It shows:
 
-- splitting a window into panes, with a [layout](/how-it-works/text-and-frames#laying-out-an-app) for each region:
-  the window, each pane, the dialog, the popup;
+- a [builder](/guide/building-screens) screen: a menu bar, a split, the Controls panel's widgets as nodes, actions
+  heard as messages; the views (text areas, find bar, gutter) in a `custom` node on widget functions;
 - choosing the theme per frame;
 - wrapped text and its size;
 - a popup that closes on Escape or a click outside;
@@ -124,6 +125,7 @@ It shows:
 ## Limits
 
 - The examples run on Linux with Wayland, as zui does today; Windows and macOS come in zui v1.0.
-- Every example is laid out by the layout engine but for two places in `widgets`: the Settings tab, whose groups'
-  heights are known only once they're built (an expander row slides open), and the badge over the Inbox button.
+- Every example's screen is built with the builder. Pieces that stay on widget functions sit in `custom` nodes:
+  tasks' sidebar, issue cards and drawer form, and widgets' views and its Preferences dialog, whose sub-page the
+  builder's preferences dialog doesn't build.
 - The todo list doesn't scroll: what doesn't fit is cut.

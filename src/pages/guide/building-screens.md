@@ -170,6 +170,16 @@ ui.dialog("Settings", .settings_open).set(.width, .fixed(420)).on(.close, .close
 Tabs are a tab strip over their children, one page per label (a different count is an error). Only the chosen page
 is built.
 
+## Every widget
+
+Every widget has a maker (#862–#866): controls (`radioGroup`, `toggleButton`, `toggleGroup`, `slider`,
+`numberField`, `searchField`, `progress`, `spinner`, `icon`, `richLabel`...), fields and pickers (`field`,
+`formField`, `combobox`, `dropdown`, `dateField`, `timeField`, `colorButton`, `textArea`...), containers (`scroll`,
+`panel`, `split`, `expander`, `viewStack`, `infoBar`, `statusBar`, `preferencesGroup` and its rows), collections
+(`list`, `table`, `tabBar`), and actions, menus and dialogs (`toolbar`, `menuBar`, `menuButton`, `contextMenu`,
+`palette`, `toasts`, `shortcutsDialog`, `aboutDialog`, `preferencesDialog`). Any node takes `.tooltip`. Coming from
+widget functions: [Migrating to the builder](/guide/migrating-to-builder).
+
 ## What the builder doesn't wrap
 
 `ui.custom(ctx, draw)` calls `draw(ctx, f, rect)` at the node's rect, with any widget or drawing. `ctx` is copied.
@@ -252,14 +262,16 @@ the frame goes through `ui.fmt`, which writes it into the frame's arena. Chains 
 ## Limits
 
 - Messages only, no callbacks.
-- Lists, tables, menus and the find bar go through `custom` for now.
-- A container doesn't scroll or clip. `.set(.cut, true)` leaves out children that pass its end (along a row, past its
-  right; down a column or grid, past its bottom). A dialog taller than the window isn't cut.
-- A text field shows no label of its own: its first argument is its name for screen readers. Put a label beside it,
-  or build `beginField` through `custom`.
+- The dock, the find bar, the gutter, navigation views and popups go through `custom`
+  ([Migrating to the builder](/guide/migrating-to-builder#what-stays-on-widget-functions)).
+- Only `scroll` scrolls. Other containers don't clip: `.set(.cut, true)` leaves out children that pass its end (along a
+  row, past its right; down a column or grid, past its bottom). A dialog taller than the window isn't cut.
+- A text field shows no label of its own: its first argument is its name for screen readers. Mount it in
+  `ui.field(label)` for a label, a hint and an error.
+- Actions (`ui.actions`) are heard after the widgets are built.
 - The window's minimum size isn't set from the screen's: set it with `window.setLimits`.
 - A text field's fit width is 200 logical pixels; set `.width` to change it.
 - A node without a key takes its identity from its place. One inserted before its siblings moves their state.
 - Grids have no named areas and no dense packing.
-- Files hold no icon buttons, `custom` nodes or styles: put those in a slot, or style through the theme.
+- Files hold no `custom` nodes, lists, tables, menus or standard dialogs: put those in a slot.
 - Nothing watches a screen file: a tool passes the new bytes to `load`.
