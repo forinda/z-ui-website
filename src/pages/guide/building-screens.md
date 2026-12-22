@@ -179,6 +179,70 @@ The node is 0 × 0 unless you size it.
 ui.custom(ui.fmt("{d} of {d} done", .{ done, total }), statusBar).set(.width, .grow).set(.height, .fixed(24)),
 ```
 
+## Screens as files
+
+A screen can also be a `.zon` file of the same nodes: Zig's own data syntax, which a design tool can read and write
+exactly. The keys are the props `.set` takes, by the same names. Here is `hello` as a file:
+
+```zig
+// hello.zon
+.{ .column = .{ .padding = .xl, .gap = .xl, .children = .{
+    .{ .slot = .text },
+    .{ .button = .{ .text = "Click me", .kind = .primary, .on_click = .clicked } },
+} } }
+```
+
+```zig
+pub const Slot = enum { text };
+
+fn text(app: *const App, ui: *Ui) Ui.Node {
+    return ui.label(ui.fmt("Clicked {d} times.", .{app.clicks})).set(.role, .title).node();
+}
+
+pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+    try zui.builder.show(f, app, @import("hello.zon"), .{ .text = text });
+}
+```
+
+- **Kinds:** `row`, `column`, `grid`, `label`, `button`, `checkbox`, `switch`, `segmented`, `text_field`, `dialog`
+  and `tabs`. The top node is the screen's root: it fills the window, as `ui.root()` does.
+- **Text:** `text` (labels, buttons, checkboxes, switches), `title` (dialogs), `labels` (segmented controls, tabs).
+  A text field's name is its `label` prop.
+- **Messages:** `.on_click`, `.on_change`, `.on_submit` and `.on_close` take a value of `App.Msg`.
+- **Bindings:** `.bind = .autosave` names a field of `App` of the type the kind binds (a `bool`, a `usize`, a
+  `std.ArrayList(u8)`).
+- **Children:** containers always write `.children`, `.{}` for none.
+- **Slots:** `.slot = .text` is filled by the function of that name you pass `show`: anything that depends on the app's
+  state, such as lists, conditions and formatted text. Name the slots in `App.Slot`.
+- **Values a chain writes with a function** are spelled out: sizes `.grow`, `.{ .fixed = 80 }` or `.{ .percent = 50
+  }`; grid tracks `.fit`, `.{ .fr = 1 }`, `.{ .fixed = 60 }`; padding `.xl`, `.{ .pixels = 6 }` or `.{ .sides = .{
+  .left = .sm, .top = .md } }`; spacing `.md` or `.{ .pixels = 6 }`.
+
+`@import` checks the file when your app compiles. An unknown kind or prop, a message `App.Msg` lacks, a binding that
+names no field of the right type, or a slot `show` isn't given a function for is a compile error that says where.
+
+### Reading and writing files at run time
+
+A design tool reads a screen while the app runs, with the same checks:
+
+```zig
+var problem: zui.builder.Problem = .{};
+defer problem.deinit();
+var loaded = zui.builder.load(App, gpa, bytes, &problem) catch |err| {
+    if (err == error.ParseZon) std.log.err("{f}", .{problem.fmt("home.zon")}); // home.zon:3:14: error: ...
+    return err;
+};
+defer loaded.deinit();
+try zui.builder.show(f, app, loaded.screen, slots);
+```
+
+A file read at run time is untrusted. It is at most 1 MiB, nests at most 32 nodes deep and holds at most 4,096 nodes;
+past those, `load` returns `TooLarge`, `TooDeep` or `TooManyNodes`. A grid's tracks and a segmented control's or tab
+strip's labels count as nodes. Anything ZON doesn't have (brackets, operators, keywords) is `Malformed`, and anything
+else wrong is `ParseZon` with the first 16 errors in `problem`, never a crash. A dialog can't be a screen's root.
+`zui.builder.write(screen, writer)` writes a screen back: fields in a fixed order, those at their defaults left out.
+What it writes loads back to the same screen, and writing that again gives the same bytes.
+
 ## Text and errors
 
 Text is borrowed until `render` returns. String literals and your app's data live long enough. Text you format for
@@ -197,4 +261,5 @@ the frame goes through `ui.fmt`, which writes it into the frame's arena. Chains 
 - A text field's fit width is 200 logical pixels; set `.width` to change it.
 - A node without a key takes its identity from its place. One inserted before its siblings moves their state.
 - Grids have no named areas and no dense packing.
-- Screens saved as ZON files come with [#850](https://github.com/forinda/z-ui/issues/850).
+- Files hold no icon buttons, `custom` nodes or styles: put those in a slot, or style through the theme.
+- Nothing watches a screen file: a tool passes the new bytes to `load`.
