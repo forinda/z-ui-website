@@ -237,7 +237,9 @@ try zui.builder.show(f, app, loaded.screen, slots);
 ```
 
 A file read at run time is untrusted. It is at most 1 MiB, nests at most 32 nodes deep and holds at most 4,096 nodes;
-past those, `load` returns `TooLarge`, `TooDeep` or `TooManyNodes`. Anything malformed is `ParseZon`, never a crash.
+past those, `load` returns `TooLarge`, `TooDeep` or `TooManyNodes`. A grid's tracks and a segmented control's or tab
+strip's labels count as nodes. Anything ZON doesn't have (brackets, operators, keywords) is `Malformed`, and anything
+else wrong is `ParseZon` with the first 16 errors in `problem`, never a crash. A dialog can't be a screen's root.
 `zui.builder.write(screen, writer)` writes a screen back: fields in a fixed order, those at their defaults left out.
 What it writes loads back to the same screen, and writing that again gives the same bytes.
 
