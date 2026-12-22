@@ -129,7 +129,7 @@ describes its widget. `GetRelationSet` sends them with GTK's types (LABELLED_BY,
 also the reverse ones on the other node (LABEL_FOR, DESCRIPTION_FOR, CONTROLLED_BY); a target with no node in the
 tree is left out.
 
-Groups hold what they group: a panel opened with `beginPanel` and closed with `endPanel` is the parent of the
+Groups hold what they group: a panel opened with `beginPanel` and closed with its `end` is the parent of the
 widgets built in between, so a screen reader reads "Controls" and then its buttons.
 
 ## Large texts

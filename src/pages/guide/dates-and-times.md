@@ -625,11 +625,11 @@ const next = f.nextLocalMidnight();
 if (next.ns > f.now().ns and next.ns < zui.time.Instant.max.ns) f.redrawAt(next);
 ```
 
-`redrawAt` waits on the wall clock, unlike `redraw_in`, whose frame clock stops while the machine sleeps and doesn't
+`redrawAt` waits on the wall clock, unlike `redrawIn`, whose frame clock stops while the machine sleeps and doesn't
 see the clock being set. On Linux it is a `CLOCK_REALTIME` timer armed for that instant with
 `TFD_TIMER_CANCEL_ON_SET` ([timerfd_create(2)](https://man7.org/linux/man-pages/man2/timerfd_create.2.html)): after a
 suspend it fires as soon as the machine wakes past that time, and with no wakeups before it. The soonest time a frame
-asks for wins, as with `redraw_in`.
+asks for wins, as with `redrawIn`.
 
 The zone and the clock are followed while the app runs
 ([#594](https://github.com/forinda/z-ui/issues/594)):
@@ -738,7 +738,7 @@ numeric date that reads two ways gets a link to the other reading:
 ```zig
 var fld = try w.beginField(f, @src(), rect, "Due", .{ .hint = w.date_field_hint });
 _ = try w.dateField(f, @src(), fld.control, &app.due, .{ .label = "Due", .field = &fld });
-try w.endField(f, fld);
+try fld.end();
 ```
 
 A birth date wants `.prefer = .past`. The value is kept on Enter or when the field is left; until then, text that

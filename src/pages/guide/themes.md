@@ -177,10 +177,10 @@ a role's size, weight and colour:
 
 | Role | Size | Weight | Colour |
 |---|---|---|---|
-| `title` | `text.title` (20) | bold | `text` |
-| `heading` | `text.heading` (15) | semibold | `text` |
-| `body` | `text.body` (14) | regular | `text` |
-| `caption` | `text.small` (12) | regular | `text_muted` |
+| `title` | `text_sizes.title` (20) | bold | `text` |
+| `heading` | `text_sizes.heading` (15) | semibold | `text` |
+| `body` | `text_sizes.body` (14) | regular | `text` |
+| `caption` | `text_sizes.caption` (12) | regular | `text_muted` |
 
 A label takes one as its `role`; its own `size`, `weight` or `color` still win:
 
@@ -270,8 +270,8 @@ if (try w.button(f, @src(), rect, "Delete", .{ .kind = .primary, .style = .{ .co
 // above, so the theme's text still reads on it.
 const deep: zui.Color = if (f.theme.scheme == .dark) .hex(0x11111b) else .hex(0xdce0e8);
 const side = try w.beginPanel(f, rect, .{ .title = "Files", .style = .{ .colors = .{ .surface = deep } } });
-// ... the sidebar's widgets ...
-w.endPanel(f);
+// ... the sidebar's widgets, in side.rect ...
+side.end();
 ```
 
 A style has:
@@ -282,29 +282,29 @@ A style has:
 - **`text_size`:** the size of body text.
 
 Each size sets the middle step of its scale: `radius` sets `radii.md`, `padding` sets `spacing.md` and `text_size`
-sets `text.body`. The other steps keep their ratio to it, so a small radius is still half the medium one and a
+sets `text_sizes.body`. The other steps keep their ratio to it, so a small radius is still half the medium one and a
 title is still larger than body text.
 
 Buttons, checkboxes, switches, radios, sliders, number and text fields, text areas, tabs, lists, segmented controls,
 toggle buttons and panels take `.style`. A list's style also holds for the rows built in it. Any other widget, or a
-few widgets together, can be styled with `f.pushStyle(style)` before them and `f.popTheme()` after.
+few widgets together, can be styled with `f.pushStyle(style)` before them and `f.pop()` after.
 
 A **scoped theme** draws part of the window with another theme. A light preview inside a dark app is an example:
 
 ```zig
 try f.pushTheme(zui.Theme.light);
 // ... widgets drawn with the light theme ...
-f.popTheme();
+f.pop();
 ```
 
-Pushes nest: the innermost one wins, and `popTheme` puts the one before it back. A popup, menu or dialog opened
+Pushes nest: the innermost one wins, and `pop` puts the one before it back. A popup, menu or dialog opened
 inside a scope draws with that scope, even though it is drawn in a layer over everything else. CSS and GTK cascade
 styles into a popover the same way, and a menu opened from a red button should look like it belongs to that button.
 
 ### How they work
 
 A style is a set of optional values. A widget given one pushes it at the start of its call and pops it at the end;
-a panel and a list pop theirs at `endPanel` and `end`. Pushing makes the theme the widget draws with (`f.theme`):
+a panel and a list pop theirs at their `end`. Pushing makes the theme the widget draws with (`f.theme`):
 the theme in effect with the style's values put over it (`Theme.styled`). Nothing is cascaded but that theme. There
 are no selectors and no rules for states like hover: a style names the same roles and sizes a theme does, so
 widgets read tokens as before, and a style works on any widget that draws from the theme.

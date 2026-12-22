@@ -29,7 +29,7 @@ const fld = try w.beginField(f, @src(), rect, "Email", .{
     .submitted = app.submitted,
 });
 const email = try w.textInput(f, @src(), fld.control, gpa, &app.email, .{}); // its `id` focuses it on submit
-try w.endField(f, fld);
+try fld.end();
 ```
 
 For a whole form (rules per field in one table, checks across fields, server errors, submit), use
