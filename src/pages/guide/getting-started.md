@@ -100,7 +100,7 @@ pub const App = struct {
         const w = zui.widgets;
         f.title = "hello";
         // zui draws only what's built: the window's background first.
-        try f.add(.{ .rect = .{ .bounds = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
+        try f.draw(.{ .rect = .{ .bounds = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
 
         var buf: [64]u8 = undefined;
         const text = switch (app.clicks) {
@@ -111,7 +111,7 @@ pub const App = struct {
 
         // A column, padded from the window's edges: the text, then the
         // button, each as big as its content (`labelContent`,
-        // `buttonContent`). `solve` places them in `f.content`: the
+        // `buttonContent`). `solve` places them in `f.client`: the
         // window less its title bar, when zui draws one.
         const pad = f.theme.spacing.xl * f.scale;
         var l: zui.layout.Layout = .init(f.arena);
@@ -119,7 +119,7 @@ pub const App = struct {
         // The text is a title in the theme's type scale (bold, larger).
         const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{ .role = .title }) });
         const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
-        l.solve(f.content);
+        l.solve(f.client);
 
         // Then each widget is drawn at its node's rect. `@src()` gives
         // the button a stable identity across frames, so zui can tell
@@ -159,7 +159,7 @@ What the code does:
   its children, each as big as its content (`labelContent`, `buttonContent`). `solve` places them, then each widget
   is drawn at its node's `rect`. Rows, columns, grids and sizes that grow are in
   [Layout](/how-it-works/text-and-frames#layout).
-- **Content.** `f.content` is where your app goes: the whole window, less the title bar when zui draws one (GNOME
+- **Client.** `f.client` is where your app goes: the whole window, less the title bar when zui draws one (GNOME
   leaves that to apps; KDE and Sway draw their own).
 - **Background.** zui draws only what you build, so the window's background is the first thing drawn.
 - **Pixels.** Rectangles are in pixels. The theme's spacings and text sizes are logical, so multiply them by

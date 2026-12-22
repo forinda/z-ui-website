@@ -150,7 +150,7 @@ How it works:
 
 Menus, dropdowns, the command palette, comboboxes and tooltips go on surfaces of their own where the compositor allows
 it, so a menu near the window's edge opens past it instead of being cut off. Nothing changes for apps: the same
-`w.beginPopup`/`w.endPopup`, menus and tooltips, the same frame.
+`w.beginPopup` and its `end`, menus and tooltips, the same frame.
 
 How it works:
 

@@ -187,9 +187,9 @@ if (try w.menuBar(f, @src(), bar, &.{ .{ .label = "&File", .items = &file }, .{ 
   Its first control has the focus, Tab stays inside it, Escape closes it.
 
 ```zig
-if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" })) |in| {
-    // the dialog's content, in `in`
-    try w.endDialog(f);
+if (try w.beginDialog(f, @src(), &app.renaming, 320, 160, .{ .title = "Rename" })) |dlg| {
+    // the dialog's content, in `dlg.rect`
+    try dlg.end();
 }
 ```
 
@@ -248,9 +248,9 @@ ui.confirm_close = true;
 if (f.close_requested) {
     if (app.unsaved) app.asking = true else f.closeWindow();
 }
-if (try w.beginDialog(f, @src(), &app.asking, 320, 160, .{ .title = "Save changes?" })) |in| {
+if (try w.beginDialog(f, @src(), &app.asking, 320, 160, .{ .title = "Save changes?" })) |dlg| {
     // Save, Discard (both end with f.closeWindow()), Cancel (app.asking = false)
-    try w.endDialog(f);
+    try dlg.end();
 }
 ```
 
@@ -318,7 +318,7 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   Settings portal; GTK's 1200 ms when there is no desktop): on for half, off for half. Any input shows it at once and
   starts the blink over. After 10 s without input it holds still, as GTK's `gtk-cursor-blink-timeout` does, so an idle
   window asks for no frames. It holds still too when the desktop turns blinking off, the window isn't focused, or text
-  is selected. The blink asks for a frame only at each change (`f.redraw_in`), never every frame. GTK 4 blinks under
+  is selected. The blink asks for a frame only at each change (`f.redrawIn`), never every frame. GTK 4 blinks under
   reduced motion too (it reads only `gtk-cursor-blink`), and so does zui: turning blinking off is its own setting.
   A text area's carets blink the same way, all together. An app drawing its own caret (a code view) blinks it alike
   with `w.caretBlink(f, &blink, focused, input, selected)`, a `w.CaretBlink` kept in its state: true when the caret
@@ -944,7 +944,7 @@ An expander is a header row, a chevron and a title, over content it shows or hid
 ```zig
 const e = try w.beginExpander(f, @src(), header, "Advanced", &app.advanced, .{ .content_height = 80 });
 if (e.content) |r| try buildAdvanced(f, r); // only while open
-try w.endExpander(f, e);
+try e.end();
 // What follows goes e.height below the header's top: it moves as the content opens.
 ```
 
@@ -992,7 +992,7 @@ while (try vs.next()) |p| {
     if (std.mem.eql(u8, p.name, "general")) try general(f, p.rect);
     if (std.mem.eql(u8, p.name, "fonts")) try fonts(f, p.rect);
 }
-try w.endViewStack(f, &vs);
+try vs.end();
 ```
 
 The app keeps the shown page's name (`app.page`, a `[]const u8`) and builds the pages `next` gives, each in its rect.
@@ -1027,7 +1027,7 @@ while (try nv.next()) |p| {
     }
     if (std.mem.eql(u8, p.name, "details")) try details(f, p.rect);
 }
-try w.endNavigationView(f, &nv);
+try nv.end();
 ```
 
 - **The stack.** `push(f, name, title)` puts a page on top, `pop()` takes it off; the root stays. Names and titles are
@@ -1060,7 +1060,7 @@ while (try v.next()) |p| {
     if (std.mem.eql(u8, id, "terminal")) try terminal(f, p.rect);
     if (std.mem.eql(u8, id, "problems")) try problems(f, p.rect);
 }
-try w.endDock(f, &v);
+try v.end();
 ```
 
 - **Panels.** Each has an id, a title, an icon and a badge (a count after the title), the edge it is docked on (left,
@@ -1091,7 +1091,7 @@ plain value of fixed arrays (`w.DockLayout`), panels named by their index in the
 // app.layout: w.DockLayout = .init(&.{ 0, 1 }), then try app.layout.dock(2, app.layout.root, .right)
 var v = try w.beginDockLayout(f, @src(), rect, &app.layout, &app.panels, .{});
 while (try v.next()) |b| try panel(f, app.panels[b.panel].id, b.rect);
-try w.endDockLayout(f, &v);
+try v.end();
 ```
 
 - **Dragging.** A tab dragged out of its strip shows where it would land, a translucent preview over the window: over
@@ -1132,10 +1132,11 @@ _ = try g.switchRow(@src(), "Dark mode", &app.dark, .{ .subtitle = "Follow the d
 _ = try g.comboRow(@src(), "Font size", &.{ "Small", "Medium", "Large" }, &app.size, .{});
 _ = try g.entryRow(@src(), "Name", gpa, &app.name, .{});
 _ = try g.spinRow(@src(), "Tab width", &app.tab_width, .{ .min = 1, .max = 16 }, .{});
-if (try g.beginExpanderRow(@src(), "Advanced", &app.advanced, 1, .{})) {
+const advanced = try g.beginExpanderRow(@src(), "Advanced", &app.advanced, 1, .{});
+if (advanced.open) {
     _ = try g.switchRow(@src(), "Show hidden files", &app.hidden, .{});
 }
-try g.endExpanderRow();
+try advanced.end();
 if (try g.actionRow(@src(), "Fonts", .{ .end_icon = zui.icons.lucide.chevron_right })) app.page = .fonts;
 if (try g.buttonRow(@src(), "Reset", .{})) app.reset();
 const height = try g.end(); // what follows goes this far below
@@ -1188,7 +1189,7 @@ if (try w.beginPreferencesDialog(f, @src(), &app.prefs_open, gpa, &app.prefs, &p
         if (eql(u8, p.name, "advanced")) try advanced(f, p.rect, app);
         if (eql(u8, p.name, "appearance")) try appearance(f, p.rect, app);
     }
-    try w.endPreferencesDialog(f, &d);
+    try d.end();
 }
 ```
 
@@ -1457,7 +1458,7 @@ How it works:
 A form field puts a label, a hint and an error message around a control
 ([#428](https://github.com/forinda/z-ui/issues/428)), and ties them together for screen readers, as HTML's
 `<label for>` and `aria-describedby` do. The control is any widget: the app builds it between `beginField` and
-`endField`, in the rect the field gives.
+the field's `end`, in the rect the field gives.
 
 ```zig
 const fld = try w.beginField(f, @src(), rect, "Email", .{
@@ -1468,7 +1469,7 @@ const fld = try w.beginField(f, @src(), rect, "Email", .{
     .submitted = app.submitted,
 });
 _ = try w.textInput(f, @src(), fld.control, gpa, &app.email, .{ .placeholder = "you@example.org" });
-try w.endField(f, fld);
+try fld.end();
 ```
 
 In a layout, `w.fieldContent(f, "Email", w.fixedContent(f, 0, w.controlHeight(f)), opts)` is the field's size: the
@@ -1479,9 +1480,9 @@ example does.
 How it works:
 
 - **Begin and end, not a callback.** The control is an ordinary widget call, with its own arguments and results
-  (`textInput`'s `changed`), as in an expander's content. `endField` finds it in what was built in between: the first
+  (`textInput`'s `changed`), as in an expander's content. `end` finds it in what was built in between: the first
   node after the label at its level is the control, the first focusable region is where the label sends focus. No
-  widget needs to know it is in a field, and everything is drawn by `endField`, once the control's state (disabled,
+  widget needs to know it is in a field, and everything is drawn by `end`, once the control's state (disabled,
   invalid) is known.
 - **The label** names the control and labels it (`labelled_by`), over a placeholder. A required field draws an
   asterisk after it and gives the control's node `required`, which the [AT-SPI bridge](/how-it-works/screen-readers)

@@ -263,7 +263,7 @@ const form = try l.node(.none, .{ .width = .grow, .padding = .all(16), .gap = 12
     .rows = &.{ .fit, .fit, .fit },
     .row_gap = 8,
 } });
-const name_label = try l.node(form, .{ .content = try zui.widgets.labelContent(f, "Name", .{}), .cell = .{ .alignment = .center } });
+const name_label = try l.node(form, .{ .content = try zui.widgets.labelContent(f, "Name", .{}), .cell = .{ .cross_align = .center } });
 const name = try l.node(form, .{ .height = .fixed(h), .cell = .{ .column = 1 } });
 // ...the email row the same, at .row = 1...
 const buttons = try l.node(form, .{ .main_align = .end, .gap = 8, .cell = .{ .row = 2, .column_span = 2 } });
@@ -273,8 +273,8 @@ const buttons = try l.node(form, .{ .main_align = .end, .gap = 8, .cell = .{ .ro
   a share of what the other tracks leave (CSS's `fr`). Each has a `min` and a `max` in pixels. No columns (or rows)
   is one `fit` one.
 - **Gaps:** `gap` between columns, `grid.row_gap` between rows (`gap` too when unset).
-- **Cells** (`L.Cell`): `column`, `row`, `column_span`, `row_span`, and `justify` (across the columns) and `alignment`
-  (across the rows): `start`, `center`, `end` or `stretch` (the default). Stretch fills the area when the child's size
+- **Cells** (`L.Cell`): `column`, `row`, `column_span`, `row_span`, and `main_align` (along the row) and
+  `cross_align` (across it): `start`, `center`, `end` or `stretch` (the default). Stretch fills the area when the child's size
   is `fit`; a `fixed` child keeps its size at the start, a `grow` child fills, and a `percent` is of the area.
 - **How tracks are sized**, after CSS's [track sizing algorithm](https://www.w3.org/TR/css-grid-2/#algo-track-sizing):
   a `fit` track is at least its widest cell's minimum (a label's longest word) and wants its widest cell's fit size; an
@@ -294,7 +294,7 @@ The [form example](/guide/examples#form) is a grid.
 
 ### Laying out an app
 
-The [examples](/guide/examples) are all laid out this way. A frame builds its nodes, solves them in `f.content` (the
+The [examples](/guide/examples) are all laid out this way. A frame builds its nodes, solves them in `f.client` (the
 window less zui's title bar), then draws each widget at its node's `rect`:
 
 ```zig
@@ -302,7 +302,7 @@ var l: zui.layout.Layout = .init(f.arena);
 const column = try l.node(.none, .{ .dir = .column, .padding = .all(pad), .gap = pad });
 const label = try l.node(column, .{ .content = try w.labelContent(f, text, .{}) });
 const button = try l.node(column, .{ .content = try w.buttonContent(f, "Click me") });
-l.solve(f.content);
+l.solve(f.client);
 try w.label(f, l.rect(label), text, .{});
 if (try w.button(f, @src(), l.rect(button), "Click me", .{})) app.clicks += 1;
 ```
