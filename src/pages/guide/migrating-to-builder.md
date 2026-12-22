@@ -124,8 +124,10 @@ what the builder doesn't make:
 - navigation views and popups, which are pushed from a frame;
 - a preferences dialog with sub-pages.
 
-Values the custom part writes for later nodes (a status bar's text) go in an app field, set during the build: nodes
-are built in tree order.
+A value a custom part works out while it draws (the text of a status bar) goes in an app field. Nodes are built in
+tree order, so a later `custom` reads the field after the first has set it: the widgets example's status bar is a
+`custom` for that reason. Text made with `ui.fmt` in the screen function is formatted before anything is drawn, so it
+shows the value from the frame before. Work such a value out before `render`, or read it in a later `custom`.
 
 ## Screen files
 
