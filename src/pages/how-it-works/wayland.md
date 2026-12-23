@@ -240,6 +240,72 @@ for (f.events) |e| switch (e) {
 Pads (a tablet's own buttons, rings and strips) are destroyed as they come; the tool's wheel isn't read, and the
 compositor picks the cursor a tool shows.
 
+## Layer surfaces
+
+Panels, docks, launchers, notification bubbles and wallpapers aren't ordinary windows: the compositor puts them on an
+edge or over everything, and may keep room for them. A window of the app opens as one when `WindowOptions.layer` is
+set:
+
+```zig
+_ = try ui.openWindow(.{ .layer = .{
+    .layer = .top,
+    .anchor = .{ .top = true, .left = true, .right = true },
+    .height = 32,
+    .exclusive_zone = 32, // other windows keep clear of it
+    .namespace = "panel",
+} });
+```
+
+Its frames are built by `build` like any other window's. `layer` is `background`, `bottom`, `top` or `overlay`;
+`anchor` the edges it sticks to (a side of 0 stretches between two opposite anchors); `margin` the gap from them;
+`keyboard` none, exclusive or on demand; `output` a connector name (`"DP-1"`), else the compositor's pick.
+
+How it works: [wlr-layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1) (bound up to version 4).
+`get_layer_surface` with the output, then its size, anchor, zone, margin and keyboard, then a commit with no buffer;
+the compositor's `configure` gives the size (0: the app's), acked before the first frame. Outputs are bound once
+layer shell is offered, so a name finds its output; one unplugged is released. The compositor's `closed` (its output
+gone) destroys the surface and closes the window. A layer surface has no title bar, popups or window requests.
+`f.canLayer()` says whether one can open; where it can't (GNOME, headless with `layer_shell` off) none opens, logged.
+
+## Session lock
+
+A lock screen locks the session through [ext-session-lock](https://wayland.app/protocols/ext-session-lock-v1): the
+compositor then shows only the app's lock surfaces, one on every output (zui follows up to 16), and nothing else gets input.
+
+```zig
+if (want_lock) f.lockSession();
+if (f.isLockSurface()) return drawLockScreen(f); // every lock surface's frames
+if (password_ok) f.unlockSession();
+```
+
+`run` does it on its next turn: `lock`, then a lock surface per output, each a window of its own that `build` builds
+(it isn't the app's to close, and doesn't count in `Windows.max`). Each is drawn at the size its `configure` gives,
+nothing committed before. `f.lockState()` is `locking` until the compositor says `locked`. `unlockSession` sends
+`unlock_and_destroy` once locked (`destroy` before), then the surfaces go. The compositor's `finished` (it refused or
+ended the lock) is answered the same way, and the surfaces close. An output removed takes its surface with it.
+
+**A lock outlives the app.** An app that quits or crashes locked leaves the session locked: that's the protocol's
+point. zui never unlocks on exit.
+
+## Other apps' windows
+
+A dock or a task bar lists the other apps' windows. `f.foreignWindows()` gives them, in the order they opened, the
+app's own included:
+
+```zig
+if (f.foreignWindows()) |list| for (list) |x| {
+    if (button(f, x.title, x.flags.activated)) _ = f.activateForeign(x.id);
+};
+```
+
+Each has an `id`, `title`, `app_id` and `flags` (activated, maximized, minimized, fullscreen). The first call starts
+the list, so it's empty until the compositor sends it; a frame is built at each change. Where the compositor offers
+[wlr-foreign-toplevel-management](https://wayland.app/protocols/wlr-foreign-toplevel-management-unstable-v1) (sway,
+Hyprland, niri), titles, app ids and state come from it and `f.activateForeign(id)` brings one to the front; else
+[ext-foreign-toplevel-list](https://wayland.app/protocols/ext-foreign-toplevel-list-v1) (KWin, COSMIC) lists them
+with no state and no activation. Null on GNOME, which offers neither. Titles and app ids are cut on a character
+(`max_title`, `max_app_id`) and checked as UTF-8. Other apps' titles may be private: Wayland's debug log shows them.
+
 ## Specs
 
 - [Wayland protocol](https://wayland.freedesktop.org/docs/html/), [xdg-shell](https://wayland.app/protocols/xdg-shell),
@@ -249,11 +315,18 @@ compositor picks the cursor a tool shows.
   [primary-selection-unstable-v1](https://wayland.app/protocols/primary-selection-unstable-v1)
 - [pointer-gestures-unstable-v1](https://wayland.app/protocols/pointer-gestures-unstable-v1)
 - [tablet-v2](https://wayland.app/protocols/tablet-v2)
+- [wlr-layer-shell-unstable-v1](https://wayland.app/protocols/wlr-layer-shell-unstable-v1),
+  [ext-session-lock-v1](https://wayland.app/protocols/ext-session-lock-v1)
+- [wlr-foreign-toplevel-management-unstable-v1](https://wayland.app/protocols/wlr-foreign-toplevel-management-unstable-v1),
+  [ext-foreign-toplevel-list-v1](https://wayland.app/protocols/ext-foreign-toplevel-list-v1)
 - [XKB keymap format](https://xkbcommon.org/doc/current/keymap-text-format-v1.html)
 
 ## Limits
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
+- Layer surfaces and session locks need a main window: an app that is only a panel or only a lock screen opens a
+  window too, for now. The app can't list the outputs yet (only name one). At most 16 outputs are followed.
+- Other apps' windows: no window's output, parent or rectangle, and no requests but activate (close, minimize).
 - One seat, one pointer, one keyboard and one touchscreen, shared by the app's windows. At most 8 tablets and 16
   tools; no tablet pads, tool wheels or tool cursors. On a
   touchscreen only the first finger acts: no long press (a right click), no two-finger pinch, and a drag scrolls
