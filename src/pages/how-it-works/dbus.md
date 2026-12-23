@@ -399,6 +399,26 @@ panel crashing), gets the item registered again. Every call from the bus is chec
 names, at most 1024 ids a call; the rest get `InvalidArgs` and are heard as nothing. At most 32 events wait between
 frames.
 
+## Global shortcuts
+
+A music player's play and pause, a screenshot tool's key, a push-to-talk: shortcuts that work while another app has
+the keyboard. A frame names the actions, every frame they should stay bound:
+
+```zig
+f.globalShortcuts(&.{play_pause, next_track}); // zui.Action values, with their shortcuts
+```
+
+Presses come in a later frame's `f.global_shortcuts`, by name, and fire through `action.dispatch` with the app's
+other actions; a disabled action stays bound but isn't fired.
+
+How it works: the [GlobalShortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html).
+`CreateSession`, then once its Request's `Response` names the session, `BindShortcuts` with each action's name as the
+id, its label as the description and its shortcut as the preferred trigger ("CTRL+SHIFT+s", as the XDG shortcuts
+spec writes it). The desktop may ask the user first, and may bind other keys. `Activated` signals are taken only from
+the portal that answered, on our session, for ids we bound. The same list as last time sends nothing; a changed one
+closes the session and opens another; the first frame without one unbinds. The portal closing the session binds
+again. Without `connectDesktop`, the portal (GNOME before 48) or off Linux, nothing is bound, logged at info.
+
 ## Specs
 
 - [D-Bus specification](https://dbus.freedesktop.org/doc/dbus-specification.html): type system, marshalling,
@@ -408,6 +428,7 @@ frames.
 - [FileChooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html)
 - [Screenshot portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html)
 - [Inhibit portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html)
+- [GlobalShortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
 - [Notification portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Notification.html)
   and the [Desktop Notifications specification](https://specifications.freedesktop.org/notification-spec/latest/)
 - [RFC 3986 § 3.1](https://www.rfc-editor.org/rfc/rfc3986#section-3.1): URI schemes
