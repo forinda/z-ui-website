@@ -1,0 +1,272 @@
+---
+title: "Images, files and assets"
+description: "Pictures in a zui app: the app's own built in with assetSet, a user's file opened, dropped or pasted, a preview pane for any file; the formats zui reads, budgets and errors, loading, where files go, and screen readers."
+group: "Start"
+order: 7
+---
+
+# Images, files and assets
+
+zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, JPEG 2000, SVG and PDF, with no library. An
+app shows them by name. `ui.assets` holds the media and decodes each file off the frame's thread, once. Its widgets
+draw it: `picture`, `imageView`, `pdfView` and `preview` ([Media](/reference/widgets/media)).
+
+This guide covers three cases:
+
+- the app's own pictures, built into its binary;
+- a user's file, opened, dropped or pasted;
+- a preview pane that shows any of them.
+
+## The app's own pictures
+
+Put the files in a folder, say `assets/`, beside `build.zig`. `assetSet` turns the folder into a module, one
+declaration per file, checked when the app builds: a file zui can't read fails the build and names the file.
+
+```zig
+// build.zig, after the executable (Getting started's)
+const zui_dep = b.dependency("z_ui", .{ .target = target, .optimize = optimize });
+const art = @import("z_ui").assetSet(b, zui_dep, b.path("assets"));
+exe.root_module.addImport("assets", art);
+```
+
+Each file is named after itself without its extension, with `-` and `.` as `_`: `logo.png` is `logo` and
+`app-icon.svg` is `app_icon`. Register the whole set, then show a picture by its name:
+
+```zig
+const std = @import("std");
+const zui = @import("zui");
+
+pub const App = struct {
+    /// The app's own pictures, built in: a screen file may name them.
+    pub const assets = @import("assets");
+    notes: u32 = 0,
+    pub const Msg = enum { new_note };
+
+    pub fn update(app: *App, msg: Msg) void {
+        switch (msg) {
+            .new_note => app.notes += 1,
+        }
+    }
+
+    fn screen(_: *const App, ui: *Ui) void {
+        _ = ui.root().set(.padding, .all(.xl)).set(.gap, .lg).mount(.{
+            ui.picture("logo").set(.label, "Acme Notes").set(.width, .fixed(64)).set(.height, .fixed(64)),
+            ui.label("Welcome to Acme Notes").set(.role, .title),
+            ui.button("New Note").set(.kind, .primary).on(.click, .new_note),
+        });
+    }
+
+    pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        f.title = "Acme Notes";
+        try zui.builder.render(f, app, screen);
+    }
+};
+
+const Ui = zui.builder.Ui(App);
+
+pub fn main(init: std.process.Init) !void {
+    var ui = zui.Ui.init(init.gpa);
+    defer ui.deinit();
+    // Every file of assets/, by name: logo.png is "logo".
+    try ui.assets.addEmbedded(@import("assets"));
+
+    var window = try zui.Window.openFromEnv(init.gpa, init.environ_map, "org.example.Notes", null);
+    defer window.close();
+    var app: App = .{};
+    try ui.run(init.io, &window, &app, App.build);
+}
+```
+
+Only the files in the folder are built in, and only what `addEmbedded` registers is kept. A picture is fitted in its
+rect (`.fit`: `contain`, `cover` or `fill`), and its fit size is the media's own. An SVG is drawn from its paths,
+sharp at any size and zoom. An animated GIF or WebP plays.
+
+`pub const assets` in the `App` is optional: with it, a [screen file](/guide/building-screens#screens-as-files)
+names a picture as `.{ .picture = .{ .asset = .logo } }`, and a name the set lacks doesn't load.
+
+Other ways in:
+
+| Call | Takes |
+|---|---|
+| `ui.assets.addEmbedded(set)` | Every file of an `assetSet` module. |
+| `ui.assets.addBytes(name, bytes)` | Bytes the app has, borrowed: they outlive the asset. |
+| `ui.assets.addCopy(name, bytes)` | Bytes copied (a download, a picture from the network). |
+| `ui.assets.addFile(name, path)` | A file, read when first shown and again when it changes. |
+| `ui.assets.remove(name)` | Forgets it; a frame still drawing it keeps it until it ends. |
+
+## A user's file
+
+`f.openMedia` opens the desktop's file dialog, filtered to the formats zui reads. The file chosen becomes an asset
+under the name given, before the frame that hears the answer. `f.dropMedia` makes a rect a drop target for a file or
+an image dragged from another app. `f.pasteMedia` takes a copied file, else a copied image. Here they feed a preview
+pane:
+
+```zig
+const std = @import("std");
+const zui = @import("zui");
+
+pub const App = struct {
+    gpa: std.mem.Allocator,
+    /// The previewer's state: a PDF's pages, an image's zoom.
+    preview: ?zui.widgets.Preview = null,
+    /// The file dialog waiting for an answer.
+    dialog: ?u32 = null,
+    has_file: bool = false,
+
+    pub const Msg = union(enum) { action: []const u8 };
+
+    const actions = [_]zui.Action{
+        .{ .name = "open", .label = "Open…", .shortcut = .ctrl(.o) },
+        .{ .name = "paste", .label = "Paste", .shortcut = .ctrl(.v) },
+    };
+
+    pub fn update(app: *App, f: *zui.Ui.Frame, msg: Msg) !void {
+        const name = msg.action;
+        if (std.mem.eql(u8, name, "open")) {
+            // The file chosen becomes the asset "file", filtered to
+            // what zui reads.
+            app.dialog = f.openMedia("file", .{ .title = "Open File" }) catch |e| {
+                std.log.info("no file dialog: {t}", .{e});
+                return;
+            };
+        }
+        if (std.mem.eql(u8, name, "paste")) {
+            if (try f.pasteMedia("file")) app.has_file = true;
+        }
+    }
+
+    fn screen(app: *const App, ui: *Ui) void {
+        ui.actions(&actions);
+        _ = ui.root().set(.padding, .all(.lg)).set(.gap, .md).mount(.{
+            ui.button("Open…").on(.click, .{ .action = "open" }),
+            if (app.has_file)
+                ui.preview("file", .preview).set(.label, "Preview").set(.width, .grow).set(.height, .grow).node()
+            else
+                ui.label("Open a file, or drop or paste one here.").node(),
+        });
+    }
+
+    pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        f.title = "Viewer";
+        for (f.chosen) |c| if (c.id == app.dialog) {
+            app.dialog = null;
+            if (c.result == .chosen) app.has_file = true;
+        };
+        // The whole window takes a dropped file or picture.
+        if (try f.dropMedia(f.client, "file")) |d| {
+            if (d.dropped) app.has_file = true;
+        }
+        try zui.builder.render(f, app, screen);
+    }
+
+    pub fn deinit(app: *App) void {
+        if (app.preview) |*p| p.deinit();
+    }
+};
+
+const Ui = zui.builder.Ui(App);
+
+pub fn main(init: std.process.Init) !void {
+    var ui = zui.Ui.init(init.gpa);
+    defer ui.deinit();
+    // The file dialog goes through the desktop's portal.
+    try ui.connectDesktop(init.environ_map);
+    var window = try zui.Window.openFromEnv(init.gpa, init.environ_map, "org.example.Viewer", null);
+    defer window.close();
+    var app: App = .{ .gpa = init.gpa };
+    defer app.deinit();
+    try ui.run(init.io, &window, &app, App.build);
+}
+```
+
+- **The file dialog** is the desktop's, through the FileChooser portal, so it needs `ui.connectDesktop`. Without a
+  portal, `openMedia` returns `error.NoPortal`.
+- **A dropped file** is read from its path. A picture dragged from another app (PNG or JPEG data, no file) is copied.
+  A drop of nothing zui can use adds nothing.
+- **A paste** of a file manager's copied file reads the file; a copied image is copied. While another app's data is
+  still being read, `pasteMedia` returns false and a `paste` event says when it's in.
+- **One name, replaced.** Each new file replaces the asset `"file"`. The old one stays drawn until the new one is
+  ready.
+
+The preview chooses the viewer for what the file turned out to be: an image, animation or SVG in an image view
+(zoom, pan, pixel grid), a PDF in a PDF view (pages, zoom, text selection, find), anything else a quiet "Can't
+Preview This File" with its type and size. A file renamed to the wrong extension still works: formats are known by
+their bytes, never their names.
+
+To show one kind yourself, use `picture`, `imageView` or `pdfView` with the same name.
+
+## Formats
+
+| Format | Reads | Doesn't |
+|---|---|---|
+| PNG | Every color type and depth, transparency, interlacing, color profiles, gamma | APNG animation (its first frame shows) |
+| JPEG | Baseline and progressive, any subsampling, Exif orientation, color profiles | Arithmetic coding, 12-bit, lossless, CMYK |
+| GIF | Animation with delays, transparency, disposal, loops | |
+| WebP | Lossy, lossless, alpha, animation, color profiles | |
+| BMP | 1 to 32 bits, RLE, bit masks, color profiles | JPEG or PNG inside, 64-bit |
+| ICO, CUR | PNG and bitmap entries; the size nearest `icon_size` | A cursor's hotspot |
+| JPEG 2000 | JP2 and codestreams: every progression and code-block style, palettes, transparency, color profiles | CMYK, HTJ2K, Part 2 |
+| SVG | Paths, shapes, gradients, clip paths, masks, filters, text, CSS | Images, patterns, markers, animation |
+| PDF | Pages as vectors, fonts, images, annotations; files encrypted with no password | Password-protected files, filling in forms, JavaScript |
+
+## Budgets and errors
+
+Every file is untrusted: a broken or hostile file is an error, never a crash. The limits are `media.load`'s
+`Options`, set for every asset in `ui.assets.opts`:
+
+| Limit | Default | Past it |
+|---|---|---|
+| `max_pixels` | 2²⁶ pixels (about 67 megapixels) an image; an animation's frames twice that | `TooLarge` |
+| `max_bytes` | 256 MiB read | `TooLarge` |
+| `max_kept` | 256 MiB a PDF keeps decoded | `TooLarge` |
+| `ui.assets.budget` | 64 MiB of decoded pixels kept for all assets | The least recently drawn are dropped, and decoded again when shown |
+
+`f.asset(name)` says where an asset is: `.loading`, `.ready` (the `Media`, valid until the frame ends) or
+`.failed` with an `Assets.Failure`. A failure names its error (`Unsupported`, `Malformed`, `TooLarge`, `Unreadable`,
+`UnknownAsset`) and the format its bytes claim, and `{f}` says it in words for the person who opened it:
+
+```zig
+switch (f.asset("file")) {
+    .loading => {},
+    .ready => |media| app.size = media.size(),
+    .failed => |why| app.problem = try std.fmt.allocPrint(f.arena, "{f}", .{why}),
+}
+```
+
+## While a file loads
+
+No frame waits for a file. Decoding runs on `run`'s `Io`, and a frame is built when it lands. Until then a picture
+draws nothing and is described as busy, and a preview shows a spinner. A file asset is looked at again when shown, at
+most every `recheck_ms` (a second): if it changed, it loads again and the old one shows until the new one is ready.
+
+## Where an app keeps its files
+
+`zui.paths.dirs` gives an app's folders from the XDG Base Directory spec, by its app id: `config`, `data`, `cache`
+and `state` (`~/.local/share/org.example.Notes` for data). A picture the app keeps there is an asset like any
+other:
+
+```zig
+var dirs = try zui.paths.dirs(init.gpa, init.environ_map, "org.example.Notes");
+defer dirs.deinit(init.gpa);
+const avatar = try std.fs.path.join(init.gpa, &.{ dirs.data, "avatar.png" });
+defer init.gpa.free(avatar);
+try ui.assets.addFile("avatar", avatar);
+```
+
+`zui.paths.create` makes a folder (0700) when the app first writes to it.
+
+## Screen readers
+
+- A `picture` with a `.label` is an image to screen readers, named by its label. One without a label is decoration
+  and isn't read: a logo beside the app's name, a background.
+- While loading, its node is busy. When it fails, its node's description says why.
+- `imageView` and `preview` are focusable, one Tab stop each. A preview is named by what it shows and described by its
+  kind and size: "Image, 1920 × 1080", "PDF, 12 pages".
+- A PDF view's pages are `document` nodes ("Page 2 of 9") whose value is their text, so a screen reader reads the
+  document.
+
+## Limits
+
+- No video or audio.
+- A file dialog needs the desktop's portal; on Windows and macOS, not yet.
+- A preview can't show a file zui doesn't read (a ZIP, an office document); it shows its empty state.

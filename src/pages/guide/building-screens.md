@@ -177,8 +177,10 @@ Every widget has a maker (#862–#866): controls (`radioGroup`, `toggleButton`, 
 `formField`, `combobox`, `dropdown`, `dateField`, `timeField`, `colorButton`, `textArea`...), containers (`scroll`,
 `panel`, `split`, `expander`, `viewStack`, `infoBar`, `statusBar`, `preferencesGroup` and its rows), collections
 (`list`, `table`, `tabBar`), and actions, menus and dialogs (`toolbar`, `menuBar`, `menuButton`, `contextMenu`,
-`palette`, `toasts`, `shortcutsDialog`, `aboutDialog`, `preferencesDialog`). Any node takes `.tooltip`. Coming from
-widget functions: [Migrating to the builder](/guide/migrating-to-builder).
+`palette`, `toasts`, `shortcutsDialog`, `aboutDialog`, `preferencesDialog`), and media (`picture`, `imageView`,
+`pdfView`, `preview`: [Images, files and assets](/guide/images-files-and-assets)). Any node takes `.tooltip`. Text
+draws in `ui.faces` ([Fonts](/guide/fonts)). Coming from widget functions:
+[Migrating to the builder](/guide/migrating-to-builder).
 
 ## What the builder doesn't wrap
 
