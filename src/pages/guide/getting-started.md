@@ -138,8 +138,6 @@ pub fn main(init: std.process.Init) !void {
 
     var ui = zui.Ui.init(gpa);
     defer ui.deinit();
-    var sans: zui.fonts.Sans = undefined;
-    try sans.init(&ui);
 
     var window = try zui.Window.openFromEnv(gpa, init.environ_map, "hello", null);
     defer window.close();
@@ -171,10 +169,9 @@ What the code does:
 - **By hand.** The builder is made of `zui.layout` and the widget functions, which you can use yourself: a
   `zui.layout.Layout` of nodes, `solve`, then each widget drawn at its node's `rect` with `@src()` as its identity
   ([Layout](/how-it-works/text-and-frames#layout), [Widgets](/how-it-works/widgets)).
-- **Fonts.** Widgets draw text with `ui.faces`. zui bundles Inter (Regular, SemiBold and Bold) and JetBrains Mono
-  (`fonts.mono`) and can [find system fonts](/how-it-works/font-engine). `fonts.Sans` sets up Inter's three weights as
-  `ui.faces`, so titles and headings draw in real weights, not made-up bold. It is planned for
-  [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11); until then, set `ui.faces` to Inter Regular yourself.
+- **Fonts.** Widgets draw text with `ui.faces`. With none set, `ui.run` uses zui's bundled Inter in three weights, so
+  titles and headings draw in real weights. An app's own font, the user's system fonts, emoji and other scripts:
+  [Fonts](/guide/fonts).
 - **Type scale.** A label's `role` (`.title`, `.heading`, `.body`, `.caption`) picks its size, weight and colour from
   the theme ([Themes](/guide/themes#type-scale)).
 - **Testable.** The same app runs on a [headless window](/how-it-works/text-and-frames) with injected clicks; the
@@ -271,6 +268,8 @@ keeping what it read for a quarter of an hour. Only pages `pages.json` lists are
 ## More
 
 - [Examples](/guide/examples): a to-do list and a tour of every widget
+- [Images, files and assets](/guide/images-files-and-assets): the app's own pictures, a user's file, a preview pane
+- [Fonts](/guide/fonts): an app's own font, system fonts, emoji and other scripts
 - [Tutorial: Tasks](/tutorials/tasks/01-window): an issue tracker built in eight steps, from a window to forms,
   dates, saving and preferences
 - [Contributing](/guide/contributing)

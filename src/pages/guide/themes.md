@@ -196,6 +196,8 @@ Preferences groups' titles are headings, their descriptions captions; the about 
 
 The colours are pairs the audit already checks, so a type scale adds no pair to a theme pack.
 
+The theme sets sizes and weights; the faces they're drawn in are `ui.faces` ([Fonts](/guide/fonts)).
+
 ## Following the desktop
 
 After opening the window, an app can follow the desktop's settings:

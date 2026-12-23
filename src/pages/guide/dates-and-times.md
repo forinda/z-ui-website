@@ -2,7 +2,7 @@
 title: "Dates and times"
 description: "zui.time: plain dates, times and date-times with no time zone, after TC39's Temporal; building them, adding durations, the time between two dates, ISO weeks, months laid out in weeks, stepping through dates, the nth weekday, the range, ISO 8601 text written and read, time zones from the tz database with daylight saving's gaps and overlaps, and the date picker on them."
 group: "Start"
-order: 9
+order: 11
 ---
 
 # Dates and times
