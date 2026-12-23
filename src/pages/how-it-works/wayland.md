@@ -270,7 +270,7 @@ gone) destroys the surface and closes the window. A layer surface has no title b
 ## Session lock
 
 A lock screen locks the session through [ext-session-lock](https://wayland.app/protocols/ext-session-lock-v1): the
-compositor then shows only the app's lock surfaces, one on every output, and nothing else gets input.
+compositor then shows only the app's lock surfaces, one on every output (zui follows up to 16), and nothing else gets input.
 
 ```zig
 if (want_lock) f.lockSession();

@@ -176,7 +176,9 @@ frame thread and gives its id at once:
 const id = try f.socket(.{ .url = "wss://example.com/live", .protocols = &.{"chat.v1"} });
 ```
 
-What happens comes in later frames' `f.socket_events`, each socket's oldest first:
+What happens comes in later frames' `f.socket_events`, each socket's oldest first. Like fetches' answers, they
+come to the main window's frames (once it's closed, the first window still open), whichever window opened the
+socket:
 
 ```zig
 for (f.socket_events) |e| switch (e.kind) {
@@ -186,7 +188,8 @@ for (f.socket_events) |e| switch (e.kind) {
 };
 ```
 
-`f.sendSocket(id, .text, bytes)` sends a message once it's open (text must be UTF-8);
+`f.sendSocket(id, .text, bytes)` sends a message once it's open (text must be UTF-8; `error.TooLarge` past
+`max_message`, or when what's still queued to go out and the message would pass `max_unread`);
 `f.closeSocket(id, 1000, "bye")` closes it, waiting `close_ms` for the server's close. `closed` is a socket's last
 event: then it's gone.
 
@@ -194,7 +197,7 @@ zui does the protocol ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455)) itsel
 connection: the handshake (a fresh key, the server's accept checked, a subprotocol only one asked for), masked
 frames, pings answered, fragmented messages put together, the server's close echoed. A server breaking the protocol
 is closed with the code that says so. Limits on by default: `max_message` (bigger closes with 1009), `max_unread`
-(messages waiting for frames; past it reading pauses), `connect_ms`. No extensions (no compression) and no
+(messages waiting for frames, past it reading pauses; and bytes waiting to go out), `connect_ms`. No extensions (no compression) and no
 reconnection: a dropped socket is the app's to open again.
 
 ## Signing in
