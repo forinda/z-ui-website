@@ -328,7 +328,7 @@ _ = try w.textInput(f, @src(), pw_rect, gpa, &app.password, .{ .password = true,
   character; the semantic tree gets the bullets as the value and the role `password_input`, which screen readers see
   as AT-SPI's password text, so the text itself never leaves the field. Copy and cut do nothing, there is no undo
   (no history keeps the password), word moves and a double click take the whole text (they would show where the
-  words are), and an input method's composing isn't shown; what it commits still goes in. The field never starts a
+  words are), and no input method takes its keys: they go straight to the field. The field never starts a
   drag, so the text can't be dragged out.
 - **Primary selection.** As in GTK, text selected in a field or a text area (read-only too) becomes the desktop's
   primary selection once the selection is made: at the end of a drag, after a double click or a Shift+arrow, once
