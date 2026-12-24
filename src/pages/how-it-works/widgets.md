@@ -1658,7 +1658,7 @@ How it works:
 ## Limits
 
 - The text field lays out left to right. A drag after a double or triple click doesn't grow the selection by words. A
-  password field doesn't tell the input method it is one (it drops the composing instead), has no "show text" button,
+  password field takes no input method (keys go straight to it, so none types CJK into it), has no "show text" button,
   and the caret's blink timeout is GTK's 10 s, not the desktop's. The text area lays out every
   paragraph every frame, each shaped and wrapped once and then cached: fine for notes and pages of text, slow for a
   large file. Its arrow keys move through

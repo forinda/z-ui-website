@@ -43,7 +43,8 @@ library: zui connects to the compositor's Unix socket and reads and writes the p
   cleaning, the same non-blocking writes to the app pasting.
 - **Drag and drop:** files and text dropped from other apps, and the app's own drags out to them: files, text and
   images ([Dragging out](#dragging-out)).
-- **Input methods:** `text-input-v3`, for composing text (CJK, emoji pickers) at the caret.
+- **Input methods:** `text-input-v3`, for composing text (CJK, emoji pickers) at the caret; never in a password
+  field, whose keys go straight to it.
 - **Several windows:** `Window.openWindow` makes another `xdg_toplevel` on the same connection, with the first
   window's app id; events are routed to the window they belong to ([Several windows](/how-it-works/text-and-frames#several-windows)).
 
