@@ -176,11 +176,45 @@ Every widget has a maker (#862–#866): controls (`radioGroup`, `toggleButton`, 
 `numberField`, `searchField`, `progress`, `spinner`, `icon`, `richLabel`...), fields and pickers (`field`,
 `formField`, `combobox`, `dropdown`, `dateField`, `timeField`, `colorButton`, `textArea`...), containers (`scroll`,
 `panel`, `split`, `expander`, `viewStack`, `infoBar`, `statusBar`, `preferencesGroup` and its rows), collections
-(`list`, `table`, `tabBar`), and actions, menus and dialogs (`toolbar`, `menuBar`, `menuButton`, `contextMenu`,
+(`list`, `table`, `tabBar`), docks (`dock`, `dockLayout`, below), and actions, menus and dialogs (`toolbar`, `menuBar`, `menuButton`, `contextMenu`,
 `palette`, `toasts`, `shortcutsDialog`, `aboutDialog`, `preferencesDialog`), and media (`picture`, `imageView`,
 `pdfView`, `preview`: [Images, files and assets](/guide/images-files-and-assets)). Any node takes `.tooltip`. Text
 draws in `ui.faces` ([Fonts](/guide/fonts)). Coming from widget functions:
 [Migrating to the builder](/guide/migrating-to-builder).
+
+## Docks
+
+`ui.dock(.bind, make_panel)` puts dock areas ([Dock areas](/how-it-works/widgets#dock-areas)) around its one child,
+the center (none, or more than one, is an error). `bind` names the app's `zui.widgets.Dock` field. Each area shown
+builds its shown panel: the node `make_panel(app, ui, i)` makes for index `i` in the dock's panels. Dragging a tab
+moves its panel in that list, so `i` moves with it: branch on `panels[i].id`, not on `i`.
+
+`ui.dockLayout(.bind, panels, make_panel)` builds a [dock layout](/how-it-works/widgets#dock-layouts) of splits and
+tab stacks: the app's `zui.widgets.DockLayout` field over `panels` (copied), each stack's shown panel made by
+`make_panel` the same way, here by an index that stays. `.onIndex(.detached)` sends the panel's index once when it
+leaves the layout (a tab let go outside the window, or a command); `update` opens a window for it or docks it back,
+and sets `detached` to null.
+
+```zig
+// A dock's panels are its own: `i` indexes `app.dock.panels`.
+fn dockPanel(app: *const App, ui: *Ui, i: usize) Ui.Node {
+    if (std.mem.eql(u8, app.dock.panels[i].id, "terminal")) return ui.label("Terminal").node();
+    return ui.label("Problems").node();
+}
+
+// A layout's are the list given to it: `i` indexes `app.panels`.
+fn layoutPanel(app: *const App, ui: *Ui, i: usize) Ui.Node {
+    return ui.label(app.panels[i].title).node();
+}
+
+ui.dock(.dock, dockPanel).mount(.{ui.label("Editor")}),
+// or, with Msg's `detached: usize`:
+ui.dockLayout(.layout, &app.panels, layoutPanel).onIndex(.detached),
+```
+
+A panel's widgets keep their state by its id wherever it is docked. Both grow unless sized. The widgets' options are
+props: `.set(.min, 120)` (the least an area or pane is, logical pixels), `.cap` (the share of the room a dock's area
+may take, 0.5 by default) and `.edge` (how near the layout's edges a dropped tab docks across all of it).
 
 ## What the builder doesn't wrap
 
@@ -264,7 +298,9 @@ the frame goes through `ui.fmt`, which writes it into the frame's arena. Chains 
 ## Limits
 
 - Messages only, no callbacks.
-- The dock, the find bar, the gutter, navigation views and popups go through `custom`
+- A panel not shown (a tab behind, an area hidden) isn't built, so its widgets' own state goes; so does the center's
+  while an area is maximized. Dialogs inside a panel aren't built. A detached panel's window is the app's to open.
+- The find bar, the gutter, navigation views and popups go through `custom`
   ([Migrating to the builder](/guide/migrating-to-builder#what-stays-on-widget-functions)).
 - Only `scroll` scrolls. Other containers don't clip: `.set(.cut, true)` leaves out children that pass its end (along a
   row, past its right; down a column or grid, past its bottom). A dialog taller than the window isn't cut.

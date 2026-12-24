@@ -1082,6 +1082,9 @@ try v.end();
 
 Dock areas move panels by their menu.
 
+In the builder, `ui.dock(.bind, make_panel)` and `ui.dockLayout(.bind, panels, make_panel)` build both, each panel
+the node a function of the app's makes ([Docks](/guide/building-screens#docks), [#935](https://github.com/forinda/z-ui/issues/935)).
+
 ### Dock layouts
 
 On main for [zui v0.9.0](https://github.com/forinda/z-ui/milestone/13), not in a release yet ([#231](https://github.com/forinda/z-ui/issues/231)). Panels arranged
