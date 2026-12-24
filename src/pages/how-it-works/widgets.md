@@ -2,7 +2,7 @@
 title: "Widgets"
 description: "zui's widgets: plain functions that draw into a rectangle, what there is so far, and how they fit together."
 group: "Layers"
-order: 8
+order: 9
 ---
 
 # Widgets
@@ -176,7 +176,8 @@ if (r.pick) |p| app.saveOther(p.item);
 From the keyboard, F10, or Alt pressed and released alone, puts the keyboard on the menu bar's first title; Left and
 Right move along, Down or Enter opens the menu, Escape goes back. A `&` in a title marks its letter: `"&File"` shows
 as File, F underlined while Alt is held, and Alt+F opens it. The Menu key or Shift+F10 opens a context menu below the
-focused widget. An app that binds those keys itself turns this off with `.keys = false`. With a modal dialog up, none
+focused widget. An app that binds those keys itself turns this off with `.keys = false`; one that only wants F10 sets `.f10 = false`,
+and Alt alone and Alt+letter still reach the bar. With a modal dialog up, none
 of them reach what's beneath it.
 
 ```zig
