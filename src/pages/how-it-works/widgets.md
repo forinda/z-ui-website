@@ -1065,7 +1065,14 @@ try v.end();
 ```
 
 - **Panels.** Each has an id, a title, an icon and a badge (a count after the title), the edge it is docked on (left,
-  right, bottom) and whether it is closed. `dock.show(i)` opens one and shows its area.
+  right, bottom) and whether it is closed. `dock.show(i)` opens one and shows its area. `edges` keeps a panel to some
+  edges: Move to the others is disabled, and one on another edge (a saved state) goes to its first allowed one.
+  `closable = false` keeps it open: no close button, middle click or Ctrl+W, in a dock layout too
+  ([#947](https://github.com/forinda/z-ui/issues/947)).
+- **Strip actions.** `Options.strip_actions` builds the shown panel's own controls in its strip, after the tabs and
+  before the menu, `Panel.actions_width` wide (an Output panel's Clear). They are left out when the area is too narrow
+  for them and the chosen tab; their ids are scoped by the panel's id, so they keep their state when it moves. Tab
+  goes tabs, actions, menu, panel.
 - **Areas.** One per edge with panels: a tab strip of its panels (closable; dragged or Ctrl+Shift+Page Up/Down, the panel
   moves) and a menu: the panels, Move to another edge, Maximize Panel Size (the whole dock) and back, Hide Panel. An
   area shows one panel at a time (`Area.active`).
@@ -1076,7 +1083,9 @@ try v.end();
 - **Keyboard.** Ctrl+Page Up/Down in an area shows the panel before or after. F6 and Shift+F6 go round the center and
   the areas shown, to each one's first control (in an area, its panel's before its tabs). `dock.focus = .bottom` puts
   the focus in that area's panel, showing it, or back where it came from when it is already there; an area hidden
-  with the focus in it gives the focus back.
+  with the focus in it gives the focus back. `dock.holding` says which area holds the focus (its panel, strip, or a
+  popup such as its menu), null in the center, for routing the app's own keys:
+  `if (app.dock.holding != null)` leaves Ctrl+Page Up/Down to the dock.
 - **Screen readers.** Each area is a `region` landmark (AT-SPI's landmark) named after the panel it shows, its tabs
   `tab`s controlling it; each divider is a `separator` with its size as a percent of the window.
 

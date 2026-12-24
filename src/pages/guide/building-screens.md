@@ -212,6 +212,18 @@ ui.dock(.dock, dockPanel).mount(.{ui.label("Editor")}),
 ui.dockLayout(.layout, &app.panels, layoutPanel).onIndex(.detached),
 ```
 
+`.stripActions(make_actions)` (a dock's only) builds the shown panel's own controls in its strip: the node
+`make_actions(app, ui, i)` makes, `panels[i].actions_width` wide.
+
+```zig
+fn dockActions(app: *const App, ui: *Ui, i: usize) Ui.Node {
+    if (!std.mem.eql(u8, app.dock.panels[i].id, "output")) return ui.row().node();
+    return ui.button("Clear").on(.click, .clear_output).node();
+}
+
+ui.dock(.dock, dockPanel).stripActions(dockActions).mount(.{ui.label("Editor")}),
+```
+
 A panel's widgets keep their state by its id wherever it is docked. Both grow unless sized. The widgets' options are
 props: `.set(.min, 120)` (the least an area or pane is, logical pixels), `.cap` (the share of the room a dock's area
 may take, 0.5 by default) and `.edge` (how near the layout's edges a dropped tab docks across all of it).
