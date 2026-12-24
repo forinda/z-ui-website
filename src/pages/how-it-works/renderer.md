@@ -2,7 +2,7 @@
 title: "Renderer"
 description: "zui's software renderer: how a frame becomes pixels, without a GPU or graphics library, and what it draws."
 group: "Layers"
-order: 5
+order: 6
 ---
 
 # Renderer

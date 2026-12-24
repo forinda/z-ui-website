@@ -2,7 +2,7 @@
 title: "Text and frames"
 description: "zui's text (Unicode segmentation, line breaking, bidirectional text, shaped runs) and its frames: the immediate-mode loop, layout, theme and the semantic tree."
 group: "Layers"
-order: 7
+order: 8
 ---
 
 # Text and frames

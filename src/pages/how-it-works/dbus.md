@@ -2,7 +2,7 @@
 title: "D-Bus"
 description: "zui talks to the Linux desktop over D-Bus with its own client, no libdbus: the wire format, the session bus, calls, signals, exported objects and fd passing."
 group: "Layers"
-order: 3
+order: 4
 ---
 
 # D-Bus

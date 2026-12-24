@@ -200,4 +200,4 @@ Through D-Bus (our own client) and xdg-desktop-portal.
 - E33 Media II: color profiles, WebP/BMP/ICO, fuller SVG and PDF `area:render`
 - E35 Touch, tablet and pen `area:platform`
 
-X11 has no epic: X11 desktops run zui apps through XWayland. E15, E16, E19 and E21 are swala's.
+X11 is E39 ([#750](https://github.com/forinda/z-ui/issues/750), zui v0.13.0): the backend is built ([X11](/how-it-works/x11)), its remaining stories open. E15, E16, E19 and E21 are swala's.
