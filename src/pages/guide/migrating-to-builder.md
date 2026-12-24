@@ -119,7 +119,7 @@ the issue is saved. Use only one of the two for a given frame's actions, because
 `ui.custom(ctx, draw)` takes a draw function that gets the node's rect: `fn (ctx, *Frame, Rect) !void`. Use it for
 what the builder doesn't make:
 
-- the dock, the find bar, the gutter and the window's own chrome;
+- the find bar, the gutter and the window's own chrome;
 - views laid out by their own code (a text area with spans and folds);
 - navigation views and popups, which are pushed from a frame;
 - a preferences dialog with sub-pages.
