@@ -196,14 +196,20 @@ leaves the layout (a tab let go outside the window, or a command); `update` open
 and sets `detached` to null.
 
 ```zig
-fn panel(app: *const App, ui: *Ui, i: usize) Ui.Node {
-    const p = app.dock.panels[i];
-    if (std.mem.eql(u8, p.id, "terminal")) return ui.label("Terminal").node();
+// A dock's panels are its own: `i` indexes `app.dock.panels`.
+fn dockPanel(app: *const App, ui: *Ui, i: usize) Ui.Node {
+    if (std.mem.eql(u8, app.dock.panels[i].id, "terminal")) return ui.label("Terminal").node();
     return ui.label("Problems").node();
 }
 
-ui.dock(.dock, panel).mount(.{ui.label("Editor")}),
-// or: ui.dockLayout(.layout, &app.panels, panel).onIndex(.detached), with Msg's `detached: usize`
+// A layout's are the list given to it: `i` indexes `app.panels`.
+fn layoutPanel(app: *const App, ui: *Ui, i: usize) Ui.Node {
+    return ui.label(app.panels[i].title).node();
+}
+
+ui.dock(.dock, dockPanel).mount(.{ui.label("Editor")}),
+// or, with Msg's `detached: usize`:
+ui.dockLayout(.layout, &app.panels, layoutPanel).onIndex(.detached),
 ```
 
 A panel's widgets keep their state by its id wherever it is docked. Both grow unless sized. The widgets' options are
