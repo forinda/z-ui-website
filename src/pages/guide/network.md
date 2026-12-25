@@ -317,6 +317,43 @@ for (f.secrets) |a| if (a.id == app.look_up) {
 - Ops run one at a time in the order asked (up to 16 waiting, then `Busy`). Secrets are never logged: don't log them
   either.
 
+## A session
+
+`zui.Session` puts the sign-in, the token endpoint and the keyring together and says where the sign-in is, for
+screens to read: signed out, restoring, signing in, signed in, refreshing, expired.
+
+```zig
+app.session = zui.Session.init(gpa, .{
+    .token_url = "https://auth.example.com/token",
+    .client_id = "com.example.App",
+    .key = .{ .app_id = "com.example.App", .account = "default" },
+});
+ui.session = &app.session; // screens read f.session
+
+// at startup
+app.session.restore(f);
+// the sign-in button
+try app.session.signIn(f, .{ .url = "https://auth.example.com/authorize", .client_id = "com.example.App" });
+// every frame of the main window
+try app.session.update(f);
+if (app.session.accessToken()) |t| { ... } // send it as "Bearer"
+```
+
+- A code grant is exchanged at `token_url` for the app; a device grant's token response is taken as it is.
+- A token with a refresh token is refreshed a minute before it expires (`refresh_margin_s`), the frame asked for
+  on the wall clock (through a suspend). A refresh the server refuses (an OAuth error, a non-2xx: revoked) signs out
+  and deletes the keyring's copy; one that can't reach the server keeps the token while it lasts, then `expired`,
+  and tries again after `retry_s`. `failure` says which.
+- The token endpoint must be `https` (or `http` to this machine), and a redirect from it isn't followed: it would
+  carry the code or refresh token elsewhere.
+- The token is kept in the keyring as JSON (`access_token`, `refresh_token`, `expires_at`, `account`), restored at
+  start; one that doesn't read is deleted. Without a keyring the session lives in memory (`keyring_failed`).
+- `signOut` drops the token, drops answers still on their way and deletes the keyring's copy. A new sign-in never
+  keeps an old refresh token, and drops a request the old one had on its way.
+- A keyring store or delete that doesn't go through (locked, dismissed) is asked again after `retry_s`, doubling to
+  an hour; `signOutIncomplete()` says a sign-out's delete is still owed (tell the user the token may still be kept;
+  it stays owed with no keyring running, as an earlier run may have left a copy), and `restore` waits for it.
+
 ## The app's allocator
 
 Requests allocate from other threads, so `Ui`'s allocator must be thread-safe once `f.fetch` is used. std's
@@ -334,7 +371,9 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
 - **A connection per request**, closed after it: no keep-alive yet.
 - **The idle timeout is loose**: progress is seen at each turn of the frame loop, so a request may sit quiet a little
   past `idle_ms`, and a head counts as one wait however slowly it comes.
-- **HTTP/1.1 only**, no HTTP/2 or 3; no zstd (not offered to servers).
+- **HTTP/1.1 only**, no HTTP/2 or 3; no zstd (not offered to servers). HTTP/2's pieces are built and tested
+  without I/O (`zui.net.hpack`, RFC 7541; `zui.net.h2`, RFC 9113's client connection), but not used yet: std's TLS
+  can't negotiate ALPN `h2`.
 - **No proxies** (`http_proxy`), no cookie jar: send `Cookie` yourself.
 - **A request's body is in memory**; large files go to disk with `f.download`.
 - **Resuming is Linux only**: what a part resumes with is kept in an extended attribute (`user.zui.resume`); other
@@ -345,6 +384,7 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
 - **With libc linked**, a name lookup can't be interrupted: a cancelled or timed-out request is answered when the
   lookup returns.
 - Answers go to the main window's frames.
+- **Session**: one account; sign-out doesn't call a revocation endpoint (RFC 7009); no ID token read.
 - **Sign-in**: no retries (a device poll that fails on the network ends the sign-in); no OpenID Connect (`nonce`,
   `id_token`) or RFC 9207 `iss` checks; the loopback listener is IPv4 only; after a loopback redirect the window
   isn't raised (the browser gives no activation token); the browser's page is in English; a scheme sign-in's portal
