@@ -12,9 +12,9 @@ and named styles from a ZON file at run time, so a look can change without build
 file, or one an app ships beside itself. In a Debug build, `zui.LiveStyles` reads the file again each time it's
 saved, and the window follows.
 
-| Dark | Light | High contrast |
-|---|---|---|
-| ![The showcase example in the dark theme: two cards with gradient backgrounds and shadows, each with a gradient button; a tilted button, a dimmed Unavailable button and a Day, Week, Month segmented control; a frosted panel over a pink-to-blue radial gradient](/examples/showcase.png) | ![The same screen in the light theme, the same tints over a light surface](/examples/showcase_light.png) | ![The same screen in high contrast: paints, shadows and the blur left out, black behind, bright edges](/examples/showcase_hc.png) |
+| Its own theme | High contrast |
+|---|---|
+| ![The showcase example in the dark theme its file brings: two cards with gradient backgrounds and shadows, each with a gradient button; a tilted button, a dimmed Unavailable button and a Day, Week, Month segmented control; a frosted panel over a pink-to-blue radial gradient](/examples/showcase.png) | ![The same screen in high contrast: paints, shadows and the blur left out, black behind, bright edges](/examples/showcase_hc.png) |
 
 The [showcase example](/guide/examples#showcase) is a screen whose whole look comes from one such file.
 
@@ -76,9 +76,10 @@ The file is untrusted, so `Styles.load` refuses, never crashes on:
 
 `problem`, when given, says what and where: `problem.fmt(path)` writes `path:line:column: error: ...` lines, out of
 range values named by their place in the file (`card.states.hover.border.width`). What loads is audited for
-contrast (the theme's pairs, each style's colours as the theme they make) and each finding is warned of with the
-style's name. A style's paints and states are checked by the widgets drawing them, in debug builds
-([the style audit](/reference/styling#the-style-audit)).
+contrast (`Styles.audit`: the theme's pairs, each style's colours as the theme they make, then its paints and the
+looks its states make, as [the style audit](/reference/styling#the-style-audit) reads them) and each finding is warned
+of with the style's name. Widgets drawing a style check it again in debug builds, for what they know of where it's
+used.
 
 ## Naming styles
 
@@ -130,9 +131,13 @@ A style's paint sits under the theme's text, and the theme may be dark or light,
 keep a file readable in both:
 
 - **Translucent paints.** Tints such as `"#89b4fa33"` over the theme's surface: the theme's text reads on them in a
-  dark theme and a light one. The showcase's file is all tints, and passes the audit over both presets.
+  dark theme and a light one, and the audit checks them over both presets.
 - **A theme in the file.** With `.theme`, the file picks the background and text its paints are read against, and
   the app no longer follows the desktop's light or dark.
+
+The showcase's file brings the dark theme. A frosted panel's text has to read over whatever the glass shows, black
+or white, so a glass style's text and tint belong to one scheme. A file used in both schemes would need colours per
+scheme, which styles don't have yet.
 
 High contrast drops paints, shadows and backdrops whichever way the file is written.
 
@@ -142,4 +147,5 @@ High contrast drops paints, shadows and backdrops whichever way the file is writ
 - `Frame.style` scans the names: fine for a few hundred styles, not for many lookups a frame.
 - `LiveStyles` draws its error bar over the app's window rather than laying it out above it, and only while a file
   doesn't load.
-- Loading audits a style's colour tokens; its paints and states are audited as widgets draw them.
+- No colours per scheme: a file reads in both dark and light only through translucent tints, and a glass style's
+  text and tint belong to one scheme, so a file with frosted glass brings its theme.

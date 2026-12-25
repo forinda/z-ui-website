@@ -97,6 +97,11 @@ drawn, and their nodes' bounds are what's drawn. A transform that can't be drawn
 stretching too far) draws nothing, and its widgets take no pointer but stay Tab stops. Popups opened inside aren't
 turned. PDF export keeps what's inside as vectors and text.
 
+Widgets that work out a place from the pointer (a text caret, a slider's value, a divider, a scrollbar, a table's
+column edge, a PDF's selection) read it in layout space, so they follow a transform too. An app's own widget does the
+same with `f.layoutPoint(p)`: a window point (an event's, `f.pointer`) through the inverses of the transforms open
+around it that move input, null under one that can't be drawn through, where nothing takes the pointer.
+
 ## Transitions
 
 `Style.transition` (`Style.Transition`) eases the look between states and changes, along one `curve`
@@ -150,6 +155,9 @@ checks a style's own look as a widget draws it, and in debug builds widgets run 
 - with a backdrop, anything may be behind the glass: its paint is read over black and over white;
 - `StyleUse.checked_mark`: a checked variant whose background is the mark (a chosen segment's fill in the accent's
   place) is read against the paint it replaces.
+
+`zui.Styles.audit` runs the same checks on a [styles file](/guide/styles-as-data) as it loads: each style's
+paints and the looks its states make, not only its colour tokens.
 
 `zui.testing.audit` checks a drawn frame, and text in a faded group is read at the opacity it's drawn at.
 

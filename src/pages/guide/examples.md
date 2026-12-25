@@ -108,7 +108,8 @@ repository's root and, in a Debug build, edit the file while it runs: the window
 - [styles as data](/guide/styles-as-data): `zui.Styles.load` into `ui.styles`, `zui.LiveStyles` following the file,
   widgets naming their look with `.style_name` in a screen file (`showcase.zon`), nothing of the look in code;
 - [paints and shadows](/reference/styling#paints-borders-shadows-and-the-ring): linear and radial gradients,
-  translucent so the theme's text reads on them in dark and light;
+  translucent tints over the dark theme the file brings (a frosted panel's text has to read over whatever the glass
+  shows, so its text and tint belong to one scheme);
 - [looks per state](/reference/styling#looks-per-state): hover, pressed and focus looks, a disabled button's
   opacity, a segmented control's chosen segment;
 - [cards](/reference/styling#cards), a [tilted button](/reference/styling#transforms) still clicked where it's drawn,

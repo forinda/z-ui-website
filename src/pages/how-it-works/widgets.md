@@ -518,6 +518,36 @@ keys. Nothing to set up: every text area has them.
 - **Bounded:** at most `w.text_area_max_carets` (32) carets; past it, none is added. They live in the widget's state,
   fixed size, so a text area costs no allocation for them.
 
+## Atomic ranges and chips
+
+A text area can hold pieces the caret treats as one: a mention or a tag a chat input completed
+([#998](https://github.com/forinda/z-ui/issues/998)). The app gives their byte ranges each frame in `Options.atomic`,
+each an `Atomic` (`start`, `end`, `chip`), offsets into the text as passed:
+
+```zig
+const r = try w.textArea(f, @src(), rect, gpa, &app.draft, .{
+    .history = &app.history,
+    .atomic = &.{.{ .start = 6, .end = 13, .chip = true }}, // "@readme" in "ask a @readme"
+});
+// r.caret and r.anchor: the main caret and its selection's other end after the frame's input
+```
+
+- **No caret stops inside one**, the main caret, the others or the one screen readers read. The arrows and word moves
+  step over it; a click inside lands on its nearer edge; a drag or a Shift+click goes to the edge away from the
+  selection's other end. Typing and an input method's composing text go in at an edge.
+- **Removed whole.** Backspace or Delete next to it, or a selection reaching into it, removes all of it, as one undo
+  step. Edits the area makes in a frame move the ranges after them; one an edit reaches into is gone.
+- **Chips.** `.chip = true` draws a rounded fill in the theme's `control` colour behind its text, edged in high
+  contrast.
+- **The caret back.** `Result.caret` and `Result.anchor` are the main caret and anchor in bytes, once the frame's
+  input is in.
+- **Shift+click** extends the selection, in any text area.
+
+For a chat composer: read `Result.caret` to find the word being typed and offer completions; once one is picked, put
+its text in and give its range in `Options.atomic` every frame from then on, moving it as the text changes. Ranges
+that are empty, reversed or overlap one already kept are dropped. An undo or redo drops the ranges for that frame
+(they were the text's before it); the next frame's take over.
+
 ## Find bars
 
 A find bar is the strip above a text that asks what to look for, says how many there are and steps through them,
@@ -1692,6 +1722,9 @@ How it works:
   at a time). A paste goes in whole at every caret (VS Code splits a paste of as many lines as there are carets, one
   each); the input method's composing text shows at the main caret only, and goes in at all of them once committed.
   Ctrl+D is case sensitive and matches inside words too.
+- Atomic ranges: a click's nearer edge is measured in bytes, not pixels. A chip takes no room in the layout: its pill
+  reaches 2 px past the text, over a neighbouring glyph with no space between. Screen readers read a chip as plain
+  text.
 - Find bars: the bar is a group, not ARIA's search landmark (zui has no such role yet); Escape on a toggle whose
   tooltip shows closes the bar rather than only the tooltip; no history of past queries (VS Code's Up and Down in the
   field).

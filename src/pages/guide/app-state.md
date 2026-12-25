@@ -104,7 +104,8 @@ switch (view.status) {
   fetches the key again. Anything else puts back the value from before and keeps why in `View.refused`, until
   `clearRefusal(key)` or the next mutation. `View.mutating` is true while one is on its way. One mutation a key at a
   time: another returns `error.Busy`. A fetch that lands during a mutation is dropped, and the key is fetched again
-  after it.
+  after it. A streamed request (`.stream` set) is refused with `error.InvalidRequest`: the answer's body
+  isn't read.
 
 `Resource` is the pattern of SWR and TanStack Query (stale-while-revalidate). It needs `ui.run`'s `Io`: outside the
 loop, a fetch fails to start.
