@@ -324,10 +324,13 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
 
 ## Limits
 
-- **No retries.** A failed request is answered once; retrying is the app's call. An opt-in for idempotent requests
-  (GET, HEAD, PUT, DELETE) after a network error, honouring `Retry-After`, may come.
-- **No total for a compressed body**: progress counts what the app gets, decompressed, so a gzip body's bar is
-  indeterminate; counting the bytes on the wire against its `Content-Length` would give one.
+- **Retries are opt-in** (`Request.retry`: attempts, `base_ms`, `max_ms`): a connection that couldn't be made or
+  broke before an answer, a 408, 429 or 5xx is tried again, only for GET, HEAD, PUT, DELETE, OPTIONS or a request with an
+  `Idempotency-Key`, never a stream; the wait doubles from `base_ms` to `max_ms`, jittered, or follows `Retry-After`.
+  Without it a failed request is answered once.
+- **No total for a compressed fetch body**: `f.fetch` progress counts what the app gets, decompressed, so a gzip
+  body's bar is indeterminate. A download saves the body as sent, so its total is the `Content-Length` when the
+  server sends one.
 - **A connection per request**, closed after it: no keep-alive yet.
 - **The idle timeout is loose**: progress is seen at each turn of the frame loop, so a request may sit quiet a little
   past `idle_ms`, and a head counts as one wait however slowly it comes.
