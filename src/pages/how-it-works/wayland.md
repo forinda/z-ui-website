@@ -288,6 +288,45 @@ ended the lock) is answered the same way, and the surfaces close. An output remo
 **A lock outlives the app.** An app that quits or crashes locked leaves the session locked: that's the protocol's
 point. zui never unlocks on exit.
 
+## Apps with no main window
+
+A panel, a dock or a lock screen has no ordinary window to open. It connects without one, asks for its surfaces
+before `run`, and `run` draws them:
+
+```zig
+var window = try zui.Window.connectFromEnv(gpa, init.environ_map, null);
+defer window.close();
+_ = try ui.openWindow(.{ .layer = .{ .layer = .top, .anchor = .{ .top = true, .left = true, .right = true }, .height = 32 } });
+// or, for a lock screen: ui.lockSession();
+try ui.run(init.io, &window, &app, App.build);
+```
+
+`connectFromEnv` opens the Wayland connection with no toplevel, ever; X11 has neither layer surfaces nor session
+locks, so it is Wayland only (`ZUI_BACKEND=x11` is `Unsupported`, and there is no fallback to `$DISPLAY`).
+`ui.openWindow` and `ui.lockSession` are called on `run`'s thread before it starts; inside a frame, `f.openWindow` and
+`f.lockSession` do the same. `run` returns once the last surface closes and no lock is asked for or held; with none
+asked for at all, after its first turn (logged at info). There is no main window to close, so `f.closeWindowOf(.main)`
+does nothing: a panel's Quit closes its own surface instead.
+
+## Outputs
+
+`f.outputs()` lists the compositor's outputs, the monitors, so a panel can open one on each:
+
+```zig
+if (f.outputs()) |outs| for (outs) |o| {
+    // o.name ("DP-1"), o.description ("Dell Inc. U2720Q"), o.width, o.height, o.scale, o.primary
+};
+```
+
+The name is what `WindowOptions.layer`'s `output` takes. The size is in logical pixels, what a window on it is sized
+in, turned as the output is: from [xdg-output](https://wayland.app/protocols/xdg-output-unstable-v1) where the
+compositor offers it, else the mode over the scale. `primary` is null: Wayland doesn't say. The first call starts the
+list, so it is empty until the compositor sends it; a frame is built at each change (an output plugged in, unplugged,
+moved to another scale). Names and descriptions are cut on a character and checked as UTF-8.
+
+Null where the window can't list them: X11 for now ([#958](https://github.com/forinda/z-ui/issues/958)). A headless
+window lists what a test gives `setOutputs`.
+
 ## Other apps' windows
 
 A dock or a task bar lists the other apps' windows. `f.foreignWindows()` gives them, in the order they opened, the
@@ -317,7 +356,8 @@ with no state and no activation. Null on GNOME, which offers neither. Titles and
 - [pointer-gestures-unstable-v1](https://wayland.app/protocols/pointer-gestures-unstable-v1)
 - [tablet-v2](https://wayland.app/protocols/tablet-v2)
 - [wlr-layer-shell-unstable-v1](https://wayland.app/protocols/wlr-layer-shell-unstable-v1),
-  [ext-session-lock-v1](https://wayland.app/protocols/ext-session-lock-v1)
+  [ext-session-lock-v1](https://wayland.app/protocols/ext-session-lock-v1),
+  [xdg-output-unstable-v1](https://wayland.app/protocols/xdg-output-unstable-v1)
 - [wlr-foreign-toplevel-management-unstable-v1](https://wayland.app/protocols/wlr-foreign-toplevel-management-unstable-v1),
   [ext-foreign-toplevel-list-v1](https://wayland.app/protocols/ext-foreign-toplevel-list-v1)
 - [XKB keymap format](https://xkbcommon.org/doc/current/keymap-text-format-v1.html)
@@ -325,15 +365,17 @@ with no state and no activation. Null on GNOME, which offers neither. Titles and
 ## Limits
 
 - Linux on Wayland only. Windows and macOS come in zui v1.0.
-- Layer surfaces and session locks need a main window: an app that is only a panel or only a lock screen opens a
-  window too, for now. The app can't list the outputs yet (only name one). At most 16 outputs are followed.
+- An app with no main window whose only layer surface the compositor closes before its first configure (no output
+  yet, say at login) ends at startup: nothing is left open. At most 16 outputs are followed; outputs have no position,
+  make, model or refresh rate yet.
 - Other apps' windows: no window's output, parent or rectangle, and no requests but activate (close, minimize).
 - One seat, one pointer, one keyboard and one touchscreen, shared by the app's windows. At most 8 tablets and 16
   tools; no tablet pads, tool wheels or tool cursors. On a
   touchscreen only the first finger acts: no long press (a right click), no two-finger pinch, and a drag scrolls
   rather than selects text. Touch frames, shapes and orientations are left out, and at most ten fingers are
   followed.
-- Several windows: closing the first window ends the connection, and every window with it.
+- Several windows: closing the main window closes it alone; the others stay, on the same connection, until the last
+  closes.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
   window.
