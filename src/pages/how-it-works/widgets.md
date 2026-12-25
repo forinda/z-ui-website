@@ -529,7 +529,9 @@ const r = try w.textArea(f, @src(), rect, gpa, &app.draft, .{
     .history = &app.history,
     .atomic = &.{.{ .start = 6, .end = 13, .chip = true }}, // "@readme" in "ask a @readme"
 });
-// r.caret and r.anchor: the main caret and its selection's other end after the frame's input
+// The main caret and its selection's other end after the frame's input:
+app.caret = r.caret;
+app.anchor = r.anchor;
 ```
 
 - **No caret stops inside one**, the main caret, the others or the one screen readers read. The arrows and word moves

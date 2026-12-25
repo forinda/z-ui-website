@@ -101,9 +101,10 @@ zig build showcase
 
 ![The showcase example: a Showcase title over two cards, Ocean and Forest, with gradient backgrounds and shadows, each holding a gradient button; a tilted button, a dimmed Unavailable button and a Day, Week, Month segmented control with Week chosen; a frosted panel over a pink-to-blue radial gradient, its wrapped text spaced out](/examples/showcase.png)
 
-A screen of zui's own widgets whose whole look comes from a file, `showcase_styles.zon`, read at run time. Hover a
-card and it lifts; press a button and it shrinks a little; Tab to one and its ring shows. Run it from the
-repository's root and, in a Debug build, edit the file while it runs: the window follows. It shows:
+A screen of zui's own widgets whose whole look comes from a file, `showcase_styles.zon`, built into the binary and
+loaded at run time. Hover a card and it lifts; press a button and it shrinks a little; Tab to one and its ring
+shows. A Debug build also follows the file on disk: run it from the repository's root and edit the file while it
+runs, the window follows. Other builds keep the styles they were built with until they're built again. It shows:
 
 - [styles as data](/guide/styles-as-data): `zui.Styles.load` into `ui.styles`, `zui.LiveStyles` following the file,
   widgets naming their look with `.style_name` in a screen file (`showcase.zon`), nothing of the look in code;

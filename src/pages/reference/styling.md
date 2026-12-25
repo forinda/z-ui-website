@@ -27,6 +27,8 @@ const card: zui.Style = .{
     } },
 };
 const panel = try w.beginPanel(f, rect, .{ .id = f.id(@src(), 0), .title = "Ocean", .style = card });
+// ... the card's widgets, in panel.rect ...
+panel.end();
 ```
 
 The [showcase example](/guide/examples#showcase) is a screen of built-in widgets whose look is all styles like this one.
@@ -39,8 +41,9 @@ The look fields are drawn by buttons and icon buttons, menu and split buttons, s
 read only the style's tokens (colours, radius, padding, text size, line height). A disabled widget shows the theme's
 fill, not its paint. In high contrast, paints and shadows are left out and the theme's own fills and edges are drawn.
 
-Lengths are logical pixels, scaled with the window. A length that isn't a number or is negative counts as 0, and one
-past 4096 is cut.
+Lengths are logical pixels, scaled with the window. A width, blur or spread that isn't a number or is negative counts
+as 0, and one past 4096 is cut. A shadow's `x` and `y` are signed, held within ±4096 (not a number: 0). The ring's
+offset has its own bounds, below, and a transform's `translate` is checked with the transform.
 
 ## Paints, borders, shadows and the ring
 

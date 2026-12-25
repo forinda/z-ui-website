@@ -37,12 +37,16 @@ defer app.progress.deinit();
 const done = app.progress.get(f);
 
 // On a worker thread: no allocation, a spin lock and a wake.
-app.progress.set(done + 1);
+fn bump(_: void, n: *u32) void {
+    n.* += 1;
+}
+app.progress.update({}, bump);
 ```
 
 - `get(f)` reads in a frame; `peek()` reads without recording (any thread).
 - `set(v)` replaces the value; `update(ctx, f)` changes it in place under its lock, so no other `set` comes between
-  the read and the write.
+  the read and the write. A change made from the value before (a count going up) is an `update`: a `set` of a
+  value read earlier loses what another thread did meanwhile.
 - Keep a `State` at one address while frames read it (a field of the app, not a copy), and `deinit` it before it
   goes, which drops the windows' reads of it.
 - A window that read nothing that changed isn't built. A value no frame read builds nothing when set.
@@ -91,7 +95,9 @@ switch (view.status) {
   the network (`net`), a status that isn't 2xx (`status`), or the parse function's error (`parse`). `View.last` is
   the value shown, whatever the status.
 - **Staleness.** A value older than `Options.fresh_ms` (30 s by default) shows as `stale` and is fetched again when
-  it's read. `refresh(f, key)` fetches again now.
+  it's read. `refresh(f, key)` fetches again now, unless a fetch is already on its way (then it does nothing: a
+  change on the server during that fetch may not be in its answer) or no frame has read the key. During a mutation
+  it fetches once the mutation is done.
 - **Retries.** Each fetch is tried again with backoff after a connection that failed or timed out connecting, or a 408, 429 or 5xx answer
   (`Options.retry`, the [network](/guide/network) layer's retries). Bodies are held to 1 MiB unless
   `Options.limits` says otherwise.
@@ -99,7 +105,8 @@ switch (view.status) {
   Answers are parsed and swapped in by the loop between frames, so a `*const T` a frame was given stays valid for
   that frame.
 - **Unread keys go.** After frames are built, a key no window's last frame read is dropped and its request
-  cancelled.
+  cancelled. A key with a mutation on its way is kept until the mutation ends: the mutation isn't cancelled and can
+  still reach the server after no window reads the key.
 - **Mutations.** `mutate(f, key, value, request)` shows `value` at once and sends the app's request. A 2xx answer
   fetches the key again. Anything else puts back the value from before and keeps why in `View.refused`, until
   `clearRefusal(key)` or the next mutation. `View.mutating` is true while one is on its way. One mutation a key at a
@@ -137,7 +144,8 @@ saved.changed(f.time_ms);
 - **Batched saves.** `changed` asks for a save `Options.save_delay_ms` (1 s) after the first change since the last
   save; later changes don't move it. `attach` lets the frame loop make it on time. The state is written as JSON on
   the loop's thread, and the file (written, synced, renamed) in a task on `run`'s `Io`, one at a time, so frames
-  never wait for the disk. Without `attach`, call `poll(now_ms)` yourself, or `save()`.
+  don't wait for the disk. When no task can be started, the save is written on the loop's thread, and that frame
+  waits. Without `attach`, call `poll(now_ms)` yourself, or `save()`.
 - **Crash-safe.** A save writes a temporary file beside the old one, syncs it, renames it over the old one and syncs
   the folder: a crash leaves the old file or the new one, never half of one. A failed save leaves the file as it was,
   keeps the error in `save_error` and tries again at the next change.
@@ -172,4 +180,5 @@ it.
 - `Resource` parses bodies on the loop's thread, whole. Stale keys are fetched again when read, not on a timer. The
   key is the URL, with the same `Options.headers` for every fetch, and no cache is shared between resources.
 - `Persisted` saves on the caller's thread unless attached inside `run`. Two processes writing one file aren't
-  guarded (use `ui.singleInstance`). No maps or unions in `T`.
+  guarded. `ui.singleInstance` keeps one instance a session (it's the session bus's), not one a file: two sessions
+  sharing the state folder need a lock of their own. No maps or unions in `T`.
