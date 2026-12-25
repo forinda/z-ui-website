@@ -145,6 +145,14 @@ fn hexSha256(hex: []const u8) ![32]u8 {
   the bar the same words as its `value_text` ("3.2 MB of 10 MB", "3.2 MB received"), rounded so they change rarely:
   the label is for the eye, `value_text` puts them on the bar for a screen reader (read in place of a percent). Never
   in the bar's `label`, which names the download.
+- **Every fetch has progress too** ([#913](https://github.com/forinda/z-ui/issues/913)): `f.progressOf(id)` works for
+  any `f.fetch` id, and `f.transfers` lists every request in flight (`f.downloading`: the downloads among them, `download`
+  set). `received` counts the body as the app gets it, decompressed; `total` is the `Content-Length` only when the body
+  isn't compressed or chunked (otherwise null: an indeterminate bar). An upload has `sent` and `send_total` (the body's
+  length, null without one) and `sentFraction()`: `sent` is what the system took, not what the server has read. Each
+  redirect starts the counts over, and a request waiting to be tried again (`retry`) shows 0. A frame is asked every
+  `progress_ms` only while bytes move: a quiet request (a long poll, a stalled upload, a paused stream) asks nothing
+  until its next byte wakes the loop. zui's own requests (sign-ins, `f.listen`) are never listed.
 - **Say when it ends.** A bar that goes away tells a screen reader nothing: show a `Toasts` message when the file is
   in place and an `infoBar` (`.err`) when it failed, and give a Cancel button (`f.cancel(id)`). A cancel leaves the
   file at `path` as it was, unless the download had already begun putting its file in place (synced, then renamed):
@@ -318,6 +326,8 @@ Requests allocate from other threads, so `Ui`'s allocator must be thread-safe on
 
 - **No retries.** A failed request is answered once; retrying is the app's call. An opt-in for idempotent requests
   (GET, HEAD, PUT, DELETE) after a network error, honouring `Retry-After`, may come.
+- **No total for a compressed body**: progress counts what the app gets, decompressed, so a gzip body's bar is
+  indeterminate; counting the bytes on the wire against its `Content-Length` would give one.
 - **A connection per request**, closed after it: no keep-alive yet.
 - **The idle timeout is loose**: progress is seen at each turn of the frame loop, so a request may sit quiet a little
   past `idle_ms`, and a head counts as one wait however slowly it comes.
