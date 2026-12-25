@@ -679,6 +679,22 @@ f.endFocusGroup();
 
 A disabled member takes no focus and is passed over. Tabs already work this way inside their strip.
 
+## Focus rings
+
+A focused control's ring shows once the keyboard is in use, not after a click, as browsers'
+[`:focus-visible`](https://drafts.csswg.org/selectors/#the-focus-visible-pseudo) and GTK do: a click on a button
+focuses it without a ring, Tab shows one.
+
+- **A key press shows it**, any key but a modifier alone; **a pointer press hides it**. Each window keeps its own,
+  and a new window starts without one.
+- **Focus moved by the app** (a dialog opening, `f.focus`) keeps whatever was showing.
+- **Text fields keep their focused edge** (text areas, search fields and comboboxes too): where the caret goes must
+  show however it got there.
+- **The old rings:** `ui.focus_visible = .always` draws them after clicks too.
+
+zui's widgets draw theirs through one function (`common.focusRing`, inside zui); a widget of the app's own asks
+`f.focusVisible()` before it draws a ring.
+
 ## Segmented controls, toggle groups and badges
 
 A segmented control chooses one of a few values on one bar, the chosen segment filled with the accent:

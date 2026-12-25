@@ -1,29 +1,63 @@
 ---
 title: "Debug server"
-description: "Driving a running app from outside over a Unix socket: screenshots, the semantic tree and injected input, over JSON-RPC, and as MCP tools for agents."
+description: "Driving a running app from outside over a Unix socket: screenshots, the semantic tree, injected input, its logs and events, its actions and values, over JSON-RPC, from the zui command line, and as MCP tools for agents."
 group: "Tools"
 order: 1
 ---
 
 # Debug server
 
-A running app can be driven from outside: a test, a script, or an agent asks for a screenshot or the semantic tree,
-and clicks, types and scrolls.
+A running app can be driven from outside: a test, a script, the [`zui` command line](/guide/debugging) or an agent
+asks for a screenshot or the semantic tree, reads the app's log and what it heard, clicks, types and scrolls, fires
+its actions and sets its values.
 
 ## Turning it on
 
-It is never on by default. An app turns it on (`Ui.debug`); swala does when built with `zig build -Ddebug-server` (in
-[forinda/swala](https://github.com/forinda/swala)), and logs where it listens:
+It is never on unless asked for. The simplest way is the environment:
 
-```text
-info: debug server listening on /run/user/1000/swala-12345.sock
+```sh
+ZUI_DEBUG=1 ./my-app
 ```
 
-Another app sets it up itself: `var server = try zui.DebugServer.listen(gpa, path); ui.debug = &server;`.
+With `ZUI_DEBUG` set (not empty, not `0`) and no server of the app's own, `Ui.run` starts one and logs where it
+listens:
 
-The socket lives in `XDG_RUNTIME_DIR` (the user's own directory) and is made mode 0600: only the user can connect.
-There is no network listener. `listen` replaces a socket left by a crash (one nobody answers on), never a file or a
-live server's socket (`AddressInUse`).
+```text
+info: debug server listening on /run/user/1000/zui/org.example.Notes-12345.sock
+```
+
+What the variable may do is the app's choice, in its root file:
+
+```zig
+pub const zui_options: zui.Options = .{ .debug_server = .auto };
+```
+
+- `auto` (the default): in Debug builds only, so a release app is never debuggable by the variable alone.
+- `allow`: in any build.
+- `never`: not at all, and none of it is compiled in.
+
+An app can also start one itself, whatever `zui_options` says:
+`var server = try zui.DebugServer.listen(gpa, path); ui.debug = &server;`. swala does when built with
+`zig build -Ddebug-server` (in [forinda/swala](https://github.com/forinda/swala)).
+
+A child the app spawns (`ui.sources.spawn`) doesn't inherit `ZUI_DEBUG`, so a zui child doesn't start a server of its
+own; an app that wants one passes it in the child's `environ`.
+
+## Finding running apps
+
+The server started for `ZUI_DEBUG` listens at `$XDG_RUNTIME_DIR/zui/<app id>-<pid>.sock`, the way
+[`adb devices`](https://developer.android.com/tools/adb) finds phones: a tool lists that directory to find every app
+running. The app id is `Ui.app_id` (set by `singleInstance`), cleaned to letters, digits, `.`, `_` and `-`, else the
+program's name.
+
+- **Only yours.** The directory is made mode 0700 and must be the user's own, not a link; the socket is 0600. A
+  listing passes over anything else in it.
+- **Never /tmp.** With no absolute `XDG_RUNTIME_DIR` there is no server for the variable (logged at info).
+- **Stale sockets.** A socket whose pid is gone is removed by the next listing, unless it still answers: an app in
+  another pid namespace (a sandbox) has a pid this one doesn't see, and keeps its socket.
+
+The `about` method says which app answered: `{app_id, pid, version, title, windows}`, zui's version, the main
+window's title and how many windows are open.
 
 ## Protocol
 
@@ -44,12 +78,17 @@ the click.
 | `scroll` | `x`, `y`, `dx`, `dy` | `true`; the pointer moves there, then scrolls by (dx, dy) pixels |
 | `wait_idle` | | `true`, once the app has handled everything and has no frame left to draw |
 | `stats` | | performance numbers: `frames` (shown, and the p50/p95/p99/max of the last 240 frames' `build_us`, `render_us`, `present_us`, `total_us`), `caches` (glyphs: entries, bytes, hits, misses; text runs: entries, hits, misses; widget state), `app` (what the app adds) |
+| `audit` | | the next frame's [accessibility findings](/guide/testing#accessibility-audit): `[{rule, criterion, role, label, bounds, detail}]` |
+| `windows` | | the open windows: `[{id, title, width, height, focused}]`, the main one's id 0 |
+| `about` | | `{app_id, pid, version, title, windows}` |
+| `logs` | `level`, `scopes`, `last`, `follow` | the log lines kept; see [Logs](#logs) |
+| `events` | `kinds`, `window`, `last`, `follow` | what the app heard and did; see [Events](#events) |
+| `actions`, `fire` | `name` for `fire` | the app's actions, and one run; see [Console](#console) |
+| `values`, `get`, `set` | `name`, `value` for `set` | the app's values; see [Console](#console) |
 
-**Several windows** (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#562](https://github.com/forinda/z-ui/issues/562)): `windows` lists the app's open windows,
-`[{id, title, width, height, focused}]`, the main one's id 0. `screenshot`, `tree`, `click`, `type`, `key`, `scroll`
-and `audit` take `window`, an id from that list; left out, the main window, so clients written for one window keep
-working. A window that isn't open is `invalid params`. zui-mcp has a `windows` tool and a `window` argument on the
-others.
+**Several windows.** `screenshot`, `tree`, `click`, `type`, `key`, `scroll`, `audit`, `events`, `actions` and `fire`
+take `window`, an id from `windows`; left out, the main window, so clients written for one window keep working. A
+window that isn't open is `invalid params`.
 
 An app adds its own numbers to `stats` with `ui.stats_hook`: the size of its caches, how long its background jobs
 took, memory by area (`zui.stats.Counting`, an allocator that counts bytes in use, their peak and allocations).
@@ -70,8 +109,83 @@ answered 99.6% of lookups, the glyph cache 96.5%.
 Try it with a socket tool:
 
 ```sh
-echo '{"jsonrpc":"2.0","id":1,"method":"tree"}' | socat - UNIX-CONNECT:$XDG_RUNTIME_DIR/swala-12345.sock
+echo '{"jsonrpc":"2.0","id":1,"method":"tree"}' | socat - UNIX-CONNECT:$XDG_RUNTIME_DIR/zui/org.example.Notes-12345.sock
 ```
+
+## Logs
+
+The app's log lines are kept in a ring of the last few thousand (256 KiB), as `adb logcat` keeps Android's. An app
+routes its `std.log` through it with zui's log function, which keeps each line and then writes it to stderr as
+std's default does:
+
+```zig
+pub const std_options: std.Options = .{ .logFn = zui.debug.logFn };
+```
+
+An app with a `logFn` of its own calls `zui.debug.record` from it. Lines come from any thread; each is cut at 1024
+bytes on a character, and bytes that aren't UTF-8 become U+FFFD.
+
+`logs` answers `[{seq, time, level, scope, text}]`, oldest first, `time` in ms since 1970:
+
+- `level`: the least severe wanted (`error`, `warning`, `info`, `debug`; `debug` by default);
+- `scopes`: only these (at most 16; all by default);
+- `last`: the newest n (at most 10000);
+- `follow: true`: later lines come as `log` notifications (`{"method": "log", "params": {seq, time, level, scope,
+  text}}`) until the connection ends or another `logs` replaces it.
+
+A follower that reads slowly holds nothing up: lines are streamed only while it has under 64 KiB unread, and those
+the ring lets go meanwhile are counted in a `dropped` notification, `{stream: "logs", count}`. The connection stays.
+
+## Events
+
+`events` is the same for what the app heard and did: `[{seq, time, kind, window, ...}]`, oldest first, with the
+same `last`, `follow` (`event` notifications) and `dropped` (`{stream: "events", count}`), and these kinds:
+
+| Kind | What |
+|---|---|
+| `pointer`, `scroll`, `key`, `touch`, `pen`, `gesture`, `resize`, `close`, `drag`, `paste` | input as frames took it: an event's `type` and fields; no clipboard or drop data, a drag its types |
+| `text` | text typed, preedits, and keys that type (a letter, digit, space, punctuation with no Ctrl, Alt or Super) |
+| `frame` | a frame shown: build, render and present times (ns), damage |
+| `focus` | the focus moving: the role and label of what has it |
+| `window` | a window opening or closing; with `active`, the keyboard moving between the app's windows, the one losing it first |
+| `action` | an action fired |
+| `message` | a [screen builder](/guide/building-screens) message, by its tag |
+| `portal` | a portal's answer: what and how it went, never the paths or secrets |
+
+`kinds` picks some; left out, all but `text`. `window` keeps one window's.
+
+**Typed text is private.** What someone types may be a message or a password, so `text` is kept only while a client
+follows it, and never in a reply's backlog. Shortcuts and keys that type nothing (Enter, Tab, arrows, Ctrl+S) stay
+`key`. Nothing routed to a password field is kept, its keys included, even in the frame it is disabled.
+
+## Console
+
+A console of the app: its actions to run and the values it chooses to show.
+
+- `actions` → `[{name, label, shortcut, enabled, checked}]`, the app's [actions](/reference/actions) as the window's
+  last frame dispatched them. Names over 1024 bytes or not UTF-8 aren't listed.
+- `fire {name}` runs one in the window's next frame, as a menu item would. An unknown or disabled one is refused.
+  It is checked against the last frame's list, so one that is disabled or gone by the frame that runs it is answered
+  `true` and then left out. The frame that hears it is built again before it is shown, so the screen shows what the
+  action did.
+
+Values are what the app registers, each with a getter and, if it may be set from outside, a setter:
+
+```zig
+try ui.values.add("zoom", app, App.zoomOf, App.setZoom);
+try ui.values.add("frames", app, App.framesOf, null); // read-only
+```
+
+A getter returns `bool`, `i64`, `f64` or `[]const u8`, which fixes the value's kind; a setter takes the same and may
+refuse with any error.
+
+- `values` → `[{name, kind, value, writable}]`.
+- `get {name}` → one of them; text past 4096 bytes is cut on a character, with `cut: true`.
+- `set {name, value}`: the value is checked first (read-only refused before its kind; an `int` within `i64`, a
+  `float` finite, text valid UTF-8 of at most 4096 bytes), then the app's setter runs on the frame thread, before the
+  next frame. A refusal's error name is told.
+
+Nothing else of the app is reachable: no memory, no code, only what it registered.
 
 ## Good to know
 
@@ -82,27 +196,31 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tree"}' | socat - UNIX-CONNECT:$XDG_RUNT
 
 ## For agents: MCP
 
-`zui-mcp` is an [MCP](https://modelcontextprotocol.io/specification) server
-on stdio that exposes the methods above as tools. An agent starts it with the app's socket; each tool call becomes a
-debug request of the same name, its arguments the params. Screenshots come back as image content, the rest as the
-debug server's JSON in text; a debug server error, or no app listening, is a tool result with `isError`.
+`zui-mcp` is an [MCP](https://modelcontextprotocol.io/specification) server on stdio that exposes the methods above
+as tools: `screenshot`, `tree`, `click`, `type`, `key`, `scroll`, `stats`, `wait_idle`, `audit`, `windows`, `logs`,
+`events`, `about`, `actions`, `fire`, `values`, `get` and `set`. Each tool call becomes a debug request of the same
+name, its arguments the params. `logs` and `events` don't follow (a tool answers once), and `events` offers no
+`text`. Screenshots come back as image content, the rest as the debug server's JSON in text; a debug server error,
+or no app listening, is a tool result with `isError`.
 
 ```sh
-zig build                                   # in z-ui: builds zig-out/bin/zui-mcp
-zig build run -Ddebug-server -- notes.txt   # in swala: logs the socket, /run/user/1000/swala-12345.sock
+zig build                       # in z-ui: builds zig-out/bin/zui-mcp
+ZUI_DEBUG=1 zig build run       # in the app
 ```
 
-Then point the agent at it. Claude Code:
+With no argument, zui-mcp talks to the one app running with a socket in `$XDG_RUNTIME_DIR/zui`. Claude Code:
 
 ```sh
-claude mcp add swala -- /path/to/z-ui/zig-out/bin/zui-mcp /run/user/1000/swala-12345.sock
+claude mcp add my-app -- /path/to/z-ui/zig-out/bin/zui-mcp
 ```
 
 Or any client's JSON config:
 
 ```json
-{ "mcpServers": { "swala": { "command": "/path/to/z-ui/zig-out/bin/zui-mcp", "args": ["/run/user/1000/swala-12345.sock"] } } }
+{ "mcpServers": { "my-app": { "command": "/path/to/z-ui/zig-out/bin/zui-mcp" } } }
 ```
 
-`$ZUI_DEBUG_SOCKET` stands in for the argument. Each call opens its own connection, so the adapter can be started
-before the app and outlives restarts (with the new socket path). A call waits at most 30 s for its reply.
+A socket given as the argument, or in `$ZUI_DEBUG_SOCKET`, names the app instead. With neither, and no app or several
+running, zui-mcp exits with what it found: 2 when there's no `XDG_RUNTIME_DIR` to look in, 3 for none or several
+(those listed, and how many in all). Each call opens its own connection, so the adapter outlives the app's restarts.
+A call waits at most 30 s for its reply.

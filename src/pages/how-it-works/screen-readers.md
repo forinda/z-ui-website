@@ -63,6 +63,22 @@ time a later one needs.
 
 The bridge keeps nothing of the tree between calls: it answers from the last frame's nodes.
 
+### Which window comes first
+
+A screen reader reads the application's windows in the order it lists them, so that order follows what the user
+can reach:
+
+- **While the session is locked**, from the moment the lock is asked for until its surfaces close, the app's
+  [lock surfaces](/how-it-works/wayland#session-lock) come first, the one with the keyboard first among them: the
+  lock screen is read, not the windows behind it.
+- **A main window that isn't there** is not exported: one the app closed while others stay open (its frame is
+  removed at once, a `ChildrenChanged` on the application), and one an
+  [app with no main window](/how-it-works/wayland#apps-with-no-main-window) never had.
+- **A window losing the keyboard** sends its `Deactivate` before the next window's `Activate`, as GTK does, so a
+  screen reader never hears two windows active at once.
+- **An add or remove that couldn't go** (a bus not reading) is followed the next frame by a `ChildrenChanged add` at
+  -1 on the application, so libatspi reads its children again.
+
 ## What it answers
 
 - **Accessible:** parent, children, index in parent, role and role name, states, attributes, interfaces, locale;

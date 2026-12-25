@@ -36,8 +36,8 @@ zig build docs                        # API reference into zig-out/docs
 
 The API reference is also published at [forinda.github.io/z-ui](https://forinda.github.io/z-ui/).
 
-An app can turn on zui's debug server, so a test, a script or an agent drives it over a Unix socket: see
-[Debug server](/how-it-works/debug-server).
+Run an app with `ZUI_DEBUG=1` and zui's debug server lets a test, a script or an agent drive it over a Unix socket:
+see [Debugging a running app](/guide/debugging) for the `zui` command line, and [Debug server](/how-it-works/debug-server).
 
 Run `zig fmt --check src tools examples test build.zig` and `zig build test` before calling work done.
 
