@@ -45,7 +45,8 @@ theme draws it in passes the contrast audit. While `ui.follow_system` is on, fra
 ![Two rows of Cancel, Save and a switch: as the theme draws them, and under a style with an orange accent and round corners](/reference/theme-style.png)
 
 A `zui.Style` overrides some tokens of the theme in effect: colours (`colors`, any role), `radius`, `padding` and
-`text_size`. Give one widget a style with its `.style` option, or a region with `f.pushStyle(style)` and `f.pop()`:
+`text_size` (and `line_height`). A style can also carry a widget's own look, paints, shadows, looks per state and
+more: see [Styling](/reference/styling). Give one widget a style with its `.style` option, or a region with `f.pushStyle(style)` and `f.pop()`:
 
 ```zig
 try f.pushStyle(.{ .colors = .{ .accent = .hex(0xffa348) }, .radius = 16 });
