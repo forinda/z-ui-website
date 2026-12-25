@@ -14,6 +14,7 @@ answer) need the frame loop to notice them. zui has four pieces for that:
 - `zui.State(T)` and `zui.Derived(T)`: values that, when they change, rebuild only the windows that read them;
 - `zui.Resource(T)`: data loaded from a server by key, with loading, stale and failed views;
 - `zui.Persisted(T, spec)`: the app's state in a file, typed and versioned;
+- `zui.History(Ctx, Change)`: undo and redo of the app's own changes;
 - pollers: anything the frame loop should look at each turn.
 
 ## State and Derived
@@ -67,6 +68,41 @@ const n = app.total.get(f, app, sum);
 
 Read the inputs with the `deps` you're given, not with the frame, so the `Derived` knows what it depends on.
 `Derived` is read on the loop's thread only, and the values it reads must outlive it.
+
+One `State` read by several windows builds each of them again when it's set; each window keeps its own widget
+state (scrolling, focus). `app.count.expose("count")` shows it in the [debug console](/how-it-works/debug-server#console):
+listed, read and set from `zui get count`, `zui set count 7` or an agent, the windows reading it built again.
+
+## Undo and redo
+
+`zui.History(Ctx, Change)` keeps the app's own changes as commands: each `Change` knows how to `apply` itself (do,
+redo) and `revert` itself (undo), and frees what it owns in `deinit`. Changes made between `begin` and `end` are one
+step; at most `max_steps` steps are kept (100), the oldest dropped.
+
+```zig
+const Edit = union(enum) {
+    rename: struct { index: usize, old: []u8, new: []u8 },
+    pub fn apply(e: *const Edit, doc: *Doc) !void { ... }
+    pub fn revert(e: *const Edit, doc: *Doc) !void { ... }
+    pub fn deinit(e: *Edit, gpa: std.mem.Allocator) void { ... }
+};
+var history: zui.History(*Doc, Edit) = .init(gpa, .{});
+
+try history.do(&doc, .{ .rename = ... }); // applied and kept
+history.begin(); // several changes, one undo
+try history.do(&doc, a);
+try history.do(&doc, b);
+history.end();
+```
+
+`do` reserves its room first: out of memory, or `apply` failing, leaves the state and the history as they were. A
+`revert` failing halfway puts back what it had reverted and returns its error; a change after an undo drops what
+could be redone.
+
+The Edit menu and Ctrl+Z go to the focused text widget first, else to the history. `history.actions(f)` gives Undo
+(Ctrl+Z) and Redo (Ctrl+Shift+Z) for the app's action list, enabled when either has something to undo; when one is
+heard, `history.edit(f, &doc, op)` sends it on (`zui.History`'s `opOf` names the op). A focused text field keeps
+its own Ctrl+Z.
 
 ## Resource
 
@@ -176,7 +212,8 @@ it.
 - `State` copies `T` under a spin lock: keep it plain data. Memory a value owns is the app's to keep alive.
 - A `Derived` remembers at most 16 inputs (`zui.state.max_inputs`). Past that it computes on every read, which is
   logged once.
-- No builder binding to a `State` yet: read it in a `custom` node or in `update`.
+- No builder binding to a `State` yet: read it in a `custom` node or in `update`. `expose` shows no text values.
+- `History` doesn't merge like changes (typing joined into one step is `TextHistory`'s).
 - `Resource` parses bodies on the loop's thread, whole. Stale keys are fetched again when read, not on a timer. The
   key is the URL, with the same `Options.headers` for every fetch, and no cache is shared between resources.
 - `Persisted` saves on the caller's thread unless attached inside `run`. Two processes writing one file aren't

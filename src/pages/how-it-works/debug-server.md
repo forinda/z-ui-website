@@ -185,6 +185,14 @@ refuse with any error.
   `float` finite, text valid UTF-8 of at most 4096 bytes), then the app's setter runs on the frame thread, before the
   next frame. A refusal's error name is told.
 
+A `zui.State` names itself with `expose`: read as `peek`, set as `set`, so the windows that read it are built again.
+Bools, integers (within an `i64`; a set outside the State's own type refused), floats and enums (by name) only;
+`deinit` takes the name back.
+
+```zig
+try app.count.expose("count"); // zui set count 7
+```
+
 Nothing else of the app is reachable: no memory, no code, only what it registered.
 
 ## Good to know
