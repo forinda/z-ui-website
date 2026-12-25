@@ -52,10 +52,10 @@ Start a project and add zui to it, at its latest release (the
 ```sh
 mkdir hello && cd hello
 zig init --minimal
-zig fetch --save git+https://github.com/forinda/z-ui#v0.11.0
+zig fetch --save git+https://github.com/forinda/z-ui#v0.14.0
 ```
 
-Leave out `#v0.11.0` to follow the main branch instead; these docs follow main, so what came after v0.11.0 needs it;
+Leave out `#v0.14.0` to follow the main branch instead; these docs follow main, so what came after v0.14.0 needs it;
 `zig fetch` records the commit it got either way, so your build
 stays put until you fetch again. Zig keeps fetched packages in `zig-pkg/` in your project: add it to `.gitignore`.
 
