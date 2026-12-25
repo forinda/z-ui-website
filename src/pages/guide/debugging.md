@@ -45,8 +45,8 @@ $ zui devices
 org.example.Notes	12345	Notes — todo.txt
 ```
 
-`devices` lists the apps running with a debug server: app id, pid and the main window's title. When one app runs,
-every other command talks to it. With several, name one with `-a`, by app id or pid:
+`devices` lists the apps running with a debug server: app id, pid and the main window's title (64 at most; stderr
+says how many more weren't listed). When one app runs, every other command talks to it. With several, name one with `-a`, by app id or pid:
 
 ```sh
 zui -a org.example.Notes tree
@@ -92,11 +92,13 @@ zui tree | grep "Buy milk"
 
 - **A label:** `zui tap Save` clicks the node labelled "Save".
 - **A role and a label:** `zui tap button:Save`, when a label and a heading share the name. The role is the tree's
-  own name for it (`button`, `checkbox`, `tab`, `list_item`...).
+  own name for it (`button`, `checkbox`, `tab`, `list_item`...). A label with a colon in it (`zui tap "Note: draft"`)
+  is a label as it is, unless the part before the colon is a role's name.
 - **A point:** `zui tap 120,48`, in the window's pixels.
 
-A target that names no node, or several, is an error (exit 4) listing what matched, so a script never clicks the
-wrong one.
+Nodes out of view, clipped away or of no size, are passed over: a click there would land on something else. A target
+that names no node, or several, is an error (exit 4) listing what matched and counting those out of view, so a script
+never clicks the wrong one.
 
 ## Logs and events
 
@@ -112,7 +114,18 @@ pub const std_options: std.Options = .{ .logFn = zui.debug.logFn };
 closing, actions fired, messages and portal answers. `--kinds key,focus,action` keeps those. Typed text is a kind of
 its own, `text`, sent only when asked for (`--kinds text`) and never for a password field.
 
-Times are shown in UTC (`14:05:09.120`), whatever the machine's zone.
+Times are shown in UTC (`14:05:09.120`), whatever the machine's zone. An app that stops answering (stopped in a
+debugger, stuck) ends `logs` and `events` with exit 3 after 30 s.
+
+Text from the app (labels, titles, log lines) is printed as it is, but control characters, DEL, C1 and newlines among
+them, are shown escaped (`\x1b`, `\x0a`): a log line can't move the terminal's cursor, clear it, set its title or pass
+for another line.
+
+## Values
+
+`get zoom` shows one of the app's [console values](/how-it-works/debug-server#console) and its kind; `set zoom 1.5`
+sends the value as that kind: `true` or `false`, an integer, any finite number for a float (`2` is 2.0), or text as
+it is written.
 
 ## For scripts
 
@@ -122,7 +135,7 @@ Times are shown in UTC (`14:05:09.120`), whatever the machine's zone.
 |---|---|
 | 0 | done |
 | 1 | the app refused (its message on stderr), or answered something that doesn't read |
-| 2 | the command line was wrong |
+| 2 | the command line was wrong, or there's no `XDG_RUNTIME_DIR` to find apps in |
 | 3 | no app running, several and none named, or the app not answering or gone |
 | 4 | a target not in the tree, or not the only one |
 

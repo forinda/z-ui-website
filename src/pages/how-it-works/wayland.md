@@ -373,7 +373,8 @@ with no state and no activation. Null on GNOME, which offers neither. Titles and
   touchscreen only the first finger acts: no long press (a right click), no two-finger pinch, and a drag scrolls
   rather than selects text. Touch frames, shapes and orientations are left out, and at most ten fingers are
   followed.
-- Several windows: closing the first window ends the connection, and every window with it.
+- Several windows: closing the main window closes it alone; the others stay, on the same connection, until the last
+  closes.
 - Input methods work only on compositors that offer `text-input-v3`.
 - Without `primary-selection-unstable-v1` (logged at info), selected text pastes by a middle click only within the
   window.
