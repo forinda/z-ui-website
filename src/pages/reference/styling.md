@@ -164,6 +164,49 @@ paints and the looks its states make, not only its colour tokens.
 
 `zui.testing.audit` checks a drawn frame, and text in a faded group is read at the opacity it's drawn at.
 
+## Composing styles in code
+
+A `zui.Style` is a plain value, so styles compose the way Zig values do, with no file needed. To make one from
+another, copy it and change what differs:
+
+```zig
+const card: zui.Style = .{
+    .radius = 12,
+    .background = .{ .solid = .hex(0x1e1e2e) },
+    .border = .{ .width = 1, .paint = .{ .solid = .hex(0x313244) } },
+    .shadows = &.{.{ .y = 4, .blur = 12, .color = .hexa(0x00000033) }},
+};
+
+const card_alert: zui.Style = blk: {
+    var s = card; // card's every field
+    s.border = .{ .width = 2, .paint = .{ .solid = .hex(0xf38ba8) } };
+    s.states.hover = .{ .background = .{ .solid = .hex(0x313244) } };
+    break :blk s;
+};
+```
+
+A field left `null` (or `shadows` empty) is one the style doesn't set. Styles made at run time, from the app's
+settings say, are built the same way.
+
+To style a region rather than one widget, push a style before its widgets and pop it after. Pushes nest, each laid
+over the theme the one around it made:
+
+```zig
+try f.pushStyle(.{ .radius = 4, .text_size = 13 }); // compact
+defer f.pop();
+try f.pushStyle(.{ .colors = .{ .accent = .hex(0xf38ba8) } }); // compact and pink
+defer f.pop();
+_ = try w.button(f, @src(), rect, "Delete", .{ .style = card_alert });
+```
+
+What reaches the widgets inside is the theme's part of a style: `colors`, `radius`, `padding`, `text_size`,
+`control_height` and `line_height`, from `pushStyle` or from a container's `.style` (a panel's, a list's), until its
+end. The look (`background`, `border`, `shadows`, `outline`, `states`, `transform`, `transition`, `backdrop`) is drawn
+by the widget given the style alone: share one by naming the same `const`, as `card` above.
+
+`f.style("card")` and the builder's `.style_name` look a name up in `ui.styles`, a set made from a
+[styles file](/guide/styles-as-data); without one, name your Zig constants, which the compiler checks.
+
 ## Limits
 
 - One curve for every property in a transition: no per-property durations or delays.

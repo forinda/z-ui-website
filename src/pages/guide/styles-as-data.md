@@ -146,7 +146,7 @@ High contrast drops paints, shadows and backdrops whichever way the file is writ
 
 ## Limits
 
-- No selectors and no cascade between named styles: one can't extend another. Lay two over each other in code.
+- No selectors and no cascade between named styles: one can't extend another. Lay two over each other in code ([Composing styles in code](/reference/styling#composing-styles-in-code)).
 - `Frame.style` scans the names: fine for a few hundred styles, not for many lookups a frame.
 - `LiveStyles` draws its error bar over the app's window rather than laying it out above it, and only while a file
   doesn't load.
