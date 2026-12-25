@@ -1,6 +1,6 @@
 ---
 title: "Examples"
-description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, an issue tracker, and a tour of every widget. What each shows and how to run it."
+description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, an issue tracker, a look made of styles, and a tour of every widget. What each shows and how to run it."
 group: "Start"
 order: 3
 ---
@@ -93,6 +93,30 @@ and preferences for the style. The [Tasks tutorial](/tutorials/tasks/01-window) 
 
 ![The tasks example: a sidebar with the app's mark, Issues and Preferences, and Ada Lovelace at its foot; three issue cards under All, Open and Done tabs, ZUI-3 "Polish the issue cards" selected with an In progress pill, High priority and a due date; its form in a drawer on the right with Delete, Save and close at the top, then Title, Description, Status, Priority and Due](/examples/tasks.png)
 
+## showcase
+
+```sh
+zig build showcase
+```
+
+![The showcase example: a Showcase title over two cards, Ocean and Forest, with gradient backgrounds and shadows, each holding a gradient button; a tilted button, a dimmed Unavailable button and a Day, Week, Month segmented control with Week chosen; a frosted panel over a pink-to-blue radial gradient, its wrapped text spaced out](/examples/showcase.png)
+
+A screen of zui's own widgets whose whole look comes from a file, `showcase_styles.zon`, built into the binary and
+loaded at run time. Hover a card and it lifts; press a button and it shrinks a little; Tab to one and its ring
+shows. A Debug build also follows the file on disk: run it from the repository's root and edit the file while it
+runs, the window follows. Other builds keep the styles they were built with until they're built again. It shows:
+
+- [styles as data](/guide/styles-as-data): `zui.Styles.load` into `ui.styles`, `zui.LiveStyles` following the file,
+  widgets naming their look with `.style_name` in a screen file (`showcase.zon`), nothing of the look in code;
+- [paints and shadows](/reference/styling#paints-borders-shadows-and-the-ring): linear and radial gradients,
+  translucent tints over the dark theme the file brings (a frosted panel's text has to read over whatever the glass
+  shows, so its text and tint belong to one scheme);
+- [looks per state](/reference/styling#looks-per-state): hover, pressed and focus looks, a disabled button's
+  opacity, a segmented control's chosen segment;
+- [cards](/reference/styling#cards), a [tilted button](/reference/styling#transforms) still clicked where it's drawn,
+  and [frosted glass](/reference/styling#frosted-glass) whose text has a [line height](/reference/styling#line-height)
+  of 1.6.
+
 ## widgets
 
 ```sh
@@ -129,3 +153,4 @@ It shows:
   tasks' sidebar, issue cards and drawer form, and widgets' views and its Preferences dialog, whose sub-page the
   builder's preferences dialog doesn't build.
 - The todo list doesn't scroll: what doesn't fit is cut.
+- The showcase reads its styles file by a path from the repository's root: run it from there to follow it live.

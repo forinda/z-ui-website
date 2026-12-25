@@ -282,6 +282,11 @@ A style has:
 - **`radius`:** the corner radius, in logical pixels.
 - **`padding`:** the space inside fields and panels and around rows.
 - **`text_size`:** the size of body text.
+- **`line_height`:** how far apart lines of wrapped text are, as a multiple of their size.
+
+A style can also give a widget a look of its own: a gradient background, borders, shadows, a focus ring, a look per
+state, a transform, a transition and frosted glass. Those are in [Styling](/reference/styling), and a whole set of
+styles can come from a file ([Styles as data](/guide/styles-as-data)).
 
 Each size sets the middle step of its scale: `radius` sets `radii.md`, `padding` sets `spacing.md` and `text_size`
 sets `text_sizes.body`. The other steps keep their ratio to it, so a small radius is still half the medium one and a
@@ -308,8 +313,9 @@ styles into a popover the same way, and a menu opened from a red button should l
 A style is a set of optional values. A widget given one pushes it at the start of its call and pops it at the end;
 a panel and a list pop theirs at their `end`. Pushing makes the theme the widget draws with (`f.theme`):
 the theme in effect with the style's values put over it (`Theme.styled`). Nothing is cascaded but that theme. There
-are no selectors and no rules for states like hover: a style names the same roles and sizes a theme does, so
-widgets read tokens as before, and a style works on any widget that draws from the theme.
+are no selectors: a style's tokens name the same roles and sizes a theme does, so widgets read tokens as before,
+and a style works on any widget that draws from the theme. Its look per state (hover, pressed...) is the widget's
+to draw ([Styling](/reference/styling#looks-per-state)).
 
 Scoped themes and styles follow the same settings as the window's theme:
 
@@ -336,12 +342,12 @@ Scoped themes and styles follow the same settings as the window's theme:
 - **A style is audited as the theme it makes.** For example, its text is checked on its own `background`. A style
   that sets `background` on a widget that paints none is checked against a colour that isn't on screen: its text is
   really drawn on the enclosing theme's background. After 64 findings, no more are warned of.
-- **No line widths in styles.** Borders and focus rings keep their widths. Nine widgets draw borders with widths of
-  their own, so a width in a style would need a token they all read.
+- **Border widths are per widget.** A style's `border` and `outline` set widths for the widgets that draw a style's
+  look ([Styling](/reference/styling#which-widgets-draw-it)); the others keep their own.
 - **Layout sizes don't see a widget's style.** `content` functions (a button's size for layout) read the theme in
   effect. Push the style around them too if its padding or text size should count.
 - **High contrast changes colours only.** Line widths stay, though Windows draws 2 px focus rings and borders in its
-  contrast themes. Styles have no line widths yet, so high contrast can't use them. Disabled
+  contrast themes. A style's focus ring is drawn at least 2 px wide there. Disabled
   controls stay dim, as WCAG exempts them, and the app's own colours drawn outside the theme are its to adjust
   (high contrast is on when `ui.high_contrast orelse (f.system.contrast == .high)`; a theme's `level` says only what the
   audit asks, as a pack can set `.aaa` itself).
