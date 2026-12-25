@@ -129,7 +129,8 @@ it is written.
 
 ## For scripts
 
-`--json` prints each reply as the app sent it, for `jq` and the like. The exit code says how it went:
+`--json` prints each reply as the app sent it, for `jq` and the like; `zui --json devices` prints one array of
+`{"app_id", "pid", "path", "about"}` (`about` null for an app that doesn't answer). The exit code says how it went:
 
 | Code | Means |
 |---|---|
