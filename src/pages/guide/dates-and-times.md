@@ -274,7 +274,7 @@ one or a field the value lacks is `error.InvalidPattern`.
 **In the user's language.** `zui.cldr.datesFor(locale)` gives CLDR's names and patterns for the locale, to pass as
 `.names`: German writes "Mittwoch, 9. Dezember 2026", American English "December 9, 2026", Japanese "2026年12月9日",
 Russian "9 декабря 2026 г." and, standing alone, "декабрь 2026 г.", Thai with its Buddhist era. It holds every locale
-CLDR 49 counts as modern, 417 of them (all but three variants), scripts included: `sr_Latn` is Serbian in Latin letters, `zh_TW` and `zh_HK`
+CLDR 49 counts as modern, 420 of them, scripts and variants included (Valencian `ca-ES-valencia`, polytonic Greek `el-polyton`): `sr_Latn` is Serbian in Latin letters, `zh_TW` and `zh_HK`
 traditional Chinese (a territory whose script differs is looked up as that script). Others get zui's English.
 `zui.cldr.firstWeekday(locale)` is the day a territory's weeks start on, for a calendar's `first_weekday`. The same
 names carry the language's relative times, durations and range dashes, below.
