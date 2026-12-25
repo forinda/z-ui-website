@@ -24,6 +24,12 @@ Character Database. Where Unicode publishes a test file, zui passes all of it.
   measured, drawn and hit-tested from the same glyphs. Spans of a run can be bold or italic
   ([Bold and italic](/how-it-works/font-engine#bold-and-italic)).
 - **Case mapping and general categories** for every script.
+- **Vertical text** (UAX #50): `run.shapeVertical` lays a line out top to bottom, as CSS's `vertical-rl` with
+  `text-orientation: mixed`. Chinese, Japanese and Korean stand upright in the font's vertical forms (`vert`, else
+  `vrt2`: the full stop in the corner, brackets turned), advanced and placed by its `vmtx` and `VORG` as HarfBuzz
+  places them (checked glyph for glyph on Noto Sans CJK); Latin and digits are shaped as a horizontal run and turned
+  sideways. A label takes `.vertical = true`: a column a paragraph, the first at the right. Not yet: wrapping into
+  more columns, two digits set upright together (tate-chu-yoko), Mongolian.
 
 ## Frames
 

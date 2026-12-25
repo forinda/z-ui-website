@@ -1178,8 +1178,13 @@ try v.end();
   detached window, the app docks its panels back or closes them. `w.writeDockWindows` saves the main layout with each
   detached window's layout and size, `(stack 0 a) (window 640 480 (stack 0 b))`; `w.parseDockWindows` reads them back.
 
-Not yet: on Wayland the new window isn't moved with the pointer while the button is held, as browsers do with tabs, and
-a tab can't be dropped onto another window's stacks; both need drags across windows.
+- **Across windows.** While the app has other windows, a tab dragged out of one is handed to the system as a drag of the
+  app's own: over another window's layout it previews and docks there, into a stack, beside a pane or along an edge.
+  That layout sets `received` to the panel; the app takes it out of the first with `release(panel)` (its home there is
+  kept, so `dockBack` still knows the way). Let go anywhere else, the drag ends cancelled and the panel detaches as
+  before.
+
+Not yet: on Wayland the new window isn't moved with the pointer while the button is held, as browsers do with tabs.
 
 ## Preferences and the about dialog
 
