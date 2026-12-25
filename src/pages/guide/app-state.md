@@ -97,7 +97,9 @@ history.end();
 
 `do` reserves its room first: out of memory, or `apply` failing, leaves the state and the history as they were. A
 `revert` failing halfway puts back what it had reverted and returns its error; a change after an undo drops what
-could be redone.
+could be redone. `apply` and `revert` must be all or nothing. If putting a failed step back fails too, `undo` or
+`redo` returns `error.Inconsistent` and the history keeps where the step was cut: the next `undo` or `redo` goes on
+from there, nothing done twice, and `do` waits until then.
 
 The Edit menu and Ctrl+Z go to the focused text widget first, else to the history. `history.actions(f)` gives Undo
 (Ctrl+Z) and Redo (Ctrl+Shift+Z) for the app's action list, enabled when either has something to undo; when one is
