@@ -50,7 +50,7 @@ time a later one needs.
 ```
 
 - **The application** is the root, as GTK puts its toplevels under its application. Under it sits one frame for the
-  main window. On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet ([#561](https://github.com/forinda/z-ui/issues/561)): a frame for each of
+  main window. In [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#561](https://github.com/forinda/z-ui/issues/561)): a frame for each of
   the app's other windows after it, at `.../<window>/window` with its nodes under `.../<window>/`, so two windows
   built by the same code, with the same ids, don't clash. Each answers in its own pixels; what a screen reader asks
   of a node (a click, focus, a value) is done in that node's window.
@@ -140,7 +140,7 @@ focus state, since AT-SPI has no active descendant.
 ## Relations
 
 A node can name another as what labels it (`labelled_by`), describes it (`described_by`) or what it controls
-(`controls`), set with `Frame.relate` (not in a release yet: follow main). The chosen tab controls its panel (`TabsOptions.panel`), and a shown tooltip
+(`controls`), set with `Frame.relate`. The chosen tab controls its panel (`TabsOptions.panel`), and a shown tooltip
 describes its widget. `GetRelationSet` sends them with GTK's types (LABELLED_BY, DESCRIBED_BY, CONTROLLER_FOR) and
 also the reverse ones on the other node (LABEL_FOR, DESCRIPTION_FOR, CONTROLLED_BY); a target with no node in the
 tree is left out.
@@ -150,7 +150,7 @@ widgets built in between, so a screen reader reads "Controls" and then its butto
 
 ## Large texts
 
-On main for [zui v0.9.0](https://github.com/forinda/z-ui/milestone/13), not in a release yet ([#747](https://github.com/forinda/z-ui/issues/747)). An app drawing its own text
+In [zui v0.9.0](https://github.com/forinda/z-ui/milestone/13) ([#747](https://github.com/forinda/z-ui/issues/747)). An app drawing its own text
 from a large store (an editor's document, a terminal's scrollback) can't hand all of it over every frame. Its node
 holds a window instead: `value` is the text in view and a few lines around it, and `window` says where that is in
 the whole, how long the whole is, and where the caret and selection are, all in characters, as AT-SPI counts them:
@@ -194,7 +194,7 @@ sends it ([gtkatspicontext.c](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gtk
   A node with an id that moves, to another parent or among its siblings, is removed where it was and added where it
   is.
 - **The window:** `Window:Activate` and `Deactivate` as it gets and loses the keyboard focus. Orca listens to an app
-  only while one of its windows is active. On main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet: each window's events come from its own paths,
+  only while one of its windows is active. In [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): each window's events come from its own paths,
   its activation follows the keyboard focus, and a window opened or closed is a `ChildrenChanged` on the
   application.
 
@@ -258,8 +258,7 @@ The tests play the registry and a client on a fake bus.
 - **Groups are the app's.** A panel holds its widgets when the app opens it with `beginPanel`; a split's panes are
   only rectangles. No widget declares `labelled_by` yet, and no toolbar or link widget exists (the roles do).
 - **Reorders are moves.** Nodes that change places among their siblings are announced as removed and added again.
-- **One window's place.** Every window is seen ([#561](https://github.com/forinda/z-ui/issues/561), on main, not in a
-  release yet), but the object at a point is looked for in the main window:
+- **One window's place.** Every window is seen ([#561](https://github.com/forinda/z-ui/issues/561)), but the object at a point is looked for in the main window:
   Wayland tells no window's place on the screen.
 
 API: [zui reference](https://forinda.github.io/z-ui/).

@@ -12,10 +12,6 @@ icons and 251 aliases). An app brings its own icons two ways: an [Iconify](https
 folder of SVG files turned into Zig when the app is built, or SVG loaded while it runs, such as an icon theme a user
 installed. Both give the same `zui.Icon`, drawn the same way. zui never fetches icons from the network.
 
-::: warning Not in a release yet
-Vector icons are on main, not in a release yet: follow main to use them.
-:::
-
 ## Drawing one
 
 ```zig

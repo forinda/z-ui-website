@@ -87,7 +87,7 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
 - **Headless:** windows opened from a headless window share its clock, and its `wait` waits for all of them, so tests
   drive several windows the same way they drive one.
 
-A window can be another's dialog (on main for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), not in a release yet,
+A window can be another's dialog (in [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11),
 [#686](https://github.com/forinda/z-ui/issues/686)): `.parent` names the main window (`.main`) or another open one,
 and `.modal` makes it modal to it. On Wayland the parent goes in `xdg_toplevel.set_parent`, so the compositor keeps
 the dialog above it, and the modal hint goes through xdg-dialog-v1, which GNOME uses to attach the dialog and dim
@@ -404,7 +404,7 @@ For plurals an app writes itself, `zui.plural` has CLDR's rules for every langua
   and posts work everywhere. A watched fd that stays writable gives a frame every turn: unwatch it when done.
 - Several windows: the main window (the one given to `run`) owns the Wayland connection, so closing it ends the app
   with every window (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11): any window closing first, [#563](https://github.com/forinda/z-ui/issues/563)). Once the main one closed, screen readers
-  still see its last tree until `run` ends. The debug server sees the main window only (every window planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#562](https://github.com/forinda/z-ui/issues/562)); screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561) (on main, not in a release yet). A window can't be raised from
+  still see its last tree until `run` ends. The debug server sees the main window only (every window planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#562](https://github.com/forinda/z-ui/issues/562)); screen readers see every window since [#561](https://github.com/forinda/z-ui/issues/561). A window can't be raised from
   code yet (planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11), [#564](https://github.com/forinda/z-ui/issues/564)). Text runs and shrunk images are cached by the main window's frames: another window's are made again
   after each main frame. At most 16 windows besides the main one.
 - Animated values are floats: a color or rect mixes a 0..1 value of its own. A tween turned into a spring mid-flight
