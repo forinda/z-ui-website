@@ -4,7 +4,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .z_ui = .{
-            .url = "git+https://github.com/forinda/z-ui?ref=v0.15.0#f60c1f3c685d90378745ea6a690628b2e8d4ee32",
+            .url = "git+https://github.com/forinda/z-ui?ref=v0.15.0#ce7169ee903abb8114d1eeb56b6f1c875f08e459",
             .hash = "z_ui-0.15.0-Jcy4k83OrwUWt7rc6OfIEJzSNYeiepGukzUWvejmurNw",
         },
     },

@@ -541,10 +541,12 @@ for (list.places) |place| {
 const paris = list.find("Europe/Paris").?; // .codes "FR,MC", .latitude 48.8667, .longitude 2.3333
 ```
 
-`zones.iterate(bytes)` walks text the app already has, with nothing copied. The file is untrusted: at most 1 MiB and
-4,096 places; a line that doesn't read (codes that aren't two capitals, a coordinate past ±90° or ±180° or with
-minutes past 59, a name with `..` or `//`, a comment that isn't UTF-8 or holds controls) is left out and counted in
-`skipped`. It's read when `load` is called; a tzdata update meanwhile needs another `load`.
+The file is untrusted. `load` and `parse` read at most 1 MiB and keep at most 4,096 places (the rest counted in
+`skipped`); a line that doesn't read (codes that aren't two capitals, a coordinate past ±90° or ±180° or with
+minutes past 59, a name with `..` or `//`, a comment that isn't UTF-8 or holds controls) is left out and counted
+there too. `zones.iterate(bytes)` walks text the app already has, with nothing copied, and counts only the lines
+that don't read: its size and how many places it takes are the caller's to bound. The file is read when `load` is
+called; a tzdata update meanwhile needs another `load`.
 
 ### Sunrise and sunset
 

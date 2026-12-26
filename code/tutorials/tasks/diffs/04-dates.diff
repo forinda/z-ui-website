@@ -97,7 +97,7 @@ diff --git src/main.zig src/main.zig
  
  // ---------------------------------------------------------------------
  // The app.
-@@ -208,7 +233,7 @@ pub const App = struct {
+@@ -210,7 +235,7 @@ pub const App = struct {
      /// their directories (a file that doesn't read kept aside by
      /// `Persisted`, the app starting without it).
      pub fn init(gpa: std.mem.Allocator) !App {
@@ -106,7 +106,7 @@ diff --git src/main.zig src/main.zig
          return .{
              .gpa = gpa,
              .issues_gpa = gpa,
-@@ -464,7 +489,7 @@ pub const App = struct {
+@@ -477,7 +502,7 @@ pub const App = struct {
      }
  
      /// The issues as cards: key and title, the description's first line,
@@ -115,7 +115,7 @@ diff --git src/main.zig src/main.zig
      fn issueList(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
          const w = zui.widgets;
          const c = f.theme.colors;
-@@ -476,6 +501,7 @@ pub const App = struct {
+@@ -489,6 +514,7 @@ pub const App = struct {
              if (app.list()[k].number == app.selected) break i;
          } else null;
          var index = shown orelse 0;
@@ -123,7 +123,7 @@ diff --git src/main.zig src/main.zig
          const pad = @round(f.theme.spacing.lg * s);
          const line = @round(f.theme.text_sizes.body * s * 1.5);
          var issue_list = try w.beginList(f, @src(), rect, rows.len, &index, .{ .label = "Issues", .row_h = 76, .none_selected = shown == null, .style = f.style("issue") orelse .{} });
-@@ -485,7 +511,7 @@ pub const App = struct {
+@@ -498,7 +524,7 @@ pub const App = struct {
              // Quiet text, but full strength on the selected row's fill.
              const muted = if (row.selected) c.text else c.text_muted;
              const top = @round(r.y + (r.h - 2 * line) / 2);
@@ -132,7 +132,7 @@ diff --git src/main.zig src/main.zig
              const right_w = @round(250 * s);
              const rx = r.x + r.w - pad - right_w;
              const pill_w = @round(118 * s);
-@@ -498,6 +524,19 @@ pub const App = struct {
+@@ -511,6 +537,19 @@ pub const App = struct {
                  .low => zui.icons.lucide.chevron_down,
              }, .{ .size = isz, .color = if (it.priority == .high) c.invalid else c.text_muted });
              try w.label(f, .{ .x = pr.x + isz + @round(6 * s), .y = pr.y, .w = @max(0, pr.w - isz - @round(6 * s)), .h = line }, priority_names[@backingInt(it.priority)], .{ .role = .caption, .color = c.text });
@@ -152,7 +152,7 @@ diff --git src/main.zig src/main.zig
  
              // Left: key and title, the description's first line.
              const lx = r.x + pad;
-@@ -537,17 +576,16 @@ pub const App = struct {
+@@ -550,17 +589,16 @@ pub const App = struct {
      // -- An issue's form. -----------------------------------------------
  
      fn startNew(app: *App, f: *zui.Ui.Frame) !void {
@@ -173,7 +173,7 @@ diff --git src/main.zig src/main.zig
          app.editing = .{ .issue = number };
      }
  
-@@ -593,6 +631,7 @@ pub const App = struct {
+@@ -606,6 +644,7 @@ pub const App = struct {
          const pair = try l.node(col, .{ .width = .grow, .gap = gap });
          const status = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Status", ctl, .{}) });
          const priority = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Priority", ctl, .{}) });
@@ -181,7 +181,7 @@ diff --git src/main.zig src/main.zig
          l.solve(.{ .x = rect.x, .y = 0, .w = rect.w, .h = 0 });
          const content_h = l.rect(col).h;
          const top = rect.y + pad + h + gap;
-@@ -663,6 +702,17 @@ pub const App = struct {
+@@ -676,6 +715,17 @@ pub const App = struct {
              if (try w.dropdown(f, @src(), fld.control, &priority_names, &k, .{ .label = "Priority" })) fld.value.* = @fromBackingInt(@intCast(k));
              try form.endField(f, fld);
          }
@@ -199,7 +199,7 @@ diff --git src/main.zig src/main.zig
          try sc.end(f);
          // What's scrolled out takes no pointer (input isn't clipped with
          // drawing); a field the focus comes to is scrolled into view.
-@@ -684,6 +734,7 @@ pub const App = struct {
+@@ -697,6 +747,7 @@ pub const App = struct {
          // Saved once its fields have taken this frame's input.
          if (save_pressed or save_now) try app.saveIssue(f);
      }
@@ -207,7 +207,7 @@ diff --git src/main.zig src/main.zig
      /// Checks the form and, when it passes, saves the issue: a step of
      /// the history.
      fn saveIssue(app: *App, f: *zui.Ui.Frame) !void {
-@@ -693,9 +744,12 @@ pub const App = struct {
+@@ -706,9 +757,12 @@ pub const App = struct {
          const t = std.mem.trim(u8, v.title.items, " ");
          std.mem.copyForwards(u8, v.title.items, t);
          v.title.items.len = t.len;
@@ -220,7 +220,7 @@ diff --git src/main.zig src/main.zig
          const next = app.issues.next_number;
          const old: ?*const Issue = switch (app.editing) {
              .issue => |n| &app.list()[app.find(n) orelse return],
-@@ -708,6 +762,9 @@ pub const App = struct {
+@@ -721,6 +775,9 @@ pub const App = struct {
              .description = v.description,
              .status = v.status,
              .priority = v.priority,
@@ -230,7 +230,7 @@ diff --git src/main.zig src/main.zig
          }, next, if (old == null) next + 1 else next));
          // Saved: the drawer closes, the toast says so.
          app.editing = .none;
-@@ -739,6 +796,13 @@ pub const App = struct {
+@@ -752,6 +809,13 @@ pub const App = struct {
      }
  };
  
@@ -244,7 +244,7 @@ diff --git src/main.zig src/main.zig
  pub fn main(init: std.process.Init) !void {
      const gpa = init.gpa;
      const io = init.io;
-@@ -880,11 +944,21 @@ test "tasks: an issue is checked, saved and numbered by the key" {
+@@ -893,11 +957,21 @@ test "tasks: an issue is checked, saved and numbered by the key" {
      try testing.expect(h.has(.{ .role = .alert, .label_contains = "required" }));
  
      try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
@@ -266,7 +266,7 @@ diff --git src/main.zig src/main.zig
      try testing.expect(h.has(.{ .role = .label, .label = "ZUI-1" }));
      try h.audit();
  }
-@@ -905,10 +979,12 @@ fn twoIssues(h: *Harness) !void {
+@@ -918,10 +992,12 @@ fn twoIssues(h: *Harness) !void {
  fn issue(h: *Harness, number: u32) ?*Issue {
      return &h.app.list()[h.app.find(number) orelse return null];
  }
@@ -280,7 +280,7 @@ diff --git src/main.zig src/main.zig
  
      try h.click(.{ .role = .label, .label = "ZUI-1" });
      try testing.expect(h.app.editing == .issue and h.app.editing.issue == 1);
-@@ -922,11 +998,14 @@ test "tasks: a title too short is refused; an issue edited keeps its number" {
+@@ -935,11 +1011,14 @@ test "tasks: a title too short is refused; an issue edited keeps its number" {
      // The drawer open, an error showing: still accessible.
      try h.audit();
  
@@ -296,7 +296,7 @@ diff --git src/main.zig src/main.zig
      try testing.expectEqual(2, h.app.list().len);
  }
  
-@@ -980,20 +1059,57 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
+@@ -993,20 +1072,57 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
      try testing.expectEqual(0, h.app.draft.values.title.items.len);
  }
  
@@ -360,7 +360,7 @@ diff --git src/main.zig src/main.zig
  }
  
  test "tasks: a title past its limit in characters is refused, not cut" {
-@@ -1011,6 +1127,36 @@ test "tasks: a title past its limit in characters is refused, not cut" {
+@@ -1024,6 +1140,36 @@ test "tasks: a title past its limit in characters is refused, not cut" {
      try testing.expect(h.has(.{ .role = .alert, .label = "At most 120 characters." }));
  }
  

@@ -75,7 +75,7 @@ diff --git src/main.zig src/main.zig
  
      /// The bar's warning was closed (its text the one `seen`).
      problem_shown: bool = true,
-@@ -252,8 +264,12 @@ pub const App = struct {
+@@ -254,8 +266,12 @@ pub const App = struct {
      /// The issue being edited: none, a new one, or one by its number.
      editing: union(enum) { none, new, issue: u32 } = .none,
  
@@ -89,7 +89,7 @@ diff --git src/main.zig src/main.zig
      /// The sidebar's selected page (only Issues is one).
      nav: usize = 0,
  
-@@ -312,6 +328,7 @@ pub const App = struct {
+@@ -314,6 +330,7 @@ pub const App = struct {
  
      /// Draws with `ui`: its states wake it, its loop saves the files.
      pub fn attach(app: *App, ui: *zui.Ui) !void {
@@ -97,7 +97,7 @@ diff --git src/main.zig src/main.zig
          try app.issues.attach(ui);
          try app.prefs_file.attach(ui);
      }
-@@ -319,10 +336,12 @@ pub const App = struct {
+@@ -321,10 +338,12 @@ pub const App = struct {
      pub fn deinit(app: *App) void {
          app.history.deinit();
          app.rows_buf.deinit(app.gpa);
@@ -110,7 +110,7 @@ diff --git src/main.zig src/main.zig
      }
  
      /// The issues.
-@@ -366,6 +385,7 @@ pub const App = struct {
+@@ -368,6 +387,7 @@ pub const App = struct {
          }
          app.issues.value.next_number = next;
          app.issues.changed(app.now_ms);
@@ -118,7 +118,7 @@ diff --git src/main.zig src/main.zig
      }
  
      /// Does `change` as a step of the history; the delete's Undo is
-@@ -406,12 +426,14 @@ pub const App = struct {
+@@ -419,12 +439,14 @@ pub const App = struct {
      }
  
      const Ui = zui.builder.Ui(App);
@@ -134,7 +134,7 @@ diff --git src/main.zig src/main.zig
          }
      }
  
-@@ -479,7 +501,7 @@ pub const App = struct {
+@@ -492,7 +514,7 @@ pub const App = struct {
              return;
          }
  
@@ -143,7 +143,7 @@ diff --git src/main.zig src/main.zig
          // The issue's form slides in from the right while one is edited.
          const drawer_t: f32 = if (app.editing == .none) 0 else f.animateFrom(f.id(@src(), 0), 0, 1, zui.animate.transition) catch 1;
          const h = zui.widgets.controlHeight(f) / f.scale;
-@@ -496,21 +518,39 @@ pub const App = struct {
+@@ -509,21 +531,39 @@ pub const App = struct {
                              ui.label("Issues").set(.role, .title),
                              ui.label(ui.fmt("{d} open · {d} done", .{ counts.open, counts.done })).set(.role, .caption),
                          }),
@@ -184,7 +184,7 @@ diff --git src/main.zig src/main.zig
  
      fn drawer(app: *App, f: *zui.Ui.Frame, r: Rect) !void {
          // Laid out at its full width from its left edge, cut to what has
-@@ -537,6 +577,7 @@ pub const App = struct {
+@@ -550,6 +590,7 @@ pub const App = struct {
              }
          }.draw).set(.width, .fixed(size)).set(.height, .fixed(size)).node();
      }
@@ -192,7 +192,7 @@ diff --git src/main.zig src/main.zig
      /// The first run: the app's mark, a welcome, and the profile on a
      /// card, all in the middle of the window.
      fn welcome(app: *App, ui: *Ui) Ui.Node {
-@@ -625,6 +666,7 @@ pub const App = struct {
+@@ -638,6 +679,7 @@ pub const App = struct {
      }
  
      // -- The profile. ---------------------------------------------------
@@ -200,7 +200,7 @@ diff --git src/main.zig src/main.zig
      fn saveProfile(app: *App, f: *zui.Ui.Frame) !void {
          if (!try app.profile.submit(f)) return;
          defer app.profile.finish();
-@@ -645,19 +687,55 @@ pub const App = struct {
+@@ -658,19 +700,55 @@ pub const App = struct {
      }
  
      // -- The issues. ----------------------------------------------------
@@ -263,7 +263,7 @@ diff --git src/main.zig src/main.zig
          return out.items;
      }
  
-@@ -725,7 +803,7 @@ pub const App = struct {
+@@ -738,7 +816,7 @@ pub const App = struct {
          if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(f, app.list()[rows[k]].number);
      }
  
@@ -272,7 +272,7 @@ diff --git src/main.zig src/main.zig
      fn empty(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
          const w = zui.widgets;
          const L = zui.layout;
-@@ -1154,6 +1232,7 @@ const Harness = struct {
+@@ -1167,6 +1245,7 @@ const Harness = struct {
          try a.expectAccessible(.{});
      }
  };
@@ -280,7 +280,7 @@ diff --git src/main.zig src/main.zig
  test "tasks: the first run asks for a profile, checks it, and keeps it" {
      const h = try Harness.create(false);
      defer h.destroy();
-@@ -1292,6 +1371,36 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
+@@ -1305,6 +1384,36 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
      try testing.expect(it.updated > made);
      try testing.expectEqual(2, h.app.list().len);
  }
@@ -317,7 +317,7 @@ diff --git src/main.zig src/main.zig
  
  test "tasks: a deleted issue comes back with Undo, and both are saved" {
      const h = try Harness.create(true);
-@@ -1387,10 +1496,10 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
+@@ -1400,10 +1509,10 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
      try testing.expectEqual(0, h.app.draft.values.title.items.len);
  }
  
@@ -330,7 +330,7 @@ diff --git src/main.zig src/main.zig
      try h.run();
      try h.press(.n, .{ .ctrl = true });
      // Below the drawer's fold: the focus (Tab, a screen reader) brings
-@@ -1400,7 +1509,7 @@ test "tasks: every field of the form is in reach at 800 by 540" {
+@@ -1413,7 +1522,7 @@ test "tasks: every field of the form is in reach at 800 by 540" {
      try h.run();
      const due = try h.one(.{ .role = .text_input, .label = "Due" });
      try testing.expect(!due.state.clipped);
@@ -339,7 +339,7 @@ diff --git src/main.zig src/main.zig
  }
  
  test "tasks: initials are whole characters" {
-@@ -1425,6 +1534,22 @@ test "tasks: preferences that can't be saved say so" {
+@@ -1438,6 +1547,22 @@ test "tasks: preferences that can't be saved say so" {
      try testing.expect(h.has(.{ .role = .alert, .label_contains = "preferences couldn't be saved" }));
  }
  

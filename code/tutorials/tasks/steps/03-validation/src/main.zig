@@ -182,6 +182,8 @@ pub const App = struct {
     problem_shown: bool = true,
     problem_seen: u64 = 0,
     undo_failed: bool = false,
+    /// Which of the two failed: the warning says to try it again.
+    failed_op: zui.Ui.EditOp = .undo,
 
     draft: D,
     /// The issue being edited: none, a new one, or one by its number.
@@ -279,8 +281,16 @@ pub const App = struct {
         app.toasts.dismiss(app.undo_toast);
         if (app.history.edit(f, app, op)) |_| {
             app.undo_failed = false;
+            // The issue in the drawer undone away: nothing left to edit.
+            switch (app.editing) {
+                .issue => |n| if (app.find(n) == null) {
+                    app.editing = .none;
+                },
+                else => {},
+            }
         } else |_| {
             app.undo_failed = true;
+            app.failed_op = op;
             if (op == .undo) app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
         }
     }
@@ -288,7 +298,10 @@ pub const App = struct {
     /// The bar's warning: a file's that didn't read, a save that failed,
     /// an undo that couldn't; null for none.
     pub fn problemText(app: *const App, buf: []u8) ?[]const u8 {
-        if (app.undo_failed) return "The issue couldn't be put back. Try Undo again.";
+        if (app.undo_failed) return if (app.failed_op == .redo)
+            "The change couldn't be made again. Try Redo again."
+        else
+            "The issue couldn't be put back. Try Undo again.";
         _ = buf;
         return null;
     }

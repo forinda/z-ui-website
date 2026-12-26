@@ -290,6 +290,8 @@ pub const App = struct {
     problem_shown: bool = true,
     problem_seen: u64 = 0,
     undo_failed: bool = false,
+    /// Which of the two failed: the warning says to try it again.
+    failed_op: zui.Ui.EditOp = .undo,
 
     profile: P,
     draft: D,
@@ -474,8 +476,16 @@ pub const App = struct {
         app.toasts.dismiss(app.undo_toast);
         if (app.history.edit(f, app, op)) |_| {
             app.undo_failed = false;
+            // The issue in the drawer undone away: nothing left to edit.
+            switch (app.editing) {
+                .issue => |n| if (app.find(n) == null) {
+                    app.editing = .none;
+                },
+                else => {},
+            }
         } else |_| {
             app.undo_failed = true;
+            app.failed_op = op;
             if (op == .undo) app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
         }
     }
@@ -483,7 +493,10 @@ pub const App = struct {
     /// The bar's warning: a file's that didn't read, a save that failed,
     /// an undo that couldn't; null for none.
     pub fn problemText(app: *const App, buf: []u8) ?[]const u8 {
-        if (app.undo_failed) return "The issue couldn't be put back. Try Undo again.";
+        if (app.undo_failed) return if (app.failed_op == .redo)
+            "The change couldn't be made again. Try Redo again."
+        else
+            "The issue couldn't be put back. Try Undo again.";
         if (app.issues.save_error != null) return "The issues couldn't be saved. They're kept, and saved again at the next change.";
         if (app.prefs_file.save_error != null) return "The preferences couldn't be saved. Check the disk; they're saved again at the next change.";
         if (fileProblem(buf, "issues file", issues_name, app.issues.problem)) |t| return t;
@@ -494,7 +507,7 @@ pub const App = struct {
         return switch (problem orelse return null) {
             .kept_aside => |*a| std.fmt.bufPrint(buf, "The {s} couldn't be read. It was kept as {s}; starting afresh.", .{ what, a.name() }) catch "A file couldn't be read.",
             .unreadable => std.fmt.bufPrint(buf, "The {s} couldn't be read, nor kept aside: nothing will be saved over it. Move {s} away and start again.", .{ what, name }) catch "A file couldn't be read.",
-            .too_new => std.fmt.bufPrint(buf, "The {s} is from a newer Tasks: it's read, never saved over.", .{what}) catch "A file is from a newer Tasks.",
+            .too_new => std.fmt.bufPrint(buf, "The {s} is from a newer Tasks: it couldn't be loaded, and it won't be saved over.", .{what}) catch "A file is from a newer Tasks.",
         };
     }
 
@@ -531,7 +544,12 @@ pub const App = struct {
         // the keyboard.
         app.save_now = false;
         if (app.hasProfile()) {
-            const undo = app.history.actions(f);
+            var undo = app.history.actions(f);
+            // Behind Preferences only a field of theirs undoes, its own typing.
+            if (app.prefs_open) {
+                undo[0].enabled = f.canEdit(.undo);
+                undo[1].enabled = f.canEdit(.redo);
+            }
             const actions = [_]zui.Action{
                 .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n), .enabled = !app.prefs_open },
                 .{ .name = "preferences", .label = "Preferences", .shortcut = .ctrl(.comma) },
