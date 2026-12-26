@@ -35,8 +35,8 @@ control beat time-to-market.
 
 ## Non-goals (for now)
 - Native OS look (we draw everything ourselves).
-- Khmer and Myanmar shaping; sbix colour emoji (Arabic, Indic and USE shaping, bidi, and CBDT/CBLC, COLRv0 and
-  COLRv1 colour emoji are built).
+- sbix colour emoji (Arabic, Indic, USE, Khmer and Myanmar shaping, bidi, and CBDT/CBLC, COLRv0 and COLRv1 colour
+  emoji are built).
 - GPU rendering (later epic), WebAssembly (later epic), mobile.
 
 ## Anti-goals

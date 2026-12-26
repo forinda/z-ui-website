@@ -315,7 +315,31 @@ HarfBuzz 12.3.2 glyph for glyph, cluster for cluster and position for position, 
 Balinese, Javanese, Batak, Chakma, Tai Tham, Sundanese...): words, and strings made at random from each script's
 characters.
 
-Limits: Khmer and Myanmar, which HarfBuzz shapes with shapers of their own, aren't reordered yet. The USE scripts
+### Khmer and Myanmar
+
+HarfBuzz shapes these two with shapers of their own, and so does zui
+([font/khmer.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/khmer.zig),
+[font/myanmar.zig](https://github.com/forinda/z-ui/blob/main/src/ui/font/myanmar.zig)). Each character's category
+comes from the same Indic tables, with HarfBuzz's Khmer and Myanmar additions (vowel signs by where they sit, the
+robat, the asat, the medials, the Pwo tones); each script's syllable grammar is HarfBuzz's, and a sign with nothing
+to sit on gets a dotted circle.
+
+- **Khmer.** The two-part vowel signs (ើ, ោ...) are split into their pre-base part and the sign. In each syllable a
+  coeng Ro (្រ) moves before the base with `pref` on it and `cfar` on what follows, a pre-base vowel moves to the
+  start, and `blwf`, `abvf`, `pstf` apply to everything after the first glyph. `locl`, `ccmp` and those features run
+  together within each syllable, then `pres`, `abvs`, `blws`, `psts` with `clig` (required by Khmer's spec).
+- **Myanmar.** `locl` and `ccmp` first; then the kinzi (င်္) moves after the base, the medial Ra (ြ) and the pre-base
+  vowel (ေ) before it, below-base vowels and marks into their order, and several pre-base vowels keep the order they
+  were typed in. Then `rphf`, `pref`, `blwf`, `pstf` one at a time within each syllable, and `pres`, `abvs`, `blws`,
+  `psts` with the usual features. A font made for the old `mymr` script tag (from before Myanmar's shaping spec),
+  `DFLT` or `latn` gets the default shaper, as in HarfBuzz.
+
+A mark that GSUB ligated around now goes on its own component of the ligature in GPOS (mark-to-ligature), and a
+default ignorable the font substituted (a ZWJ it draws) stays drawn, as HarfBuzz does. Both shapers are checked
+against HarfBuzz 12.3.2 glyph for glyph on Noto Sans Khmer and Noto Sans Myanmar: words, and strings made at random
+from each script's characters.
+
+Limits: the USE scripts
 that join (Mongolian, N'Ko, Adlam, Hanifi Rohingya, Sogdian...) take their joining forms as Arabic does but aren't
 given USE's syllables. No font for these scripts is bundled: name one in the app's fonts or rely on the system's
 fallback.
@@ -450,7 +474,7 @@ from the default again.
   looked up from the font setting yet; the app names them in `Face.styles`, else they are made up. A made-up bold
   widens across only (thin horizontal bars stay thin) and keeps the regular advance, so it is a little tight in
   proportional text.
-- Arabic and the other joining scripts are shaped; Khmer and Myanmar aren't reordered yet. No `stch` (Syriac's stretched
+- Arabic and the other joining scripts are shaped. No `stch` (Syriac's stretched
   abbreviation mark), no Mongolian free variation selectors carrying a form, and no shaping from presentation forms
   (HarfBuzz builds joined forms for fonts without the features from the Arabic presentation forms they map): in such
   a font Arabic draws unjoined. ZWJ and ZWNJ are matched like any glyph in GSUB contexts (HarfBuzz looks past ZWJ in
