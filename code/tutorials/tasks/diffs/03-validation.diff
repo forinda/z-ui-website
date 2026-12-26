@@ -1,7 +1,7 @@
 diff --git src/main.zig src/main.zig
 --- src/main.zig
 +++ src/main.zig
-@@ -1,12 +1,13 @@
+@@ -1,12 +1,14 @@
  // SPDX-License-Identifier: MIT
  
 -//! Tasks, an issue tracker for one person, on zui: step 2 of the Tasks
@@ -9,39 +9,81 @@ diff --git src/main.zig src/main.zig
 +//! Tasks, an issue tracker for one person, on zui: step 3 of the Tasks
 +//! tutorial (https://zui.forinda.org/tutorials/tasks/03-validation).
  //!
- //! - A sidebar (the mark, the pages) beside the issues as cards
--//!   (`widgets.beginList`): status pills, newest first.
--//! - An issue's title and status, edited in a drawer sliding in beside
+ //! - A sidebar (the mark, the pages) beside the issues
+-//!   as cards (`widgets.beginList`) with status pills, the newest first.
+-//! - An issue's title and status edited in a drawer sliding in beside
 -//!   them.
-+//!   (`widgets.beginList`): status pills and priority, newest first.
++//!   as cards (`widgets.beginList`): status pills and priority, the
++//!   newest first.
 +//! - An issue's form in a drawer sliding in beside them (`zui.Form`):
 +//!   title, a long description, status and priority, with rules per
 +//!   field.
- //!
- //! `zig build run` runs it (Linux, Wayland); `zig build test` tests it.
+ //! - Every save, edit and delete a step of `zui.History`: Undo in the
+ //!   delete's toast, Ctrl+Z and Ctrl+Shift+Z.
+ //! - Its looks (cards, the drawer) in `styles.zon` (`zui.Styles`),
+@@ -32,25 +34,34 @@ const Text = std.ArrayList(u8);
  
-@@ -23,10 +24,34 @@ const db = @import("store.zig");
- const Issue = db.Issue;
- const Store = db.Store;
- const Status = db.Status;
-+const Priority = db.Priority;
- const status_names = db.status_names;
-+const priority_names = db.priority_names;
-+const max_description = db.max_description;
+ pub const Status = enum { todo, in_progress, done };
+ const status_names = [_][]const u8{ "To do", "In progress", "Done" };
++pub const Priority = enum { low, medium, high };
++const priority_names = [_][]const u8{ "Low", "Medium", "High" };
  
- const Text = std.ArrayList(u8);
+ // ---------------------------------------------------------------------
+ // The data: issues.
++
+ /// One issue.
+ pub const Issue = struct {
+     number: u32 = 0,
+     title: Text = .empty,
++    description: Text = .empty,
+     status: Status = .todo,
++    priority: Priority = .medium,
+ };
  
-+// ---------------------------------------------------------------------
+ fn dupeIssue(gpa: std.mem.Allocator, it: Issue) !Issue {
+     var out = it;
+     out.title = try .initCapacity(gpa, it.title.items.len);
++    errdefer out.title.deinit(gpa);
++    out.description = try .initCapacity(gpa, it.description.items.len);
+     out.title.appendSliceAssumeCapacity(it.title.items);
++    out.description.appendSliceAssumeCapacity(it.description.items);
+     return out;
+ }
+ 
+ fn freeIssue(gpa: std.mem.Allocator, it: *Issue) void {
+     it.title.deinit(gpa);
++    it.description.deinit(gpa);
+ }
+ 
+ /// The issues, kept in memory for now, and the next issue's number.
+@@ -58,6 +69,7 @@ pub const Saved = struct {
+     next_number: u32 = 1,
+     issues: std.ArrayList(Issue) = .empty,
+ };
++
+ /// An undoable change: issue `number` from `before` to `after` (null: not
+ /// there), and the next number with it.
+ const Change = struct {
+@@ -81,12 +93,27 @@ const Change = struct {
+ const History = zui.History(*App, Change);
+ 
+ // ---------------------------------------------------------------------
+-// The drawer: an issue being edited.
+-
+-/// An issue as the drawer edits it.
 +// The form: an issue being edited.
 +/// An issue as its form edits it.
-+pub const Draft = struct {
-+    title: Text = .empty,
+ pub const Draft = struct {
+     title: Text = .empty,
 +    description: Text = .empty,
-+    status: Status = .todo,
+     status: Status = .todo,
 +    priority: Priority = .medium,
 +};
 +const D = zui.Form(Draft);
 +
++/// A description's limit, in characters: room for notes, steps and
++/// links.
++const max_description = 10_000;
 +/// The rules count characters; the fields hold bytes: room for each
 +/// character's UTF-8, so text past a limit is refused, not cut.
 +// ponytail: a character (a grapheme) of more than 4 bytes counts as more.
@@ -50,65 +92,74 @@ diff --git src/main.zig src/main.zig
 +const draft_rules = [_]D.PathRules{
 +    D.rule("title", &.{ .required, .minLen(3), .maxLen(120) }),
 +    D.rule("description", &.{.maxLen(max_description)}),
-+};
-+
- // ---------------------------------------------------------------------
- // The app.
+ };
  
-@@ -91,11 +116,9 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
- pub const App = struct {
-     gpa: std.mem.Allocator,
-     store: Store,
+ // ---------------------------------------------------------------------
+@@ -155,7 +182,7 @@ pub const App = struct {
+     /// Which of the two failed: the warning says to try it again.
+     failed_op: zui.Ui.EditOp = .undo,
+ 
+-    draft: Draft = .{},
 +    draft: D,
      /// The issue being edited: none, a new one, or one by its number.
      editing: union(enum) { none, new, issue: u32 } = .none,
--    /// What its form holds.
--    title: Text = .empty,
--    status: Status = .todo,
  
-     /// The issue selected in the list, by number (0: none).
-     selected: u32 = 0,
-@@ -110,13 +133,19 @@ pub const App = struct {
-     deleted: ?Issue = null,
-     undo_toast: u32 = 0,
- 
--    pub fn init(gpa: std.mem.Allocator) App {
--        return .{ .gpa = gpa, .store = .{ .gpa = gpa } };
-+    pub fn init(gpa: std.mem.Allocator) !App {
+@@ -183,17 +210,19 @@ pub const App = struct {
+     /// their directories (a file that doesn't read kept aside by
+     /// `Persisted`, the app starting without it).
+     pub fn init(gpa: std.mem.Allocator) !App {
 +        const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules });
-+
-+        return .{
-+            .gpa = gpa,
-+            .store = .{ .gpa = gpa },
+         return .{
+             .gpa = gpa,
+             .issues_gpa = gpa,
+             .history = .init(gpa, .{}),
 +            .draft = draft,
-+        };
+         };
      }
  
      pub fn deinit(app: *App) void {
-         if (app.deleted) |*it| Store.free(app.gpa, it);
--        app.title.deinit(app.gpa);
+         app.history.deinit();
+         app.rows_buf.deinit(app.gpa);
+-        app.draft.title.deinit(app.gpa);
 +        app.draft.deinit();
-         app.store.deinit();
+         for (app.issues.issues.items) |*it| freeIssue(app.issues_gpa, it);
+         app.issues.issues.deinit(app.issues_gpa);
      }
- 
-@@ -246,7 +275,8 @@ pub const App = struct {
-         return out;
+@@ -213,6 +242,7 @@ pub const App = struct {
+     fn key(_: *const App) []const u8 {
+         return "ZUI";
      }
- 
--    /// The issues as cards: key and title, status.
++
+     /// Puts a copy of `it` as issue `number`, or takes it out (null), and
+     /// sets the next number: all or nothing (`History`'s rule).
+     fn setIssue(app: *App, number: u32, it: ?*const Issue, next: u32) !void {
+@@ -296,7 +326,7 @@ pub const App = struct {
+             const undo = app.history.actions(f);
+             const actions = [_]zui.Action{
+                 .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
+-                .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none and app.canSave() },
++                .{ .name = "save", .label = "Save Issue", .shortcut = .ctrl(.s), .enabled = app.editing != .none },
+                 undo[0],
+                 undo[1],
+             };
+@@ -445,7 +475,9 @@ pub const App = struct {
+         std.sort.pdq(usize, out.items, app.list(), By.newer);
+         return out.items;
+     }
+-    /// The issues as cards: key and title, and status.
++
 +    /// The issues as cards: key and title, the description's first line,
 +    /// status and priority.
      fn issueList(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
          const w = zui.widgets;
          const c = f.theme.colors;
-@@ -269,22 +299,32 @@ pub const App = struct {
-             // A hairline between cards.
-             try f.add(.{ .rect = .{ .rect = .{ .x = r.x + pad, .y = r.y + r.h - @max(1, @round(s)), .w = @max(0, r.w - 2 * pad), .h = @max(1, @round(s)) }, .color = c.border.fade(0.4) } });
+@@ -466,18 +498,28 @@ pub const App = struct {
+             // Quiet text, but full strength on the selected row's fill.
+             const muted = if (row.selected) c.text else c.text_muted;
              const top = @round(r.y + (r.h - 2 * line) / 2);
 -            // Right: status.
--            const right_w = @round(118 * s);
 +            // Right: status and priority.
-+            const right_w = @round(250 * s);
+             const right_w = @round(250 * s);
              const rx = r.x + r.w - pad - right_w;
              const pill_w = @round(118 * s);
              try pill(f, .{ .x = rx, .y = top + @round(2 * s), .w = pill_w, .h = line - @round(4 * s) }, statusColor(f, it.status), status_names[@backingInt(it.status)]);
@@ -127,322 +178,248 @@ diff --git src/main.zig src/main.zig
              const lx = r.x + pad;
              const lw = @max(0, rx - lx - pad);
              const key_w = @round(64 * s);
-             try w.label(f, .{ .x = lx, .y = top, .w = key_w, .h = line }, try std.fmt.allocPrint(f.arena, "#{d}", .{it.number}), .{ .role = .caption, .color = muted });
-             try w.label(f, .{ .x = lx + key_w, .y = top, .w = @max(0, lw - key_w), .h = line }, it.title, .{ .weight = .semibold });
-+            const first = std.mem.sliceTo(it.description, '\n');
+             try w.label(f, .{ .x = lx, .y = top, .w = key_w, .h = line }, try std.fmt.allocPrint(f.arena, "{s}-{d}", .{ app.key(), it.number }), .{ .role = .caption, .color = muted });
+             try w.label(f, .{ .x = lx + key_w, .y = top, .w = @max(0, lw - key_w), .h = line }, it.title.items, .{ .weight = .semibold });
++            const first = std.mem.sliceTo(it.description.items, '\n');
 +            if (first.len > 0) try w.label(f, .{ .x = lx + key_w, .y = top + line, .w = @max(0, lw - key_w), .h = line }, first, .{ .role = .caption, .color = muted });
          }
-         const res = try list.end();
-         if (shown != null or index != 0) app.selected = app.store.issues.items[rows[@min(index, rows.len - 1)]].number;
--        if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(app.store.issues.items[rows[k]].number);
-+        if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(f, app.store.issues.items[rows[k]].number);
-     }
- 
-     /// No issues yet.
-@@ -308,28 +348,31 @@ pub const App = struct {
+         const res = try issue_list.end();
+         if (shown != null or index != 0) app.selected = app.list()[rows[@min(index, rows.len - 1)]].number;
+@@ -506,9 +548,10 @@ pub const App = struct {
      }
  
      // -- An issue's form. -----------------------------------------------
+-    fn startNew(app: *App, _: *zui.Ui.Frame) !void {
+-        app.draft.title.clearRetainingCapacity();
+-        app.draft.status = .todo;
 +
-     fn startNew(app: *App) !void {
--        app.title.clearRetainingCapacity();
--        app.status = .todo;
++    fn startNew(app: *App, f: *zui.Ui.Frame) !void {
++        _ = f;
 +        try app.draft.reset(.{});
          app.editing = .new;
          app.focus_title = true;
      }
- 
--    fn openIssue(app: *App, number: u32) !void {
-+    fn openIssue(app: *App, f: *zui.Ui.Frame, number: u32) !void {
-         const k = app.store.find(number) orelse return;
-         const it = app.store.issues.items[k];
+@@ -516,19 +559,17 @@ pub const App = struct {
+     fn openIssue(app: *App, _: *zui.Ui.Frame, number: u32) !void {
+         const it = app.list()[app.find(number) orelse return];
          app.selected = number;
--        app.title.clearRetainingCapacity();
--        try app.title.appendSlice(app.gpa, it.title);
--        app.status = it.status;
-+        // Built in the frame's arena: `reset` keeps a copy of its own.
-+        var v: Draft = .{ .status = it.status, .priority = it.priority };
-+        try v.title.appendSlice(f.arena, it.title);
-+        try v.description.appendSlice(f.arena, it.description);
-+        try app.draft.reset(v);
+-        // A copy of its own: the issue changes only when saved.
+-        app.draft.title.clearRetainingCapacity();
+-        try app.draft.title.appendSlice(app.gpa, it.title.items);
+-        app.draft.status = it.status;
++        // `reset` keeps a copy of its own.
++        try app.draft.reset(.{ .title = it.title, .description = it.description, .status = it.status, .priority = it.priority });
          app.editing = .{ .issue = number };
      }
  
      /// The issue's form on a card: a header with its actions, then its
--    /// title and status.
+-    /// fields, scrolling when the drawer is too short.
 +    /// details and planning, scrolling when the drawer is too short.
      fn issueForm(app: *App, f: *zui.Ui.Frame, rect: Rect, save_now: bool) !void {
          const w = zui.widgets;
          const L = zui.layout;
+-        const draft = &app.draft;
 +        const form = &app.draft;
          const c = f.theme.colors;
          const s = f.scale;
-         const h = controlH(f);
-@@ -339,62 +382,140 @@ pub const App = struct {
-             .issue => |n| try std.fmt.allocPrint(f.arena, "Edit #{d}", .{n}),
-             else => "New Issue",
-         };
-+
-+        // The header: its title, then the actions, at the top, where a
-+        // toast in the window's corner never covers them.
-+        var hl: L.Layout = .init(f.arena);
-+        const head = try hl.node(.none, .{ .width = .grow, .cross_align = .center, .gap = gap });
-+        const head_label = try hl.node(head, .{ .width = .grow, .content = try w.labelContent(f, heading, .{ .role = .heading }) });
-+        const delete = if (app.editing == .issue) try hl.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) }) else null;
-+        const save = try hl.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) });
-+        const close = try hl.node(head, .{ .width = .fixed(h), .height = .fixed(h) });
-+        hl.solve(.{ .x = rect.x + pad, .y = rect.y + pad, .w = rect.w - 2 * pad, .h = h });
-+
-+        // The fields, laid out from the top of a view under the header.
-+        const ctl = try w.fixedContent(f, 0, h);
+         const h = zui.widgets.controlHeight(f);
+@@ -554,11 +595,17 @@ pub const App = struct {
+ 
+         // The fields, laid out from the top of a view under the header.
+         const ctl = try w.fixedContent(f, 0, h);
 +        // Five lines, scrolling past them.
-+        const desc_content = try D.fieldContent(f, "Description", try w.fixedContent(f, 0, @round(f.theme.text.body * s * 1.5 * 5) + h / 2), .{});
++        const desc_content = try D.fieldContent(f, "Description", try w.fixedContent(f, 0, @round(f.theme.text_sizes.body * s * 1.5 * 5) + h / 2), .{});
          var l: L.Layout = .init(f.arena);
-+        const col = try l.node(.none, .{ .dir = .column, .width = .grow, .padding = .{ .left = pad, .right = pad, .bottom = pad }, .gap = gap });
-+        const details = try l.node(col, .{ .content = try w.labelContent(f, "Details", .{ .role = .caption, .weight = .semibold }) });
+         const col = try l.node(.none, .{ .dir = .column, .width = .grow, .padding = .{ .left = pad, .right = pad, .bottom = pad }, .gap = gap });
+         const details = try l.node(col, .{ .content = try w.labelContent(f, "Details", .{ .role = .caption, .weight = .semibold }) });
+-        const title = try l.node(col, .{ .width = .grow, .content = try w.fieldContent(f, "Title", ctl, .{}) });
+-        const status = try l.node(col, .{ .width = .grow, .content = try w.fieldContent(f, "Status", ctl, .{}) });
 +        const title = try l.node(col, .{ .width = .grow, .content = try D.fieldContent(f, "Title", ctl, .{}) });
 +        const desc = try l.node(col, .{ .width = .grow, .content = desc_content });
 +        const planning = try l.node(col, .{ .content = try w.labelContent(f, "Planning", .{ .role = .caption, .weight = .semibold }) });
 +        const pair = try l.node(col, .{ .width = .grow, .gap = gap });
 +        const status = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Status", ctl, .{}) });
 +        const priority = try l.node(pair, .{ .width = .grow, .content = try D.fieldContent(f, "Priority", ctl, .{}) });
-+        l.solve(.{ .x = rect.x, .y = 0, .w = rect.w, .h = 0 });
-+        const content_h = l.rect(col).h;
-+        const top = rect.y + pad + h + gap;
-+        const view: Rect = .{ .x = rect.x, .y = top, .w = rect.w, .h = @max(0, @min(content_h, rect.y + rect.h - top)) };
-         // As tall as it is, from the top: the window's bottom corner,
--        // where toasts show, stays clear.
--        const col = try l.node(.none, .{ .dir = .column, .width = .grow, .padding = .all(pad), .gap = gap });
--        const head = try l.node(col, .{ .width = .grow, .cross_align = .center, .gap = gap });
--        const head_label = try l.node(head, .{ .width = .grow, .content = try w.labelContent(f, heading, .{ .role = .heading }) });
--        // The actions at the top: a toast in the window's corner never
--        // covers them.
--        const delete = if (app.editing == .issue) try l.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) }) else null;
--        const save = try l.node(head, .{ .width = .fixed(@round(80 * s)), .height = .fixed(h) });
--        const close = try l.node(head, .{ .width = .fixed(h), .height = .fixed(h) });
--        const title_label = try l.node(col, .{ .content = try w.labelContent(f, "Title", .{}) });
--        const title = try l.node(col, .{ .width = .grow, .height = .fixed(h) });
--        const status_label = try l.node(col, .{ .content = try w.labelContent(f, "Status", .{}) });
--        const status = try l.node(col, .{ .width = .grow, .height = .fixed(h) });
--        l.solve(rect);
--        const box = l.rect(col);
-+        // where toasts show, stays clear while it fits.
-+        const box: Rect = .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = view.y + view.h - rect.y };
-         try card(f, box);
-         try f.beginNode(.{ .role = .group, .label = heading, .bounds = box });
-         defer f.endNode();
- 
--        try w.label(f, l.rect(head_label), heading, .{ .role = .heading });
-+        try w.label(f, hl.rect(head_label), heading, .{ .role = .heading });
-         // Delete: a destructive action, an outline in the error color.
--        if (delete) |d| if (try w.button(f, @src(), l.rect(d), "Delete", .{ .kind = .primary, .variant = .outline, .style = .{ .colors = .{ .accent = c.invalid } } })) {
-+        if (delete) |d| if (try w.button(f, @src(), hl.rect(d), "Delete", .{ .kind = .primary, .variant = .outline, .style = .{ .colors = .{ .accent = c.invalid } } })) {
+         l.solve(.{ .x = rect.x, .y = 0, .w = rect.w, .h = 0 });
+         const content_h = l.rect(col).h;
+         const top = rect.y + pad + h + gap;
+@@ -578,8 +625,7 @@ pub const App = struct {
              try app.deleteIssue();
              return;
          };
--        // No title, nothing to save.
--        const empty_title = std.mem.trim(u8, app.title.items, " ").len == 0;
--        const save_pressed = try w.button(f, @src(), l.rect(save), "Save", .{ .kind = .primary, .disabled = empty_title });
--        if (try w.iconButton(f, @src(), l.rect(close), zui.icons.lucide.x, "Close", .{ .variant = .flat })) {
+-        // Save waits for a title.
+-        const save_pressed = try w.button(f, @src(), hl.rect(save), "Save", .{ .kind = .primary, .disabled = !app.canSave() });
 +        const save_pressed = try w.button(f, @src(), hl.rect(save), "Save", .{ .kind = .primary });
-+        if (try w.iconButton(f, @src(), hl.rect(close), zui.icons.lucide.x, "Close", .{ .variant = .flat })) {
+         if (try w.iconButton(f, @src(), hl.rect(close), zui.icons.lucide.x, "Close", .{ .variant = .flat })) {
              app.editing = .none;
              return;
-         }
--        try w.label(f, l.rect(title_label), "Title", .{});
--        const typed = try w.textInput(f, @src(), l.rect(title), app.gpa, &app.title, .{ .label = "Title", .max_len = 120, .placeholder = "What needs doing?" });
--        if (app.focus_title) {
--            f.focus(typed.id);
--            app.focus_title = false;
-+
-+        const sid = f.id(@src(), 0);
-+        const sc = try f.state(zui.Scroll, sid);
-+        const bar = @round(8 * s);
-+        const bounds: zui.Scroll.Bounds = .{ .hit = view, .view = view, .content_w = view.w, .content_h = content_h, .step = 3 * h, .bar = bar };
-+        try sc.update(f, sid, bounds);
-+        const dy: f32 = view.y - @as(f32, @floatCast(sc.y));
-+        const at = struct {
-+            fn at(lay: *const L.Layout, n: L.Node, by: f32) Rect {
-+                const r = lay.rect(n);
-+                return .{ .x = r.x, .y = r.y + by, .w = r.w, .h = r.h };
-+            }
-+        }.at;
-+        const regions = if (f.input) |inp| inp.next.items.len else 0;
-+        try sc.begin(f, view);
-+        try w.label(f, at(&l, details, dy), "Details", .{ .role = .caption, .weight = .semibold });
-+        {
+@@ -601,19 +647,34 @@ pub const App = struct {
+         try sc.begin(f, view);
+         try w.label(f, at(&l, details, dy), "Details", .{ .role = .caption, .weight = .semibold });
+         {
+-            const fld = try w.beginField(f, @src(), at(&l, title, dy), "Title", .{});
+-            const typed = try w.textInput(f, @src(), fld.control, app.gpa, &draft.title, .{ .max_len = 120, .placeholder = "What needs doing?" });
+-            try fld.end();
 +            const fld = try form.field(f, "title", .{}, at(&l, title, dy), "Title", .{});
 +            const typed = try w.textInput(f, @src(), fld.control, form.gpa, fld.value, .{ .max_len = 120 * max_utf8, .placeholder = "What needs doing?" });
 +            try form.endField(f, fld);
-+            if (app.focus_title) {
-+                f.focus(typed.id);
-+                app.focus_title = false;
-+            }
-+        }
-+        {
+             if (app.focus_title) {
+                 f.focus(typed.id);
+                 app.focus_title = false;
+             }
+         }
+         {
+-            const fld = try w.beginField(f, @src(), at(&l, status, dy), "Status", .{});
+-            var k: usize = @backingInt(draft.status);
+-            if (try w.dropdown(f, @src(), fld.control, &status_names, &k, .{ .label = "Status" })) draft.status = @fromBackingInt(@intCast(k));
+-            try fld.end();
 +            const fld = try form.field(f, "description", .{}, at(&l, desc, dy), "Description", .{});
 +            _ = try w.textArea(f, @src(), fld.control, form.gpa, fld.value, .{ .label = "Description", .max_len = max_description * max_utf8, .placeholder = "Steps, links, what done looks like…" });
 +            try form.endField(f, fld);
 +        }
 +        // A line between the issue and its planning.
 +        const pl = at(&l, planning, dy);
-+        try f.add(.{ .rect = .{ .rect = .{ .x = pl.x, .y = pl.y - @round(gap / 2), .w = rect.w - 2 * pad, .h = @max(1, @round(s)) }, .color = c.border.fade(0.5) } });
++        try f.draw(.{ .rect = .{ .bounds = .{ .x = pl.x, .y = pl.y - @round(gap / 2), .w = rect.w - 2 * pad, .h = @max(1, @round(s)) }, .color = c.border.fade(0.5) } });
 +        try w.label(f, pl, "Planning", .{ .role = .caption, .weight = .semibold });
 +        {
 +            const fld = try form.field(f, "status", .{}, at(&l, status, dy), "Status", .{});
 +            var k: usize = @backingInt(fld.value.*);
 +            if (try w.dropdown(f, @src(), fld.control, &status_names, &k, .{ .label = "Status" })) fld.value.* = @fromBackingInt(@intCast(k));
 +            try form.endField(f, fld);
-         }
--        try w.label(f, l.rect(status_label), "Status", .{});
--        var k: usize = @backingInt(app.status);
--        if (try w.dropdown(f, @src(), l.rect(status), &status_names, &k, .{ .label = "Status" })) app.status = @fromBackingInt(@intCast(k));
++        }
 +        {
 +            const fld = try form.field(f, "priority", .{}, at(&l, priority, dy), "Priority", .{});
 +            var k: usize = @backingInt(fld.value.*);
 +            if (try w.dropdown(f, @src(), fld.control, &priority_names, &k, .{ .label = "Priority" })) fld.value.* = @fromBackingInt(@intCast(k));
 +            try form.endField(f, fld);
-+        }
-+        try sc.end(f);
-+        // What's scrolled out takes no pointer (input isn't clipped with
-+        // drawing); a field the focus comes to is scrolled into view.
-+        if (f.input) |inp| for (inp.next.items[@min(regions, inp.next.items.len)..]) |*r| {
-+            if (r.id == inp.focused) {
-+                const up: f64 = r.rect.y - view.y;
-+                const below: f64 = r.rect.y + r.rect.h - (view.y + view.h);
-+                const y = if (up < 0) sc.y + up else if (below > 0) sc.y + @min(below, up) else sc.y;
-+                if (y != sc.y) {
-+                    sc.y = std.math.clamp(y, 0, @max(0, content_h - view.h));
-+                    f.redraw = true;
-+                }
-+            }
-+            const x0 = @max(r.rect.x, view.x);
-+            const y0 = @max(r.rect.y, view.y);
-+            r.rect = .{ .x = x0, .y = y0, .w = @max(0, @min(r.rect.x + r.rect.w, view.x + view.w) - x0), .h = @max(0, @min(r.rect.y + r.rect.h, view.y + view.h) - y0) };
-+        };
-+        try sc.bars(f, sid, bounds, f.theme.scrollbar());
+         }
+         try sc.end(f);
+         // What's scrolled out takes no pointer (input isn't clipped with
+@@ -636,18 +697,18 @@ pub const App = struct {
          // Saved once its fields have taken this frame's input.
--        if ((save_pressed or save_now) and !empty_title) try app.saveIssue();
-+        if (save_pressed or save_now) try app.saveIssue(f);
+         if (save_pressed or save_now) try app.saveIssue(f);
      }
--    /// Saves the issue being edited.
--    fn saveIssue(app: *App) !void {
-+    /// Checks the form and, when it passes, saves the issue.
+-    /// Whether the draft can be saved: it has a title.
+-    fn canSave(app: *const App) bool {
+-        return std.mem.trim(u8, app.draft.title.items, " ").len > 0;
+-    }
+-
+-    /// Saves the issue (its title trimmed): a step of the history.
+-    fn saveIssue(app: *App, _: *zui.Ui.Frame) !void {
+-        const v = &app.draft;
++    /// Checks the form and, when it passes, saves the issue: a step of
++    /// the history.
 +    fn saveIssue(app: *App, f: *zui.Ui.Frame) !void {
 +        const form = &app.draft;
 +        const v = &form.values;
 +        // Checked as it will be stored: the title trimmed.
-+        const t = std.mem.trim(u8, v.title.items, " ");
-+        std.mem.copyForwards(u8, v.title.items, t);
-+        v.title.items.len = t.len;
+         const t = std.mem.trim(u8, v.title.items, " ");
+-        if (t.len == 0) return;
+         std.mem.copyForwards(u8, v.title.items, t);
+         v.title.items.len = t.len;
 +        // Every rule and check; the first field to fix gets the focus.
 +        if (!try form.submit(f)) return;
 +        defer form.finish();
-         const number = switch (app.editing) {
-             .issue => |n| n,
-             else => app.store.next_number,
-         };
-         try app.store.put(.{
+         const next = app.issues.next_number;
+         const old: ?*const Issue = switch (app.editing) {
+             .issue => |n| &app.list()[app.find(n) orelse return],
+@@ -657,7 +718,9 @@ pub const App = struct {
+         try app.record(try changeOf(app.gpa, number, old, .{
              .number = number,
--            .title = std.mem.trim(u8, app.title.items, " "),
--            .status = app.status,
-+            .title = v.title.items,
-+            .description = v.description.items,
-+            .status = v.status,
+             .title = v.title,
++            .description = v.description,
+             .status = v.status,
 +            .priority = v.priority,
-         });
-         if (app.editing == .new) app.store.next_number += 1;
+         }, next, if (old == null) next + 1 else next));
          // Saved: the drawer closes, the toast says so.
-@@ -438,7 +559,7 @@ pub fn main(init: std.process.Init) !void {
- 
-     var ui = zui.Ui.init(gpa);
-     defer ui.deinit();
--    var app: App = .init(gpa);
-+    var app = try App.init(gpa);
-     defer app.deinit();
- 
-     var sans: zui.fonts.Sans = undefined;
-@@ -476,7 +597,7 @@ const Harness = struct {
-         errdefer testing.allocator.destroy(h);
-         h.* = .{ .ui = zui.Ui.init(testing.allocator) };
-         try h.sans.init(&h.ui);
--        h.app = .init(testing.allocator);
-+        h.app = try .init(testing.allocator);
-         return h;
-     }
- 
-@@ -541,18 +662,19 @@ const Harness = struct {
-         return true;
+         app.editing = .none;
+@@ -721,6 +784,7 @@ pub fn main(init: std.process.Init) !void {
+ const testing = std.testing;
+ const Headless = zui.headless.Window;
+ const Finder = zui.testing.Finder;
++
+ const Harness = struct {
+     ui: zui.Ui,
+     sans: zui.fonts.Sans = undefined,
+@@ -815,18 +879,18 @@ const Harness = struct {
      }
  };
--test "an issue is saved and numbered" {
-+
-+test "an issue is checked, saved and numbered" {
+ 
+-test "tasks: an issue is saved and numbered by the key" {
++test "tasks: an issue is checked, saved and numbered by the key" {
      const h = try Harness.create();
      defer h.destroy();
      try h.run();
      try testing.expect(h.has(.{ .role = .label, .label_contains = "No issues yet" }));
  
--    // Ctrl+N: a new issue's form; with no title, nothing to save.
+-    // Ctrl+N: a new issue's form; Save waits for a title.
 +    // Ctrl+N: a new issue's form; Save with no title says so.
      try h.press(.n, .{ .ctrl = true });
      try testing.expect(h.app.editing == .new);
--    try testing.expect(h.has(.{ .role = .button, .label = "Save", .state = .{ .disabled = true } }));
+-    try testing.expect((try h.one(.{ .role = .button, .label = "Save" })).state.disabled);
 -    try h.press(.s, .{ .ctrl = true });
 +    try h.click(.{ .role = .button, .label = "Save" });
-     try testing.expectEqual(0, h.app.store.issues.items.len);
+     try testing.expectEqual(0, h.app.list().len);
 +    try testing.expect(h.has(.{ .role = .alert, .label_contains = "required" }));
  
      try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
      try h.press(.s, .{ .ctrl = true });
-@@ -581,8 +703,7 @@ fn twoIssues(h: *Harness) !void {
-     try h.press(.s, .{ .ctrl = true });
-     try testing.expectEqual(2, h.app.store.issues.items.len);
+@@ -854,8 +918,7 @@ fn twoIssues(h: *Harness) !void {
+ fn issue(h: *Harness, number: u32) ?*Issue {
+     return &h.app.list()[h.app.find(number) orelse return null];
  }
 -
--test "an issue edited keeps its number" {
-+test "a title too short is refused; an issue edited keeps its number" {
+-test "tasks: an issue edited keeps its number" {
++test "tasks: a title too short is refused; an issue edited keeps its number" {
      const h = try Harness.create();
      defer h.destroy();
      try twoIssues(h);
-@@ -595,8 +716,12 @@ test "an issue edited keeps its number" {
-         defer audit.deinit();
-         try audit.expectAccessible(.{});
-     }
+@@ -865,6 +928,12 @@ test "tasks: an issue edited keeps its number" {
+     // The row clicked is selected and focused: its text still reads.
+     // The second save's toast stays left of the drawer (`toastsIn`).
+     try h.audit();
 +    try h.fill(.{ .role = .text_input, .label = "Title" }, "ab");
 +    try h.press(.s, .{ .ctrl = true });
 +    try testing.expect(h.has(.{ .role = .alert, .label = "At least 3 characters." }));
-+    try testing.expectEqualStrings("Write the tutorial", h.app.store.issues.items[0].title);
-     {
--        // The drawer open: still accessible.
-+        // The drawer open, an error showing: still accessible.
-         var audit = try zui.testing.audit(testing.allocator, .fromUi(&h.ui, h.w.?.bitmap()));
-         defer audit.deinit();
-         try audit.expectAccessible(.{});
-@@ -636,7 +761,7 @@ test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
-     try testing.expectEqual(1, h.app.store.issues.items.len);
-     try testing.expectEqualStrings("Write the tutorial", h.app.store.issues.items[0].title);
++    try testing.expectEqualStrings("Write the tutorial", issue(h, 1).?.title.items);
++    // The drawer open, an error showing: still accessible.
++    try h.audit();
+ 
+     // Edited, it keeps its number.
+     try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the whole tutorial");
+@@ -873,6 +942,7 @@ test "tasks: an issue edited keeps its number" {
+     try testing.expectEqualStrings("Write the whole tutorial", it.title.items);
+     try testing.expectEqual(2, h.app.list().len);
+ }
++
+ test "tasks: a deleted issue comes back with Undo" {
+     const h = try Harness.create();
+     defer h.destroy();
+@@ -920,17 +990,49 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
+     try testing.expectEqual(1, h.app.list().len);
+     try testing.expectEqualStrings("Write the tutorial", h.app.list()[0].title.items);
      try testing.expect(h.app.editing == .new);
--    try testing.expectEqual(0, h.app.title.items.len);
+-    try testing.expectEqual(0, h.app.draft.title.items.len);
 +    try testing.expectEqual(0, h.app.draft.values.title.items.len);
- }
- 
- test "every field of the form is in reach at 800 by 600" {
-@@ -647,14 +772,43 @@ test "every field of the form is in reach at 800 by 600" {
-     try h.press(.n, .{ .ctrl = true });
-     // Below the drawer's fold: the focus (Tab, a screen reader) brings
-     // it into view.
--    zui.testing.focus(&h.ui, try h.one(.{ .role = .combobox, .label = "Status" }));
++}
++
++test "tasks: every field of the form is in reach at 800 by 420" {
++    const h = try Harness.create();
++    defer h.destroy();
++    h.size = .{ 800, 420 };
++    try h.run();
++    try h.press(.n, .{ .ctrl = true });
++    // Below the drawer's fold: the focus (Tab, a screen reader) brings
++    // it into view.
 +    zui.testing.focus(&h.ui, try h.one(.{ .role = .combobox, .label = "Priority" }));
-     _ = try h.window();
-     try h.run();
--    const last = try h.one(.{ .role = .combobox, .label = "Status" });
-+    const last = try h.one(.{ .role = .combobox, .label = "Priority" });
-     try testing.expect(!last.state.clipped);
-     try testing.expect(last.bounds.y + last.bounds.h <= 600);
- }
- 
-+test "a title past its limit in characters is refused, not cut" {
++    _ = try h.window();
++    try h.run();
++    const priority = try h.one(.{ .role = .combobox, .label = "Priority" });
++    try testing.expect(!priority.state.clipped);
++    try testing.expect(priority.bounds.y + priority.bounds.h <= 420);
++}
++
++test "tasks: a title past its limit in characters is refused, not cut" {
 +    const h = try Harness.create();
 +    defer h.destroy();
 +    try h.run();
@@ -453,76 +430,21 @@ diff --git src/main.zig src/main.zig
 +    try h.fill(.{ .role = .text_input, .label = "Title" }, long);
 +    try testing.expectEqualStrings(long, h.app.draft.values.title.items);
 +    try h.press(.s, .{ .ctrl = true });
-+    try testing.expectEqual(0, h.app.store.issues.items.len);
++    try testing.expectEqual(0, h.app.list().len);
 +    try testing.expect(h.has(.{ .role = .alert, .label = "At most 120 characters." }));
-+}
-+
-+test "a title is checked as it will be saved, spaces trimmed" {
-+    const h = try Harness.create();
-+    defer h.destroy();
-+    try h.run();
-+    try h.press(.n, .{ .ctrl = true });
-+    try h.fill(.{ .role = .text_input, .label = "Title" }, " ab ");
-+    try h.press(.s, .{ .ctrl = true });
-+    try testing.expectEqual(0, h.app.store.issues.items.len);
-+    try testing.expect(h.has(.{ .role = .alert, .label = "At least 3 characters." }));
-+    try h.fill(.{ .role = .text_input, .label = "Title" }, " abc ");
-+    try h.press(.s, .{ .ctrl = true });
-+    try testing.expectEqualStrings("abc", h.app.store.issues.items[0].title);
-+}
-+
- test "only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {
+ }
+ 
+-test "tasks: a title is saved trimmed, spaces alone none" {
++test "tasks: a title is checked as it will be saved, spaces trimmed" {
      const h = try Harness.create();
      defer h.destroy();
-diff --git src/store.zig src/store.zig
---- src/store.zig
-+++ src/store.zig
-@@ -2,8 +2,14 @@
- 
- const std = @import("std");
- 
-+/// A description's limit, in characters: room for notes, steps and
-+/// links.
-+pub const max_description = 10_000;
-+
- pub const Status = enum { todo, in_progress, done };
- pub const status_names = [_][]const u8{ "To do", "In progress", "Done" };
-+pub const Priority = enum { low, medium, high };
-+pub const priority_names = [_][]const u8{ "Low", "Medium", "High" };
- 
- // ---------------------------------------------------------------------
- // The data: issues, and the file they're kept in.
-@@ -12,7 +18,9 @@ pub const status_names = [_][]const u8{ "To do", "In progress", "Done" };
- pub const Issue = struct {
-     number: u32,
-     title: []const u8,
-+    description: []const u8 = "",
-     status: Status = .todo,
-+    priority: Priority = .medium,
- };
- 
- /// The issues, each one's text owned (allocated with `gpa`).
-@@ -28,12 +36,15 @@ pub const Store = struct {
- 
-     pub fn free(gpa: std.mem.Allocator, it: *Issue) void {
-         gpa.free(it.title);
-+        gpa.free(it.description);
-     }
- 
-     /// `it` with its text copied into `gpa`.
-     pub fn dupe(gpa: std.mem.Allocator, it: Issue) !Issue {
-         var out = it;
-         out.title = try gpa.dupe(u8, it.title);
-+        errdefer gpa.free(out.title);
-+        out.description = try gpa.dupe(u8, it.description);
-         return out;
-     }
- 
-@@ -42,6 +53,7 @@ pub const Store = struct {
-         for (s.issues.items, 0..) |it, k| if (it.number == number) return k;
-         return null;
-     }
-+
-     /// Puts `it` in (its text copied), replacing the issue of its number.
-     pub fn put(s: *Store, it: Issue) !void {
-         const copy = try dupe(s.gpa, it);
+     try h.run();
+     try h.press(.n, .{ .ctrl = true });
+-    try h.fill(.{ .role = .text_input, .label = "Title" }, "   ");
++    try h.fill(.{ .role = .text_input, .label = "Title" }, " ab ");
+     try h.press(.s, .{ .ctrl = true });
+     try testing.expectEqual(0, h.app.list().len);
++    try testing.expect(h.has(.{ .role = .alert, .label = "At least 3 characters." }));
+     try h.fill(.{ .role = .text_input, .label = "Title" }, " abc ");
+     try h.press(.s, .{ .ctrl = true });
+     try testing.expectEqualStrings("abc", h.app.list()[0].title.items);

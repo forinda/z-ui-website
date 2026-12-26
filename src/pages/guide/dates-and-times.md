@@ -515,6 +515,66 @@ const here: T.ZonedDateTime = .{ .instant = now, .zone = &paris }; // borrows th
 here.local();               // the wall clock: a PlainDateTime
 ```
 
+### Zones by name
+
+`Zone.load` reads a zone by its tz name from `$TZDIR` (when the environment given has it), else
+`/usr/share/zoneinfo` ([#1005](https://github.com/forinda/z-ui/issues/1005)). The name is untrusted: an empty one,
+an absolute path, `..`, a NUL or more than 255 bytes is `error.NotFound`, as is anything that isn't a regular TZif
+file. Linux only for now; elsewhere every name is `NotFound`.
+
+```zig
+var nairobi = try T.Zone.load(gpa, "Africa/Nairobi", .{ .env = init.environ_map });
+defer nairobi.deinit(gpa);
+```
+
+### The list of zones
+
+`zui.time.zones` reads the tz database's `zone1970.tab`: each zone in use since 1970 with its countries (ISO 3166
+codes), the place it's named after and a comment. A world clock picks cities from it:
+
+```zig
+var list = try T.zones.load(gpa, .{ .env = init.environ_map }); // $TZDIR/zone1970.tab, else /usr/share/zoneinfo's
+defer list.deinit(gpa);
+for (list.places) |place| {
+    if (place.inCountry("KE")) std.debug.print("{s} {d:.2} {d:.2}\n", .{ place.name, place.latitude, place.longitude });
+}
+const paris = list.find("Europe/Paris").?; // .codes "FR,MC", .latitude 48.8667, .longitude 2.3333
+```
+
+The file is untrusted. `load` and `parse` read at most 1 MiB and keep at most 4,096 places (the rest counted in
+`skipped`); a line that doesn't read (codes that aren't two capitals, a coordinate past ±90° or ±180° or with
+minutes past 59, a name with `..` or `//`, a comment that isn't UTF-8 or holds controls) is left out and counted
+there too. `zones.iterate(bytes)` walks text the app already has, with nothing copied, and counts only the lines
+that don't read: its size and how many places it takes are the caller's to bound. The file is read when `load` is
+called; a tzdata update meanwhile needs another `load`.
+
+### Sunrise and sunset
+
+`zui.time.sun.day(date, latitude, longitude, &zone)` gives a place's solar noon, sunrise and sunset, and civil,
+nautical and astronomical dawn and dusk (the sun 6°, 12° and 18° under the horizon), by NOAA's solar calculator's
+equations. The zone picks which day: the one whose solar noon is nearest that date's noon on the zone's wall clock,
+so a place by the date line gets its own date's sun.
+
+```zig
+const date: T.PlainDate = .{ .year = 2026, .month = 12, .day = 9 };
+const sun = try T.sun.day(date, -1.283, 36.817, &nairobi);
+switch (sun.sunrise) {
+    .at => |instant| {
+        const local: T.ZonedDateTime = .{ .instant = instant, .zone = &nairobi };
+        std.debug.print("sunrise {f}\n", .{local});
+    },
+    .always_above => {}, // midnight sun: the sun doesn't set today
+    .always_below => {}, // polar night: it doesn't rise
+}
+const light = sun.daylightSeconds(); // a whole day of midnight sun, none of polar night
+```
+
+Each event is an `Instant`, so any zone shows it. Where the sun never crosses an event's altitude that day, the
+event says which side it stayed on, never a made-up time. Accuracy is NOAA's, about a minute between ±72° latitude
+(checked against timeanddate.com's 2026 tables for Nairobi, Tromsø's polar night and midnight sun, Kiritimati,
+London and Sydney); refraction is the standard atmosphere's, not the day's weather or the place's height. A
+latitude past ±90°, a longitude past ±180° or a value that isn't a number is `error.InvalidPlace`.
+
 ### Gaps and overlaps
 
 When clocks go forward, an hour of wall time never happens; when they go back, an hour happens twice. In Paris on
@@ -771,8 +831,8 @@ nanoseconds. Its `hour12` is null by default: the desktop's clock, else the lang
   timedated doesn't announce is seen up to 5 minutes late (the frame clock's minutes: not while asleep).
   Connecting to the system bus may hold the first frame back up to half a second when the bus is slow; after that
   nothing waits on it. The zone isn't followed in a headless window or when `TZ` is set, nor a clock set while no
-  frame waits on `redrawAt` (the next frame sees the new time, but not `zone_changed`). There is no list of zone names: an app reads the file it
-  wants.
+  frame waits on `redrawAt` (the next frame sees the new time, but not `zone_changed`). Zones by name and the list of zones are read from the
+  system's tz database, on Linux only.
 - **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; no rounding in `until`; a wall time with two transitions within two days of it sees
   only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,
   which RFC 9557 text can't read back; leap seconds ignored. Windows and macOS zones come with those systems
