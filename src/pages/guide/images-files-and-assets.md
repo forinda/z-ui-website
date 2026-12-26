@@ -211,7 +211,7 @@ To show one kind yourself, use `picture`, `imageView` or `pdfView` with the same
 | Netpbm | PBM, PGM, PPM and PAM, plain and binary, up to 16 bits | Images past the first in a file |
 | TGA | True color, color-mapped and gray, run-length or not, alpha; without its footer, known by its `.tga` name | Interleaved rows |
 | XPM, XBM | XPM 3 with X11's color names, XBM and X10 bitmaps | |
-| PSD, PSB | The merged image Photoshop keeps: bitmap, gray, indexed, RGB and CMYK at 8 and 16 bits, gray and RGB floats at 32; raw or PackBits; transparency; color profiles | Layers; files saved without "Maximize Compatibility" (no merged image); ZIP, Lab, multichannel, duotone |
+| PSD, PSB | The merged image Photoshop keeps: bitmap at 1 bit, indexed at 8, gray, RGB and CMYK at 8 and 16, gray and RGB floats at 32; raw or PackBits; transparency; color profiles | Layers; files saved without "Maximize Compatibility" (no merged image); ZIP, Lab, multichannel, duotone |
 | DDS | The top mip of a texture, a cube map's first face: uncompressed by masks, BC1 to BC5, BC6H (high dynamic range), BC7, their DX10 formats | Volumes, arrays, palettes, float and 16-bit-per-channel uncompressed formats |
 | OpenEXR | Scanline and tiled files; half, float and uint channels (R, G, B or Y, A); none, RLE, ZIPS, ZIP, PIZ, PXR24; the data window in the display window | Multipart and deep files, B44 and DWA, subsampled channels, mipmap levels past the first |
 | Radiance HDR | RGBE and XYZE, run-length and flat scanlines, every orientation, exposure | Primaries and color correction lines |
