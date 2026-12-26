@@ -135,7 +135,7 @@ diff --git src/main.zig src/main.zig
  /// The app's mark: a checklist on an accent tile.
  fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
      const c = f.theme.colors;
-@@ -27,53 +131,284 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
+@@ -27,53 +131,292 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
      try zui.widgets.icon(f, .{ .x = rect.x + inset, .y = rect.y + inset, .w = rect.w - 2 * inset, .h = rect.h - 2 * inset }, zui.icons.lucide.list_checks, .{ .color = c.on_accent, .size = rect.w - 2 * inset });
  }
  
@@ -162,6 +162,8 @@ diff --git src/main.zig src/main.zig
 +    undo_failed: bool = false,
 +    /// Which of the two failed: the warning says to try it again.
 +    failed_op: zui.Ui.EditOp = .undo,
++    /// The issue the history's last apply or revert set (null: none).
++    touched: ?u32 = null,
 +
 +    draft: Draft = .{},
 +    /// The issue being edited: none, a new one, or one by its number.
@@ -224,6 +226,7 @@ diff --git src/main.zig src/main.zig
 +    /// Puts a copy of `it` as issue `number`, or takes it out (null), and
 +    /// sets the next number: all or nothing (`History`'s rule).
 +    fn setIssue(app: *App, number: u32, it: ?*const Issue, next: u32) !void {
++        app.touched = number;
 +        const list_ = &app.issues.issues;
 +        const gpa = app.issues_gpa;
 +        const at = app.find(number);
@@ -256,6 +259,7 @@ diff --git src/main.zig src/main.zig
 +    /// couldn't (no memory) says so and offers Undo again.
 +    fn edit(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp) !void {
 +        app.toasts.dismiss(app.undo_toast);
++        app.touched = null;
 +        try app.edited(f, op, app.history.edit(f, app, op));
 +    }
 +
@@ -263,17 +267,21 @@ diff --git src/main.zig src/main.zig
 +    /// keys last frame.
 +    fn undoFromToast(app: *App, f: *zui.Ui.Frame) !void {
 +        app.toasts.dismiss(app.undo_toast);
++        app.touched = null;
 +        try app.edited(f, .undo, app.history.undo(app));
 +    }
 +
 +    /// After an undo or redo: true when the issues' history did it.
-+    fn edited(app: *App, _: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
++    fn edited(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
 +        if (result) |here| {
 +            app.undo_failed = false;
 +            if (here) switch (app.editing) {
 +                // The issue in the drawer undone away: nothing left to edit.
 +                .issue => |n| if (app.find(n) == null) {
 +                    app.editing = .none;
++                } else if (app.touched == n) {
++                    // Its draft as the issue now is.
++                    try app.openIssue(f, n);
 +                },
 +                else => {},
 +            };
@@ -430,7 +438,7 @@ diff --git src/main.zig src/main.zig
          const w = zui.widgets;
          const L = zui.layout;
          const c = f.theme.colors;
-@@ -87,80 +422,560 @@ pub const App = struct {
+@@ -87,80 +430,560 @@ pub const App = struct {
          const brand = try l.node(col, .{ .width = .grow, .gap = @round(f.theme.spacing.md * s), .cross_align = .center });
          const mark = try l.node(brand, .{ .width = .fixed(@round(32 * s)), .height = .fixed(@round(32 * s)) });
          const app_name = try l.node(brand, .{ .content = try w.labelContent(f, "Tasks", .{ .role = .heading }) });

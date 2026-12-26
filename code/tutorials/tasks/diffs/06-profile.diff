@@ -108,15 +108,15 @@ diff --git src/main.zig src/main.zig
      history: History,
      /// The frame clock, for the files' saves (`Persisted.changed`).
      now_ms: i64 = 0,
-@@ -215,6 +249,7 @@ pub const App = struct {
-     /// Which of the two failed: the warning says to try it again.
-     failed_op: zui.Ui.EditOp = .undo,
+@@ -217,6 +251,7 @@ pub const App = struct {
+     /// The issue the history's last apply or revert set (null: none).
+     touched: ?u32 = null,
  
 +    profile: P,
      draft: D,
      /// The issue being edited: none, a new one, or one by its number.
      editing: union(enum) { none, new, issue: u32 } = .none,
-@@ -238,20 +273,28 @@ pub const App = struct {
+@@ -240,20 +275,28 @@ pub const App = struct {
      undo_toast: u32 = 0,
      /// The styles file followed live, when it is.
      look: ?*zui.LiveStyles = null,
@@ -147,7 +147,7 @@ diff --git src/main.zig src/main.zig
              .draft = draft,
          };
      }
-@@ -284,13 +327,16 @@ pub const App = struct {
+@@ -289,13 +332,16 @@ pub const App = struct {
      /// Draws with `ui`: its states wake it, its loop saves the files.
      pub fn attach(app: *App, ui: *zui.Ui) !void {
          try app.issues.attach(ui);
@@ -164,7 +164,7 @@ diff --git src/main.zig src/main.zig
      }
  
      /// The issues.
-@@ -304,10 +350,15 @@ pub const App = struct {
+@@ -309,10 +355,15 @@ pub const App = struct {
          return null;
      }
  
@@ -183,7 +183,7 @@ diff --git src/main.zig src/main.zig
      /// Puts a copy of `it` as issue `number`, or takes it out (null), and
      /// sets the next number: all or nothing (`History`'s rule).
      fn setIssue(app: *App, number: u32, it: ?*const Issue, next: u32) !void {
-@@ -374,6 +425,7 @@ pub const App = struct {
+@@ -382,6 +433,7 @@ pub const App = struct {
              if (op == .undo) app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
          }
      }
@@ -191,7 +191,7 @@ diff --git src/main.zig src/main.zig
      /// The bar's warning: a file's that didn't read, a save that failed,
      /// an undo that couldn't; null for none.
      pub fn problemText(app: *const App, buf: []u8) ?[]const u8 {
-@@ -382,7 +434,9 @@ pub const App = struct {
+@@ -390,7 +442,9 @@ pub const App = struct {
          else
              "The issue couldn't be put back. Try Undo again.";
          if (app.issues.save_error != null) return "The issues couldn't be saved. They're kept, and saved again at the next change.";
@@ -202,7 +202,7 @@ diff --git src/main.zig src/main.zig
      }
  
      fn fileProblem(buf: []u8, what: []const u8, name: []const u8, problem: anytype) ?[]const u8 {
-@@ -394,11 +448,12 @@ pub const App = struct {
+@@ -402,11 +456,12 @@ pub const App = struct {
      }
  
      const Ui = zui.builder.Ui(App);
@@ -216,7 +216,7 @@ diff --git src/main.zig src/main.zig
          }
      }
  
-@@ -412,7 +467,7 @@ pub const App = struct {
+@@ -420,7 +475,7 @@ pub const App = struct {
          // Heard before the form is built: the field the focus leaves
          // takes its text (a date typed) before the issue is saved.
          app.save_now = false;
@@ -225,7 +225,7 @@ diff --git src/main.zig src/main.zig
              const undo = app.history.actions(f);
              const actions = [_]zui.Action{
                  .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
-@@ -445,7 +500,7 @@ pub const App = struct {
+@@ -453,7 +508,7 @@ pub const App = struct {
          // Clear of an open drawer, its buttons with it.
          var area = f.client;
          if (app.drawer_at) |d| area.w = @max(0, d.x - area.x);
@@ -234,7 +234,7 @@ diff --git src/main.zig src/main.zig
          if (app.look) |l| try l.show(f);
      }
  
-@@ -461,6 +516,10 @@ pub const App = struct {
+@@ -469,6 +524,10 @@ pub const App = struct {
              ui.infoBar(ui.fmt("{s}", .{t}), .problem_shown).set(.severity, .warning).set(.width, .grow).node()
          else
              ui.column().node();
@@ -245,7 +245,7 @@ diff --git src/main.zig src/main.zig
  
          const counts = app.countsOf();
          // The issue's form slides in from the right while one is edited.
-@@ -513,7 +572,40 @@ pub const App = struct {
+@@ -521,7 +580,40 @@ pub const App = struct {
          }
      };
  
@@ -287,7 +287,7 @@ diff --git src/main.zig src/main.zig
      fn sidebar(app: *App, f: *zui.Ui.Frame, rect: Rect, open: usize) !void {
          const w = zui.widgets;
          const L = zui.layout;
-@@ -523,12 +615,20 @@ pub const App = struct {
+@@ -531,12 +623,20 @@ pub const App = struct {
          try f.draw(.{ .rect = .{ .bounds = rect, .color = c.surface } });
          try f.draw(.{ .rect = .{ .bounds = .{ .x = rect.x + rect.w - @max(1, @round(s)), .y = rect.y, .w = @max(1, @round(s)), .h = rect.h }, .color = c.border.fade(0.5) } });
  
@@ -308,7 +308,7 @@ diff --git src/main.zig src/main.zig
          l.solve(rect);
  
          try logo(f, l.rect(mark));
-@@ -547,6 +647,43 @@ pub const App = struct {
+@@ -555,6 +655,43 @@ pub const App = struct {
              if (row.index == 0) try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, try std.fmt.allocPrint(f.arena, "{d}", .{open}), .{ .role = .caption, .@"align" = .end });
          }
          _ = try nav_list.end();
@@ -352,7 +352,7 @@ diff --git src/main.zig src/main.zig
      }
  
      // -- The issues. ----------------------------------------------------
-@@ -897,7 +1034,7 @@ pub fn main(init: std.process.Init) !void {
+@@ -906,7 +1043,7 @@ pub fn main(init: std.process.Init) !void {
  
      var dirs = try zui.paths.dirs(gpa, init.environ_map, app_id);
      defer dirs.deinit(gpa);
@@ -361,7 +361,7 @@ diff --git src/main.zig src/main.zig
      defer app.deinit();
      var look: zui.LiveStyles = try .init(gpa, styles_path);
      defer look.deinit();
-@@ -921,9 +1058,16 @@ const testing = std.testing;
+@@ -930,9 +1067,16 @@ const testing = std.testing;
  const Headless = zui.headless.Window;
  const Finder = zui.testing.Finder;
  
@@ -378,7 +378,7 @@ diff --git src/main.zig src/main.zig
      data_len: usize = 0,
      ui: zui.Ui,
      sans: zui.fonts.Sans = undefined,
-@@ -938,21 +1082,23 @@ const Harness = struct {
+@@ -947,21 +1091,23 @@ const Harness = struct {
      /// 9 December 2026 at noon, UTC: the wall clock in every step.
      const noon: i96 = (@as(i96, 20796) * std.time.s_per_day + 12 * std.time.s_per_hour) * std.time.ns_per_s;
  
@@ -407,7 +407,7 @@ diff --git src/main.zig src/main.zig
          try h.app.attach(&h.ui);
          return h;
      }
-@@ -971,6 +1117,9 @@ const Harness = struct {
+@@ -980,6 +1126,9 @@ const Harness = struct {
          testing.allocator.destroy(h);
      }
  
@@ -417,7 +417,7 @@ diff --git src/main.zig src/main.zig
      fn dataDir(h: *const Harness) []const u8 {
          return h.data_dir[0..h.data_len];
      }
-@@ -981,6 +1130,12 @@ const Harness = struct {
+@@ -990,6 +1139,12 @@ const Harness = struct {
          return IssuesFile.load(testing.allocator, testing.io, h.dataDir(), issues_name, .{ .max_bytes = max_bytes });
      }
  
@@ -430,7 +430,7 @@ diff --git src/main.zig src/main.zig
      fn window(h: *Harness) !*Headless {
          if (h.w) |*w| w.close();
          h.w = try .open(testing.allocator, h.size[0], h.size[1], 1);
-@@ -1041,9 +1196,42 @@ const Harness = struct {
+@@ -1050,9 +1205,42 @@ const Harness = struct {
          try a.expectAccessible(.{});
      }
  };
@@ -474,7 +474,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try testing.expect(h.has(.{ .role = .label, .label_contains = "No issues yet" }));
-@@ -1081,9 +1269,10 @@ test "tasks: an issue is checked, saved, numbered by the key, and there at the n
+@@ -1090,9 +1278,10 @@ test "tasks: an issue is checked, saved, numbered by the key, and there at the n
      try testing.expectEqualStrings("Write the tutorial", again.value.issues.items[0].title.items);
      try testing.expectEqual(2, again.value.next_number);
  }
@@ -486,7 +486,7 @@ diff --git src/main.zig src/main.zig
          defer h.destroy();
          try h.run();
          try testing.expectEqual(0, h.app.list().len);
-@@ -1093,7 +1282,7 @@ test "tasks: a damaged issues file is kept aside and said so; two issues of one
+@@ -1102,7 +1291,7 @@ test "tasks: a damaged issues file is kept aside and said so; two issues of one
          try testing.expectEqualStrings("{ not json", kept);
      }
      const twice = "{\"version\":1,\"value\":{\"next_number\":2,\"issues\":[{\"number\":1,\"title\":\"x\"},{\"number\":1,\"title\":\"y\"}]}}";
@@ -495,7 +495,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try testing.expectEqual(1, h.app.list()[0].number);
      try testing.expectEqual(2, h.app.list()[1].number);
-@@ -1118,7 +1307,7 @@ fn issue(h: *Harness, number: u32) ?*Issue {
+@@ -1127,7 +1316,7 @@ fn issue(h: *Harness, number: u32) ?*Issue {
  }
  
  test "tasks: a title too short is refused; an issue edited keeps its number and when it was made" {
@@ -504,7 +504,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try twoIssues(h);
      const made = issue(h, 1).?.created;
-@@ -1147,7 +1336,7 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
+@@ -1156,7 +1345,7 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
  }
  
  test "tasks: a deleted issue comes back with Undo, and both are saved" {
@@ -513,7 +513,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try twoIssues(h);
      try h.click(.{ .role = .label, .label = "ZUI-1" });
-@@ -1168,7 +1357,7 @@ test "tasks: a deleted issue comes back with Undo, and both are saved" {
+@@ -1177,7 +1366,7 @@ test "tasks: a deleted issue comes back with Undo, and both are saved" {
  }
  
  test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z redoes them" {
@@ -522,7 +522,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try twoIssues(h);
      try h.click(.{ .role = .label, .label = "ZUI-1" });
-@@ -1187,8 +1376,20 @@ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z red
+@@ -1196,8 +1385,20 @@ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z red
      try testing.expectEqual(Status.done, issue(h, 2).?.status);
  }
  
@@ -544,7 +544,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      // A file where the data directory goes: nothing can be saved.
-@@ -1213,7 +1414,7 @@ test "tasks: a save that fails says so, keeps the issues, and the warning goes o
+@@ -1222,7 +1423,7 @@ test "tasks: a save that fails says so, keeps the issues, and the warning goes o
  }
  
  test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
@@ -553,7 +553,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1229,7 +1430,7 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
+@@ -1238,7 +1439,7 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
  }
  
  test "tasks: every field of the form is in reach at 800 by 540" {
@@ -562,7 +562,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      h.size = .{ 800, 540 };
      try h.run();
-@@ -1244,11 +1445,33 @@ test "tasks: every field of the form is in reach at 800 by 540" {
+@@ -1253,11 +1454,33 @@ test "tasks: every field of the form is in reach at 800 by 540" {
      try testing.expect(due.bounds.y + due.bounds.h <= 540);
  }
  
@@ -597,7 +597,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      const midnight: i96 = @as(i96, 20797) * std.time.s_per_day * std.time.ns_per_s;
-@@ -1258,7 +1481,7 @@ test "tasks: a card due tomorrow turns late at midnight" {
+@@ -1267,7 +1490,7 @@ test "tasks: a card due tomorrow turns late at midnight" {
  test "tasks: an issue made late in the evening keeps its day when edited" {
      // Off Linux the local zone is UTC, whatever TZ says.
      if (builtin.os.tag != .linux) return error.SkipZigTest;
@@ -606,7 +606,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      var env: std.process.Environ.Map = .init(testing.allocator);
      defer env.deinit();
-@@ -1280,7 +1503,7 @@ test "tasks: an issue made late in the evening keeps its day when edited" {
+@@ -1289,7 +1512,7 @@ test "tasks: an issue made late in the evening keeps its day when edited" {
  }
  
  test "tasks: a title past its limit in characters is refused, not cut" {
@@ -615,7 +615,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1295,7 +1518,7 @@ test "tasks: a title past its limit in characters is refused, not cut" {
+@@ -1304,7 +1527,7 @@ test "tasks: a title past its limit in characters is refused, not cut" {
  }
  
  test "tasks: Ctrl+S takes the date typed, or refuses it, without Enter" {
@@ -624,7 +624,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1310,7 +1533,7 @@ test "tasks: Ctrl+S takes the date typed, or refuses it, without Enter" {
+@@ -1319,7 +1542,7 @@ test "tasks: Ctrl+S takes the date typed, or refuses it, without Enter" {
  }
  
  test "tasks: a new issue saved after midnight is checked against the day it's saved" {
@@ -633,7 +633,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      h.wall = Harness.noon + (11 * std.time.s_per_hour + 59 * std.time.s_per_min) * std.time.ns_per_s;
      try h.run();
-@@ -1325,7 +1548,7 @@ test "tasks: a new issue saved after midnight is checked against the day it's sa
+@@ -1334,7 +1557,7 @@ test "tasks: a new issue saved after midnight is checked against the day it's sa
  }
  
  test "tasks: a title is checked as it will be saved, spaces trimmed" {
@@ -642,7 +642,7 @@ diff --git src/main.zig src/main.zig
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1339,7 +1562,7 @@ test "tasks: a title is checked as it will be saved, spaces trimmed" {
+@@ -1348,7 +1571,7 @@ test "tasks: a title is checked as it will be saved, spaces trimmed" {
  }
  
  test "tasks: only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {

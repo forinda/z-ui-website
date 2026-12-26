@@ -160,6 +160,8 @@ pub const App = struct {
     undo_failed: bool = false,
     /// Which of the two failed: the warning says to try it again.
     failed_op: zui.Ui.EditOp = .undo,
+    /// The issue the history's last apply or revert set (null: none).
+    touched: ?u32 = null,
 
     draft: Draft = .{},
     /// The issue being edited: none, a new one, or one by its number.
@@ -224,6 +226,7 @@ pub const App = struct {
     /// Puts a copy of `it` as issue `number`, or takes it out (null), and
     /// sets the next number: all or nothing (`History`'s rule).
     fn setIssue(app: *App, number: u32, it: ?*const Issue, next: u32) !void {
+        app.touched = number;
         const list_ = &app.issues.issues;
         const gpa = app.issues_gpa;
         const at = app.find(number);
@@ -256,6 +259,7 @@ pub const App = struct {
     /// couldn't (no memory) says so and offers Undo again.
     fn edit(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp) !void {
         app.toasts.dismiss(app.undo_toast);
+        app.touched = null;
         try app.edited(f, op, app.history.edit(f, app, op));
     }
 
@@ -263,17 +267,21 @@ pub const App = struct {
     /// keys last frame.
     fn undoFromToast(app: *App, f: *zui.Ui.Frame) !void {
         app.toasts.dismiss(app.undo_toast);
+        app.touched = null;
         try app.edited(f, .undo, app.history.undo(app));
     }
 
     /// After an undo or redo: true when the issues' history did it.
-    fn edited(app: *App, _: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
+    fn edited(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
         if (result) |here| {
             app.undo_failed = false;
             if (here) switch (app.editing) {
                 // The issue in the drawer undone away: nothing left to edit.
                 .issue => |n| if (app.find(n) == null) {
                     app.editing = .none;
+                } else if (app.touched == n) {
+                    // Its draft as the issue now is.
+                    try app.openIssue(f, n);
                 },
                 else => {},
             };

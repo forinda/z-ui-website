@@ -95,16 +95,16 @@ diff --git src/main.zig src/main.zig
  };
  
  // ---------------------------------------------------------------------
-@@ -155,7 +182,7 @@ pub const App = struct {
-     /// Which of the two failed: the warning says to try it again.
-     failed_op: zui.Ui.EditOp = .undo,
+@@ -157,7 +184,7 @@ pub const App = struct {
+     /// The issue the history's last apply or revert set (null: none).
+     touched: ?u32 = null,
  
 -    draft: Draft = .{},
 +    draft: D,
      /// The issue being edited: none, a new one, or one by its number.
      editing: union(enum) { none, new, issue: u32 } = .none,
  
-@@ -183,17 +210,19 @@ pub const App = struct {
+@@ -185,17 +212,19 @@ pub const App = struct {
      /// their directories (a file that doesn't read kept aside by
      /// `Persisted`, the app starting without it).
      pub fn init(gpa: std.mem.Allocator) !App {
@@ -125,7 +125,7 @@ diff --git src/main.zig src/main.zig
          for (app.issues.issues.items) |*it| freeIssue(app.issues_gpa, it);
          app.issues.issues.deinit(app.issues_gpa);
      }
-@@ -213,6 +242,7 @@ pub const App = struct {
+@@ -215,6 +244,7 @@ pub const App = struct {
      fn key(_: *const App) []const u8 {
          return "ZUI";
      }
@@ -133,25 +133,18 @@ diff --git src/main.zig src/main.zig
      /// Puts a copy of `it` as issue `number`, or takes it out (null), and
      /// sets the next number: all or nothing (`History`'s rule).
      fn setIssue(app: *App, number: u32, it: ?*const Issue, next: u32) !void {
-@@ -259,13 +289,16 @@ pub const App = struct {
-     }
- 
-     /// After an undo or redo: true when the issues' history did it.
--    fn edited(app: *App, _: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
-+    fn edited(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
-         if (result) |here| {
-             app.undo_failed = false;
-             if (here) switch (app.editing) {
+@@ -271,8 +301,8 @@ pub const App = struct {
                  // The issue in the drawer undone away: nothing left to edit.
                  .issue => |n| if (app.find(n) == null) {
                      app.editing = .none;
-+                } else if (!app.draft.changed()) {
+-                } else if (app.touched == n) {
+-                    // Its draft as the issue now is.
++                } else if (app.touched == n and !app.draft.changed()) {
 +                    // Its form as the issue now is, unless it holds edits.
-+                    try app.openIssue(f, n);
+                     try app.openIssue(f, n);
                  },
                  else => {},
-             };
-@@ -310,7 +343,7 @@ pub const App = struct {
+@@ -318,7 +348,7 @@ pub const App = struct {
              const undo = app.history.actions(f);
              const actions = [_]zui.Action{
                  .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
@@ -160,7 +153,7 @@ diff --git src/main.zig src/main.zig
                  undo[0],
                  undo[1],
              };
-@@ -459,7 +492,9 @@ pub const App = struct {
+@@ -467,7 +497,9 @@ pub const App = struct {
          std.sort.pdq(usize, out.items, app.list(), By.newer);
          return out.items;
      }
@@ -171,7 +164,7 @@ diff --git src/main.zig src/main.zig
      fn issueList(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
          const w = zui.widgets;
          const c = f.theme.colors;
-@@ -480,18 +515,28 @@ pub const App = struct {
+@@ -488,18 +520,28 @@ pub const App = struct {
              // Quiet text, but full strength on the selected row's fill.
              const muted = if (row.selected) c.text else c.text_muted;
              const top = @round(r.y + (r.h - 2 * line) / 2);
@@ -203,7 +196,7 @@ diff --git src/main.zig src/main.zig
          }
          const res = try issue_list.end();
          if (shown != null or index != 0) app.selected = app.list()[rows[@min(index, rows.len - 1)]].number;
-@@ -520,9 +565,10 @@ pub const App = struct {
+@@ -528,9 +570,10 @@ pub const App = struct {
      }
  
      // -- An issue's form. -----------------------------------------------
@@ -217,7 +210,7 @@ diff --git src/main.zig src/main.zig
          app.editing = .new;
          app.focus_title = true;
      }
-@@ -530,19 +576,17 @@ pub const App = struct {
+@@ -538,19 +581,17 @@ pub const App = struct {
      fn openIssue(app: *App, _: *zui.Ui.Frame, number: u32) !void {
          const it = app.list()[app.find(number) orelse return];
          app.selected = number;
@@ -241,7 +234,7 @@ diff --git src/main.zig src/main.zig
          const c = f.theme.colors;
          const s = f.scale;
          const h = zui.widgets.controlHeight(f);
-@@ -568,11 +612,17 @@ pub const App = struct {
+@@ -576,11 +617,17 @@ pub const App = struct {
  
          // The fields, laid out from the top of a view under the header.
          const ctl = try w.fixedContent(f, 0, h);
@@ -261,7 +254,7 @@ diff --git src/main.zig src/main.zig
          l.solve(.{ .x = rect.x, .y = 0, .w = rect.w, .h = 0 });
          const content_h = l.rect(col).h;
          const top = rect.y + pad + h + gap;
-@@ -592,8 +642,7 @@ pub const App = struct {
+@@ -600,8 +647,7 @@ pub const App = struct {
              try app.deleteIssue();
              return;
          };
@@ -271,7 +264,7 @@ diff --git src/main.zig src/main.zig
          if (try w.iconButton(f, @src(), hl.rect(close), zui.icons.lucide.x, "Close", .{ .variant = .flat })) {
              app.editing = .none;
              return;
-@@ -615,19 +664,34 @@ pub const App = struct {
+@@ -623,19 +669,34 @@ pub const App = struct {
          try sc.begin(f, view);
          try w.label(f, at(&l, details, dy), "Details", .{ .role = .caption, .weight = .semibold });
          {
@@ -313,7 +306,7 @@ diff --git src/main.zig src/main.zig
          }
          try sc.end(f);
          // What's scrolled out takes no pointer (input isn't clipped with
-@@ -650,18 +714,18 @@ pub const App = struct {
+@@ -658,18 +719,18 @@ pub const App = struct {
          // Saved once its fields have taken this frame's input.
          if (save_pressed or save_now) try app.saveIssue(f);
      }
@@ -341,7 +334,7 @@ diff --git src/main.zig src/main.zig
          const next = app.issues.next_number;
          const old: ?*const Issue = switch (app.editing) {
              .issue => |n| &app.list()[app.find(n) orelse return],
-@@ -671,7 +735,9 @@ pub const App = struct {
+@@ -679,7 +740,9 @@ pub const App = struct {
          try app.record(try changeOf(app.gpa, number, old, .{
              .number = number,
              .title = v.title,
@@ -351,7 +344,7 @@ diff --git src/main.zig src/main.zig
          }, next, if (old == null) next + 1 else next));
          // Saved: the drawer closes, the toast says so.
          app.editing = .none;
-@@ -735,6 +801,7 @@ pub fn main(init: std.process.Init) !void {
+@@ -743,6 +806,7 @@ pub fn main(init: std.process.Init) !void {
  const testing = std.testing;
  const Headless = zui.headless.Window;
  const Finder = zui.testing.Finder;
@@ -359,7 +352,7 @@ diff --git src/main.zig src/main.zig
  const Harness = struct {
      ui: zui.Ui,
      sans: zui.fonts.Sans = undefined,
-@@ -829,18 +896,18 @@ const Harness = struct {
+@@ -837,18 +901,18 @@ const Harness = struct {
      }
  };
  
@@ -382,7 +375,7 @@ diff --git src/main.zig src/main.zig
  
      try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the tutorial");
      try h.press(.s, .{ .ctrl = true });
-@@ -868,8 +935,7 @@ fn twoIssues(h: *Harness) !void {
+@@ -876,8 +940,7 @@ fn twoIssues(h: *Harness) !void {
  fn issue(h: *Harness, number: u32) ?*Issue {
      return &h.app.list()[h.app.find(number) orelse return null];
  }
@@ -392,7 +385,7 @@ diff --git src/main.zig src/main.zig
      const h = try Harness.create();
      defer h.destroy();
      try twoIssues(h);
-@@ -879,6 +945,12 @@ test "tasks: an issue edited keeps its number" {
+@@ -887,6 +950,12 @@ test "tasks: an issue edited keeps its number" {
      // The row clicked is selected and focused: its text still reads.
      // The second save's toast stays left of the drawer (`toastsIn`).
      try h.audit();
@@ -405,7 +398,7 @@ diff --git src/main.zig src/main.zig
  
      // Edited, it keeps its number.
      try h.fill(.{ .role = .text_input, .label = "Title" }, "Write the whole tutorial");
-@@ -887,6 +959,7 @@ test "tasks: an issue edited keeps its number" {
+@@ -895,6 +964,7 @@ test "tasks: an issue edited keeps its number" {
      try testing.expectEqualStrings("Write the whole tutorial", it.title.items);
      try testing.expectEqual(2, h.app.list().len);
  }
@@ -413,7 +406,7 @@ diff --git src/main.zig src/main.zig
  test "tasks: a deleted issue comes back with Undo" {
      const h = try Harness.create();
      defer h.destroy();
-@@ -934,17 +1007,49 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
+@@ -942,17 +1012,49 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
      try testing.expectEqual(1, h.app.list().len);
      try testing.expectEqualStrings("Write the tutorial", h.app.list()[0].title.items);
      try testing.expect(h.app.editing == .new);
