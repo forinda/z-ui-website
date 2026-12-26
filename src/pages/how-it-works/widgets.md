@@ -121,7 +121,8 @@ if (try w.toasts(f, @src(), &app.toasts)) |id| app.undo(id); // last in the fram
 - **Text area:** the text field's editing over wrapped lines. Up and Down keep the column the caret had, Page Up and
   Page Down move by what fits, and the area scrolls to keep the caret in view. Enter starts a new line and Ctrl+Enter
   submits. Give it a `TextHistory` and Ctrl+Z undoes, with typed words undone one at a time. It can be read-only, have
-  a maximum length and show a placeholder.
+  a maximum length and show a placeholder (one too long for the area ends in an ellipsis,
+  [#1001](https://github.com/forinda/z-ui/issues/1001)).
 
 ```zig
 const r = try w.textArea(f, @src(), rect, gpa, &app.note, .{ .placeholder = "Write a note", .history = &app.history });
@@ -522,7 +523,7 @@ keys. Nothing to set up: every text area has them.
 
 A text area can hold pieces the caret treats as one: a mention or a tag a chat input completed
 ([#998](https://github.com/forinda/z-ui/issues/998)). The app gives their byte ranges each frame in `Options.atomic`,
-each an `Atomic` (`start`, `end`, `chip`), offsets into the text as passed:
+each an `Atomic` (`start`, `end`, `chip`; `zui.widgets.TextAreaAtomic`), offsets into the text as passed:
 
 ```zig
 const r = try w.textArea(f, @src(), rect, gpa, &app.draft, .{
@@ -1585,6 +1586,15 @@ enlarged past its own pixels. The wheel zooms about the pointer, so what's under
 ```zig
 const r = try w.imageView(f, @src(), rect, .{ .still = photo }, .{ .label = "photo.png" });
 // r.zoom: screen pixels per image pixel; r.fitted: following the rectangle as it resizes.
+```
+
+An app's own zoom commands (a menu, a toolbar, its own keys) go in `Options.request`: `zoom_in`, `zoom_out`, `fit` or
+`actual_size`, done once in that frame as the keys are, about the view's centre
+([#1013](https://github.com/forinda/z-ui/issues/1013)). `r.bounds` is where the image was drawn, cut to the view: draw
+a checkerboard there first to show a transparent image's holes.
+
+```zig
+const r = try w.imageView(f, @src(), rect, .{ .still = photo }, .{ .request = if (zoom_in_pressed) .zoom_in else null });
 ```
 
 `pdfView` shows a document's pages one under another, as a document viewer does. The `PdfView` is the app's: it
