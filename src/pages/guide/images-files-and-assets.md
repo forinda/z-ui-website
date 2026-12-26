@@ -189,8 +189,8 @@ pub fn main(init: std.process.Init) !void {
   ready.
 
 The preview chooses the viewer for what the file turned out to be: an image, animation or SVG in an image view
-(zoom, pan, pixel grid), a PDF in a PDF view (pages, zoom, text selection, find), anything else a quiet "Can't
-Preview This File" with its type and size. A file renamed to the wrong extension still works: formats are known by
+(zoom, pan, pixel grid), a PDF or an XPS document in a PDF view (pages, zoom, text selection, find), anything else
+a quiet "Can't Preview This File" with its type and size. A file renamed to the wrong extension still works: formats are known by
 their bytes, never their names.
 
 To show one kind yourself, use `picture`, `imageView` or `pdfView` with the same name.

@@ -1590,8 +1590,9 @@ const r = try w.imageView(f, @src(), rect, .{ .still = photo }, .{ .label = "pho
 
 An app's own zoom commands (a menu, a toolbar, its own keys) go in `Options.request`: `zoom_in`, `zoom_out`, `fit` or
 `actual_size`, done once in that frame as the keys are, about the view's centre
-([#1013](https://github.com/forinda/z-ui/issues/1013)). `r.bounds` is where the image was drawn, cut to the view: draw
-a checkerboard there first to show a transparent image's holes.
+([#1013](https://github.com/forinda/z-ui/issues/1013)). `r.bounds` is where the image was drawn, cut to the view. The
+image is drawn by the time it's returned, so a checkerboard showing a transparent image's holes goes under it in the
+next frame: keep the last frame's `r.bounds` and draw the checkerboard there before calling `imageView`.
 
 ```zig
 const r = try w.imageView(f, @src(), rect, .{ .still = photo }, .{ .request = if (zoom_in_pressed) .zoom_in else null });
