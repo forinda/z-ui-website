@@ -95,6 +95,25 @@ Once a redirect leaves the request's [origin](https://www.rfc-editor.org/rfc/rfc
 [fetch standard](https://fetch.spec.whatwg.org/#http-redirect-fetch) drops `Authorization`. URLs and headers are
 never logged: they carry tokens.
 
+### Public servers only
+
+An app fetching a URL that came from untrusted input (a document's `$schema`, a link in a file) sets
+`.public_only = true`, so the request can't reach the user's own machine or network
+([#1015](https://github.com/forinda/z-ui/issues/1015)):
+
+```zig
+_ = try f.fetch(.{ .url = schema_url, .public_only = true });
+```
+
+Each hop, redirects too, has its host looked up before connecting; an address that isn't on the internet at large
+ends the request `error.RefusedAddress`, never tried again. IPv4's special-purpose blocks are refused (loopback,
+private, link-local, shared CGNAT, documentation, benchmarking, multicast, reserved), and IPv6 counts only global
+unicast (2000::/3) less Teredo and the documentation ranges; forms that carry an IPv4 address (mapped, NAT64, 6to4)
+are judged by it. The connection is checked again once made, by the address the system connected it to, before a byte
+of the request goes, so a name that answers otherwise the second time (DNS rebinding) gains nothing; such a server
+over HTTPS still sees the TLS handshake's first message, never a request, header or credential. `zui.net.Net.isPublic`
+is the check. On Windows, where the connection's address can't be read yet, every such request is refused.
+
 ## Downloading a file
 
 `f.download(url, path, opts)` sends a GET whose body goes to a file rather than memory. It returns an id at once; the

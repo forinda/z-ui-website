@@ -590,7 +590,9 @@ for (r.changes) |c| switch (c) {
   screen readers); with `opts.select_all`, Alt+Enter in the find field selects every match (`select_all`, as VS Code's;
   off by default, so the key stays the app's and the field doesn't announce it); in the replace field Enter
   replaces one, and Ctrl+Alt+Enter in either field replaces all while the replace row shows
-  ([#630](https://github.com/forinda/z-ui/issues/630)); Escape closes. F3 and Ctrl+G
+  ([#630](https://github.com/forinda/z-ui/issues/630)); Escape closes. With `opts.ctrl_g = false`, Ctrl+G and
+  Shift+Ctrl+G stay the app's (an editor's Go to Line) and `findBarTakes` leaves them; F3 and Enter still step
+  ([#923](https://github.com/forinda/z-ui/issues/923)). F3 and Ctrl+G
   while the focus is elsewhere are the app's to route: `r.focused` says whether the bar had them. An app that routes
   the frame's keys to its own shortcuts before building the bar asks `w.findBarTakes(f, src, opts, &find, n)` whether
   the bar acts on the frame's event `n`: its target is the bar's and the key is one of its own there, with the replace
