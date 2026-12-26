@@ -51,7 +51,7 @@ rule. When one fails, the first field to fix takes the focus and the save stops;
 
 ::: code-group
 <<< @/code/tutorials/tasks/steps/03-validation/src/main.zig [main.zig]
-<<< @/code/tutorials/tasks/steps/03-validation/src/store.zig [store.zig]
+<<< @/code/tutorials/tasks/steps/03-validation/src/styles.zon [styles.zon]
 <<< @/code/tutorials/tasks/steps/03-validation/build.zig [build.zig]
 <<< @/code/tutorials/tasks/steps/03-validation/build.zig.zon [build.zig.zon]
 :::

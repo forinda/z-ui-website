@@ -8,14 +8,22 @@ order: 8
 # 8. Preferences
 
 The last step: Ctrl+, (or Preferences in the sidebar) opens Preferences, where the style (the desktop's, light or dark), high contrast and reduced
-motion are chosen, and the profile edited. They're kept in the same settings file, with the window's size.
+motion are chosen, and the profile edited. They're kept in the preferences file; the window's size in a
+[`zui.Settings`](/guide/settings) file beside it.
 
 ![Step 8: the Preferences dialog in the light style, its Appearance page with Style set to Light and switches for high contrast and reduced motion](/tutorials/tasks/08-preferences.png)
 
+## The file grows
+
+The appearance joins the profile in the preferences' struct. Each new field has a default, so a file step 6 wrote
+reads as it is:
+
+<<< @/code/tutorials/tasks/steps/08-preferences/src/main.zig#prefs
+
 ## The dialog
 
-`beginPreferencesDialog` is libadwaita's preferences window: pages in a sidebar, a search over every row, and rows
-of switches and combos in groups:
+`preferencesDialog` is libadwaita's preferences window: pages in a sidebar, a search over every row, and rows of
+switches and combos in groups:
 
 <<< @/code/tutorials/tasks/steps/08-preferences/src/main.zig#preferences
 
@@ -40,7 +48,7 @@ High contrast and reduced motion left unset follow the desktop's own settings:
 
 ::: code-group
 <<< @/code/tutorials/tasks/steps/08-preferences/src/main.zig [main.zig]
-<<< @/code/tutorials/tasks/steps/08-preferences/src/store.zig [store.zig]
+<<< @/code/tutorials/tasks/steps/08-preferences/src/styles.zon [styles.zon]
 <<< @/code/tutorials/tasks/steps/08-preferences/build.zig [build.zig]
 <<< @/code/tutorials/tasks/steps/08-preferences/build.zig.zon [build.zig.zon]
 :::

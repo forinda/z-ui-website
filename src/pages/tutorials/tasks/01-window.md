@@ -32,7 +32,7 @@ A zui app is an ordinary Zig package with zui as a dependency. Start one and fet
 ```sh
 mkdir tasks && cd tasks
 zig init --minimal
-zig fetch --save git+https://github.com/forinda/z-ui?ref=v0.10.0
+zig fetch --save git+https://github.com/forinda/z-ui?ref=v0.15.0
 ```
 
 `zig fetch --save` downloads the release, checks it, and writes its URL and hash into `build.zig.zon`:
@@ -62,25 +62,26 @@ as you make them, point the dependency at the folder instead, in `build.zig.zon`
 ## Building a frame
 
 zui draws in *immediate mode*: each frame, the app's `build` function describes the whole window, and zui works out
-what changed. There's no tree of widget objects to keep in step with your data. A widget is a function call. Its
-state (focus, hover, a text field's caret) is kept by zui under an id taken from where the call is in the source
-(`@src()`).
+what changed. There's no tree of widget objects to keep in step with your data. The screen is built with
+[`zui.builder`](/guide/building-screens): nodes chained with `.set(...)` and `.mount(...)`, laid out and drawn by
+`render`, a click coming back to `update` as a message. Widgets' state (focus, hover, a text field's caret) is kept
+by zui under an id taken from each node's place in the tree.
 
 <<< @/code/tutorials/tasks/steps/01-window/src/main.zig#build
 
-The layout comes from `zui.layout`, a small flexbox: a row of a sidebar 232 pixels wide and the page, a column of
-a header and the body (`.grow` takes what's left). A node's size can also be its content's: the title's comes from
-`labelContent`, the text measured. `solve` places them; `l.rect(node)` gives each one's rectangle in pixels. Sizes
-are scaled by `f.scale`, so the window is sharp on a HiDPI screen.
+The tree is a small flexbox: a row of a sidebar 232 pixels wide and the page, a column of a header and the body
+(`.grow` takes what's left). A label's size is its text's, measured. Sizes are logical pixels, scaled by the window's
+scale, so it's sharp on a HiDPI screen.
 
-The sidebar is the same again in its own rectangle: the app's mark (an accent tile with a Lucide icon drawn on it),
-its name, and its pages as a `list`, so they take the keyboard and a screen reader reads them as a list. With no
-issues yet, the page says so, centred, with what to do about it.
+Two parts are `custom` nodes: a function drawing into the rectangle the layout gave it. The sidebar lays out its own
+pieces with `zui.layout` (the app's mark, an accent tile with a Lucide icon on it; its name; its pages as a `list`,
+so they take the keyboard and a screen reader reads them as a list). With no issues yet, the page says so, centred,
+with what to do about it.
 
 ## Running it
 
-`main` opens a window on the desktop, loads the bundled Inter font, and hands `build` to `ui.run`, which runs until
-the window closes:
+`main` opens a window on the desktop (Wayland, else X11) and hands `build` to `ui.run`, which runs until the window
+closes. Text is drawn in zui's bundled Inter unless the app sets faces of its own:
 
 <<< @/code/tutorials/tasks/steps/01-window/src/main.zig#main
 

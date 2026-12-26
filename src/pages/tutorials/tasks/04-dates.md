@@ -42,9 +42,8 @@ of when it was last updated: "now", "5 min ago", "yesterday", then the date. It 
 
 ## Testing it
 
-Tests set the clock: a headless window's wall clock is whatever the test says, so "today" is the same on every run.
-
-<<< @/code/tutorials/tasks/steps/04-dates/src/main.zig#clock
+Tests set the clock: a headless window's wall clock is whatever the test says (`Harness.noon`, 9 December 2026),
+so "today" is the same on every run.
 
 <<< @/code/tutorials/tasks/steps/04-dates/src/main.zig#test-due
 
@@ -52,7 +51,7 @@ Tests set the clock: a headless window's wall clock is whatever the test says, s
 
 ::: code-group
 <<< @/code/tutorials/tasks/steps/04-dates/src/main.zig [main.zig]
-<<< @/code/tutorials/tasks/steps/04-dates/src/store.zig [store.zig]
+<<< @/code/tutorials/tasks/steps/04-dates/src/styles.zon [styles.zon]
 <<< @/code/tutorials/tasks/steps/04-dates/build.zig [build.zig]
 <<< @/code/tutorials/tasks/steps/04-dates/build.zig.zon [build.zig.zon]
 :::
