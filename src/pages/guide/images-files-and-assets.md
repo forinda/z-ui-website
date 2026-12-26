@@ -7,7 +7,7 @@ order: 7
 
 # Images, files and assets
 
-zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, JPEG 2000, SVG and PDF, with no library. An
+zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, JPEG 2000, QOI, Netpbm, TGA, XPM, XBM, SVG and PDF, with no library. An
 app shows them by name. `ui.assets` holds the media and decodes each file off the frame's thread, once. Its widgets
 draw it: `picture`, `imageView`, `pdfView` and `preview` ([Media](/reference/widgets/media)).
 
@@ -79,7 +79,7 @@ pub fn main(init: std.process.Init) !void {
 
 Only the files in the folder are built in, and only what `addEmbedded` registers is kept. A picture is fitted in its
 rect (`.fit`: `contain`, `cover` or `fill`), and its fit size is the media's own. An SVG is drawn from its paths,
-sharp at any size and zoom. An animated GIF or WebP plays.
+sharp at any size and zoom. An animated GIF, PNG or WebP plays.
 
 `pub const assets` in the `App` is optional: with it, a [screen file](/guide/building-screens#screens-as-files)
 names a picture as `.{ .picture = .{ .asset = .logo } }`, and a name the set lacks doesn't load.
@@ -199,13 +199,18 @@ To show one kind yourself, use `picture`, `imageView` or `pdfView` with the same
 
 | Format | Reads | Doesn't |
 |---|---|---|
-| PNG | Every color type and depth, transparency, interlacing, color profiles, gamma | APNG animation (its first frame shows) |
+| PNG | Every color type and depth, transparency, interlacing, color profiles, gamma; animated PNG (APNG) | |
 | JPEG | Baseline and progressive, any subsampling, Exif orientation, color profiles | Arithmetic coding, 12-bit, lossless, CMYK |
 | GIF | Animation with delays, transparency, disposal, loops | |
 | WebP | Lossy, lossless, alpha, animation, color profiles | |
 | BMP | 1 to 32 bits, RLE, bit masks, color profiles | JPEG or PNG inside, 64-bit |
 | ICO, CUR | PNG and bitmap entries; the size nearest `icon_size` | A cursor's hotspot |
 | JPEG 2000 | JP2 and codestreams: every progression and code-block style, palettes, transparency, color profiles | CMYK, HTJ2K, Part 2 |
+| TIFF | Strips and tiles, chunky or planar, 1 to 16 bits; none, PackBits, LZW, Deflate, CCITT fax, JPEG; gray, palette, RGB, CMYK, YCbCr; alpha, color profiles, orientation | Pages past the first, old-style JPEG, Lab, float samples, CMYK profiles |
+| QOI | Everything | |
+| Netpbm | PBM, PGM, PPM and PAM, plain and binary, up to 16 bits | Images past the first in a file |
+| TGA | True color, color-mapped and gray, run-length or not, alpha; without its footer, known by its `.tga` name | Interleaved rows |
+| XPM, XBM | XPM 3 with X11's color names, XBM and X10 bitmaps | |
 | SVG | Paths, shapes, gradients, clip paths, masks, filters, text, CSS | Images, patterns, markers, animation |
 | PDF | Pages as vectors, fonts, images, annotations; files encrypted with no password | Password-protected files, filling in forms, JavaScript |
 

@@ -324,7 +324,7 @@ compositor offers it, else the mode over the scale. `primary` is null: Wayland d
 list, so it is empty until the compositor sends it; a frame is built at each change (an output plugged in, unplugged,
 moved to another scale). Names and descriptions are cut on a character and checked as UTF-8.
 
-Null where the window can't list them: X11 for now ([#958](https://github.com/forinda/z-ui/issues/958)). A headless
+On X11 they are RandR's monitors ([X11](/how-it-works/x11#outputs)). Null where the window can't list them. A headless
 window lists what a test gives `setOutputs`.
 
 ## Other apps' windows
