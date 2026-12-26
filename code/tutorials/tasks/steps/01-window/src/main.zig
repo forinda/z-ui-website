@@ -3,11 +3,10 @@
 //! Tasks, an issue tracker for one person, on zui: step 1 of the Tasks
 //! tutorial (https://zui.forinda.org/tutorials/tasks/01-window).
 //!
-//! - A window: a sidebar with the app's mark and its pages, the issues'
-//!   page beside it (a title, how many are open, a New Issue button),
-//!   and what it shows while there are none.
+//! - A window: a sidebar (the app's mark, its pages) beside a page
+//!   header and what the page shows with no issues yet.
 //!
-//! `zig build run` runs it (Linux, Wayland); `zig build test` tests it.
+//! `zig build run` runs it (Linux); `zig build test` tests it.
 
 const std = @import("std");
 const zui = @import("zui");
@@ -15,67 +14,64 @@ const zui = @import("zui");
 /// zui logs every Wayland message at `debug`; keep the terminal quiet.
 pub const std_options: std.Options = .{ .log_level = .info };
 
-/// The app's id: its directories' name and the desktop's name for it.
+/// The app's id: the desktop's name for it.
 const app_id = "org.zui.Tasks";
 
 const Rect = zui.DrawList.Rect;
 
-/// A control's height: 36 logical pixels, as web forms have them, over
-/// zui's denser default (the text's line and a little).
-fn controlH(f: *const zui.Ui.Frame) f32 {
-    return @max(zui.widgets.controlHeight(f), @round(36 * f.scale));
-}
-
 /// The app's mark: a checklist on an accent tile.
 fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
     const c = f.theme.colors;
-    try f.add(.{ .rect = .{ .rect = rect, .color = c.accent, .radius = .all(@round(rect.w * 0.24)) } });
+    try f.draw(.{ .rect = .{ .bounds = rect, .color = c.accent, .radius = .all(@round(rect.w * 0.24)) } });
     const inset = @round(rect.w * 0.22);
     try zui.widgets.icon(f, .{ .x = rect.x + inset, .y = rect.y + inset, .w = rect.w - 2 * inset, .h = rect.h - 2 * inset }, zui.icons.lucide.list_checks, .{ .color = c.on_accent, .size = rect.w - 2 * inset });
 }
 
 /// The app's state; `build` draws a frame from it.
 pub const App = struct {
-    /// The sidebar's selected page.
+    /// The sidebar's selected page (only Issues is one).
     nav: usize = 0,
+
+    const Ui = zui.builder.Ui(App);
+    pub const Msg = union(enum) { new_issue };
+
+    pub fn update(_: *App, _: *zui.Ui.Frame, msg: Msg) !void {
+        switch (msg) {
+            .new_issue => {}, // issues come in step 2
+        }
+    }
 
     // #region build
     pub fn build(app: *App, f: *zui.Ui.Frame) !void {
         f.title = "Tasks";
         // Roomier than zui's dense default, as web apps are: every
-        // spacing token half again.
-        try f.pushStyle(.{ .padding = 12 });
-        defer f.popTheme();
-        // zui draws only what's built: the window's background first.
-        try f.add(.{ .rect = .{ .rect = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
+        // spacing token half again, controls 36 px high.
+        try f.pushStyle(.{ .padding = 12, .control_height = 36 });
+        defer f.pop();
+        try zui.builder.render(f, app, screen);
+    }
 
-        const w = zui.widgets;
-        const L = zui.layout;
-        const s = f.scale;
-        const pad = @round(f.theme.spacing.xl * s);
-        const gap = @round(f.theme.spacing.sm * s);
-        const h = controlH(f);
-        const counts = "0 open · 0 done";
-
-        // A sidebar; beside it a header over the page's body. Each node
-        // says how it sizes: fixed, its content's size, or what's left.
-        var l: L.Layout = .init(f.arena);
-        const window = try l.node(.none, .{ .width = .grow, .height = .grow });
-        const side = try l.node(window, .{ .width = .fixed(@round(232 * s)), .height = .grow });
-        const page = try l.node(window, .{ .dir = .column, .width = .grow, .height = .grow, .padding = .all(pad), .gap = @round(f.theme.spacing.lg * s) });
-        const header = try l.node(page, .{ .width = .grow, .gap = gap, .cross_align = .center });
-        const heading = try l.node(header, .{ .dir = .column, .width = .grow });
-        const title = try l.node(heading, .{ .content = try w.labelContent(f, "Issues", .{ .role = .title }) });
-        const sub = try l.node(heading, .{ .content = try w.labelContent(f, counts, .{ .role = .caption }) });
-        const new = try l.node(header, .{ .width = .fixed(@round(120 * s)), .height = .fixed(h) });
-        const body = try l.node(page, .{ .width = .grow, .height = .{ .kind = .grow, .min = 0 } });
-        l.solve(f.content);
-
-        try app.sidebar(f, l.rect(side));
-        try w.label(f, l.rect(title), "Issues", .{ .role = .title });
-        try w.label(f, l.rect(sub), counts, .{ .role = .caption });
-        _ = try w.button(f, @src(), l.rect(new), "New Issue", .{ .kind = .primary });
-        try empty(f, l.rect(body));
+    /// The screen as nodes: a sidebar beside a page, the page a header
+    /// over its body. Each node says how it sizes: fixed, its content's
+    /// size, or what's left (`grow`).
+    fn screen(shown: *const App, ui: *Ui) void {
+        const app = @constCast(shown);
+        const h = zui.widgets.controlHeight(ui.f) / ui.f.scale;
+        _ = ui.root().mount(.{
+            ui.row().set(.width, .grow).set(.height, .grow).mount(.{
+                ui.custom(app, sidebar).set(.width, .fixed(232)).set(.height, .grow),
+                ui.column().set(.width, .grow).set(.height, .grow).set(.padding, .all(.xl)).set(.gap, .lg).mount(.{
+                    ui.row().set(.width, .grow).set(.gap, .sm).set(.cross_align, .center).mount(.{
+                        ui.column().set(.width, .grow).mount(.{
+                            ui.label("Issues").set(.role, .title),
+                            ui.label("0 open · 0 done").set(.role, .caption),
+                        }),
+                        ui.button("New Issue").set(.kind, .primary).set(.width, .fixed(120)).set(.height, .fixed(h)).on(.click, .new_issue),
+                    }),
+                    ui.custom({}, empty).set(.width, .grow).set(.height, .grow),
+                }),
+            }),
+        });
     }
     // #endregion build
 
@@ -86,8 +82,8 @@ pub const App = struct {
         const c = f.theme.colors;
         const s = f.scale;
         const pad = @round(f.theme.spacing.lg * s);
-        try f.add(.{ .rect = .{ .rect = rect, .color = c.surface } });
-        try f.add(.{ .rect = .{ .rect = .{ .x = rect.x + rect.w - @max(1, @round(s)), .y = rect.y, .w = @max(1, @round(s)), .h = rect.h }, .color = c.border.fade(0.5) } });
+        try f.draw(.{ .rect = .{ .bounds = rect, .color = c.surface } });
+        try f.draw(.{ .rect = .{ .bounds = .{ .x = rect.x + rect.w - @max(1, @round(s)), .y = rect.y, .w = @max(1, @round(s)), .h = rect.h }, .color = c.border.fade(0.5) } });
 
         var l: L.Layout = .init(f.arena);
         const col = try l.node(.none, .{ .dir = .column, .width = .grow, .height = .grow, .padding = .all(pad), .gap = pad });
@@ -115,7 +111,7 @@ pub const App = struct {
     }
 
     /// What the page shows with no issues: an icon, a heading, a line.
-    fn empty(f: *zui.Ui.Frame, rect: Rect) !void {
+    fn empty(_: void, f: *zui.Ui.Frame, rect: Rect) !void {
         const w = zui.widgets;
         const L = zui.layout;
         const s = f.scale;
@@ -139,8 +135,6 @@ pub fn main(init: std.process.Init) !void {
 
     var ui = zui.Ui.init(gpa);
     defer ui.deinit();
-    var sans: zui.fonts.Sans = undefined;
-    try sans.init(&ui);
 
     var window = try zui.Window.openFromEnv(gpa, init.environ_map, "Tasks", null);
     defer window.close();
@@ -163,8 +157,6 @@ const testing = std.testing;
 test "the window shows its pages, a New Issue button and an empty page" {
     var ui = zui.Ui.init(testing.allocator);
     defer ui.deinit();
-    var sans: zui.fonts.Sans = undefined;
-    try sans.init(&ui);
     var w = try zui.headless.Window.open(testing.allocator, 1280, 800, 1);
     defer w.close();
     var app: App = .{};

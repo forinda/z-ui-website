@@ -1,7 +1,7 @@
 diff --git src/main.zig src/main.zig
 --- src/main.zig
 +++ src/main.zig
-@@ -1,11 +1,15 @@
+@@ -1,9 +1,12 @@
  // SPDX-License-Identifier: MIT
  
 -//! Tasks, an issue tracker for one person, on zui: step 5 of the Tasks
@@ -9,39 +9,78 @@ diff --git src/main.zig src/main.zig
 +//! Tasks, an issue tracker for one person, on zui: step 6 of the Tasks
 +//! tutorial (https://zui.forinda.org/tutorials/tasks/06-profile).
  //!
--//! - A sidebar (the mark, the pages) beside the issues as cards
--//!   (`widgets.beginList`): status pills, priority, when each is due
--//!   and was updated ("2 hours ago": `widgets.timeLabel`), newest first.
+-//! - A sidebar (the mark, the pages) beside the issues
 +//! - A first run that asks who you are, centred under the app's mark
 +//!   (`zui.Form`: name, email, a key like ZUI that numbers the issues
-+//!   ZUI-1, ZUI-2...), kept in the app's config file (`zui.Settings`).
++//!   ZUI-1, ZUI-2...).
 +//! - A sidebar (the mark, the pages, who's using it) beside the issues
-+//!   as cards (`widgets.beginList`): status pills, priority, when each
-+//!   is due and was updated ("2 hours ago": `widgets.timeLabel`),
-+//!   newest first.
- //! - An issue's form in a drawer sliding in beside them: title, a long
- //!   description, status, priority and a due date typed as words ("next
- //!   fri") or picked (`widgets.dateField`); rules per field and a check
-@@ -26,6 +30,8 @@ pub const std_options: std.Options = .{ .log_level = .info };
+ //!   as cards (`widgets.beginList`): status pills, priority, when each
+ //!   is due and was updated ("2 hours ago": `widgets.timeLabel`), the
+ //!   newest first.
+@@ -14,8 +17,8 @@
+ //!   `zui.time`).
+ //! - Every save, edit and delete a step of `zui.History`: Undo in the
+ //!   delete's toast, Ctrl+Z and Ctrl+Shift+Z.
+-//! - The issues kept by `zui.Persisted`: versioned JSON in the app's
+-//!   data directory, saved a moment after
++//! - The issues and the profile kept by `zui.Persisted`: versioned
++//!   JSON in the app's data and config directories, saved a moment after
+ //!   a change, off the frame's thread, never half written; a file that
+ //!   doesn't read kept aside.
+ //! - Its looks (cards, the drawer) in `styles.zon` (`zui.Styles`),
+@@ -33,8 +36,9 @@ pub const std_options: std.Options = .{ .log_level = .info };
  
  /// The app's id: its directories' name and the desktop's name for it.
  const app_id = "org.zui.Tasks";
-+/// The config file: the profile.
-+const config_name = "settings.toml";
+-/// The issues' file, in the app's data directory.
++/// The issues' file (data) and the profile's (config).
+ const issues_name = "issues.json";
++const prefs_name = "preferences.json";
  
- const db = @import("store.zig");
- const Issue = db.Issue;
-@@ -40,7 +46,28 @@ const max_description = db.max_description;
- const Text = std.ArrayList(u8);
+ /// The looks, and where a Debug run follows them from (the repo's root).
+ pub const styles_file = @embedFile("styles.zon");
+@@ -48,7 +52,7 @@ pub const Priority = enum { low, medium, high };
+ const priority_names = [_][]const u8{ "Low", "Medium", "High" };
+ 
+ // ---------------------------------------------------------------------
+-// The data: issues, as `zui.Persisted` keeps them.
++// The data: issues and the profile, as `zui.Persisted` keeps them.
+ 
+ /// One issue.
+ pub const Issue = struct {
+@@ -82,6 +86,7 @@ fn freeIssue(gpa: std.mem.Allocator, it: *Issue) void {
+     it.description.deinit(gpa);
+     it.due.deinit(gpa);
+ }
++
+ /// What the issues' file holds.
+ pub const Saved = struct {
+     next_number: u32 = 1,
+@@ -90,6 +95,14 @@ pub const Saved = struct {
+ pub const IssuesFile = zui.Persisted(Saved, .{});
+ /// The issues' file's largest: far past any one person's issues.
+ const max_bytes = 16 << 20;
++/// Who's using it.
++pub const Prefs = struct {
++    name: Text = .empty,
++    email: Text = .empty,
++    /// The issues' prefix: 2 to 5 capital letters.
++    key: Text = .empty,
++};
++pub const PrefsFile = zui.Persisted(Prefs, .{});
+ 
+ /// An undoable change: issue `number` from `before` to `after` (null: not
+ /// there), and the next number with it.
+@@ -114,7 +127,27 @@ const Change = struct {
+ const History = zui.History(*App, Change);
  
  // ---------------------------------------------------------------------
 -// The form: an issue being edited.
 +// The forms: the profile, and an issue being edited.
-+/// The person using the app.
++/// The person using the app, as the form edits it.
 +pub const Profile = struct {
 +    name: Text = .empty,
 +    email: Text = .empty,
-+    /// The issues' prefix: 2 to 5 capital letters.
 +    key: Text = .empty,
 +};
 +const P = zui.Form(Profile);
@@ -61,172 +100,197 @@ diff --git src/main.zig src/main.zig
  
  /// An issue as its form edits it.
  pub const Draft = struct {
-@@ -137,8 +164,10 @@ fn card(f: *zui.Ui.Frame, rect: Rect) !void {
- pub const App = struct {
-     gpa: std.mem.Allocator,
+@@ -201,6 +234,7 @@ pub const App = struct {
      io: std.Io,
--    /// Where the issues are kept (borrowed).
-+    /// Where the config and the issues are kept (borrowed).
-+    config_dir: []const u8,
-     data_dir: []const u8,
-+    config: zui.Settings,
-     store: Store,
-     /// What went wrong with the files; shown in a bar.
-     problem: ?Problem = null,
-@@ -149,7 +178,10 @@ pub const App = struct {
-     /// A file that didn't read and couldn't be kept aside: never
-     /// written over.
-     read_only: bool = false,
-+    config_read_only: bool = false,
+     /// The issues and the preferences, each in its file.
+     issues: IssuesFile,
++    prefs_file: PrefsFile,
+     history: History,
+     /// The frame clock, for the files' saves (`Persisted.changed`).
+     now_ms: i64 = 0,
+@@ -213,6 +247,7 @@ pub const App = struct {
+     problem_seen: u64 = 0,
+     undo_failed: bool = false,
  
 +    profile: P,
-+    has_profile: bool,
      draft: D,
      /// The issue being edited: none, a new one, or one by its number.
      editing: union(enum) { none, new, issue: u32 } = .none,
-@@ -168,16 +200,27 @@ pub const App = struct {
+@@ -236,20 +271,28 @@ pub const App = struct {
      undo_toast: u32 = 0,
- 
-     /// What went wrong with the files.
--    const Problem = enum { issues_unread, issues_unsaved, undo_failed };
-+    const Problem = enum { config_unread, issues_unread, config_unsaved, issues_unsaved, undo_failed };
- 
--    /// Reads the issues from their directory. A file that doesn't read
--    /// is kept aside (so saving doesn't overwrite what may be put right
--    /// by hand) and the app starts without it; one that can't be kept
--    /// aside is never written over.
+     /// The styles file followed live, when it is.
+     look: ?*zui.LiveStyles = null,
+-    /// Reads the issues from
++
++    /// Reads the profile and the issues from
+     /// their directories (a file that doesn't read kept aside by
+     /// `Persisted`, the app starting without it).
 -    pub fn init(gpa: std.mem.Allocator, io: std.Io, data_dir: []const u8) !App {
-+    /// Reads the config and the issues from their directories. A file
-+    /// that doesn't read is kept aside (so saving doesn't overwrite
-+    /// what may be put right by hand) and the app starts without it;
-+    /// one that can't be kept aside is never written over.
 +    pub fn init(gpa: std.mem.Allocator, io: std.Io, config_dir: []const u8, data_dir: []const u8) !App {
-         var problem: ?Problem = null;
-         var kept_buf: [64]u8 = undefined;
-         var kept: ?[]const u8 = null;
-+        var config_read_only = false;
-+        var config = zui.Settings.load(gpa, io, config_dir, config_name) catch |e| switch (e) {
-+            error.OutOfMemory => return error.OutOfMemory,
-+            else => broken: {
-+                problem = .config_unread;
-+                kept = db.keepAside(io, config_dir, config_name, &kept_buf) catch null;
-+                config_read_only = kept == null;
-+                break :broken try zui.Settings.init(gpa, io, config_dir, config_name);
-+            },
-+        };
-+        errdefer config.deinit();
-         var read_only = false;
-         var store = Store.load(gpa, io, data_dir) catch |e| switch (e) {
-             error.OutOfMemory => return error.OutOfMemory,
-@@ -190,16 +233,32 @@ pub const App = struct {
-         };
-         errdefer store.deinit();
++        var prefs_file = try PrefsFile.load(gpa, io, config_dir, prefs_name, .{});
++        errdefer prefs_file.deinit();
+         var issues = try IssuesFile.load(gpa, io, data_dir, issues_name, .{ .max_bytes = max_bytes });
+         errdefer issues.deinit();
+         renumberRepeats(&issues);
  
-+        var profile_values: Profile = .{};
-+        defer {
-+            profile_values.name.deinit(gpa);
-+            profile_values.email.deinit(gpa);
-+            profile_values.key.deinit(gpa);
-+        }
-+        try profile_values.name.appendSlice(gpa, config.getString("profile.name") orelse "");
-+        try profile_values.email.appendSlice(gpa, config.getString("profile.email") orelse "");
-+        try profile_values.key.appendSlice(gpa, config.getString("profile.key") orelse "");
-+        var profile: P = try .init(gpa, profile_values, .{ .rules = &profile_rules });
++        const pv = &prefs_file.value;
++        var profile: P = try .init(gpa, .{ .name = pv.name, .email = pv.email, .key = pv.key }, .{ .rules = &profile_rules });
 +        errdefer profile.deinit();
          const draft: D = try .init(gpa, .{}, .{ .rules = &draft_rules, .checks = &.{dueAfterCreated} });
- 
-         var app: App = .{
+         return .{
              .gpa = gpa,
              .io = io,
-+            .config_dir = config_dir,
-             .data_dir = data_dir,
-+            .config = config,
-             .store = store,
-             .problem = problem,
-             .problem_shown = problem != null,
-             .read_only = read_only,
-+            .config_read_only = config_read_only,
+             .issues = issues,
++            .prefs_file = prefs_file,
+             .history = .init(gpa, .{}),
 +            .profile = profile,
-+            .has_profile = config.getString("profile.key") != null,
              .draft = draft,
          };
-         if (kept) |k| {
-@@ -213,7 +272,9 @@ pub const App = struct {
-     pub fn problemText(app: *const App, buf: []u8) []const u8 {
-         const kept = app.kept_buf[0..app.kept_len];
-         return switch (app.problem orelse return "") {
-+            .config_unread => if (app.config_read_only) "The settings couldn't be read, nor kept aside: they won't be saved over. Move " ++ config_name ++ " away and start again." else std.fmt.bufPrint(buf, "The settings couldn't be read. They were kept as {s}; starting afresh.", .{kept}) catch "The settings couldn't be read.",
-             .issues_unread => if (app.read_only) "The issues file couldn't be read, nor kept aside: nothing will be saved over it. Move " ++ issues_name ++ " away and start again." else std.fmt.bufPrint(buf, "The issues file couldn't be read. It was kept as {s}; starting empty.", .{kept}) catch "The issues file couldn't be read.",
-+            .config_unsaved => "The settings couldn't be saved. Check the disk and try again.",
-             .issues_unsaved => "The issues couldn't be saved: nothing changed. Check the disk and try again.",
-             .undo_failed => "The issue couldn't be put back. Try Undo again.",
-         };
-@@ -232,8 +293,16 @@ pub const App = struct {
+     }
+@@ -270,13 +313,16 @@ pub const App = struct {
+     /// Draws with `ui`: its states wake it, its loop saves the files.
+     pub fn attach(app: *App, ui: *zui.Ui) !void {
+         try app.issues.attach(ui);
++        try app.prefs_file.attach(ui);
+     }
+ 
      pub fn deinit(app: *App) void {
-         if (app.deleted) |*it| Store.free(app.gpa, it);
+         app.history.deinit();
+         app.rows_buf.deinit(app.gpa);
          app.draft.deinit();
 +        app.profile.deinit();
-         app.store.deinit();
-+        app.config.deinit();
-+    }
-+
+         app.issues.deinit();
++        app.prefs_file.deinit();
+     }
+ 
+     /// The issues.
+@@ -290,10 +336,15 @@ pub const App = struct {
+         return null;
+     }
+ 
+-    /// The issues' prefix: ZUI-1, ZUI-2...
+-    fn key(_: *const App) []const u8 {
+-        return "ZUI";
 +    /// The profile's key ("ZUI"), the issues' prefix.
 +    fn key(app: *const App) []const u8 {
-+        return app.config.getString("profile.key") orelse "";
-     }
-+
-     /// Saves the issues; false (and a warning) when they couldn't be:
-     /// the caller puts back what the file still holds.
-     fn persist(app: *App) bool {
-@@ -246,6 +315,17 @@ pub const App = struct {
-         return true;
-     }
- 
-+    /// Saves the settings; false (and a warning) when they couldn't be.
-+    fn saveConfig(app: *App) bool {
-+        if (app.config_read_only) return false;
-+        app.config.save() catch {
-+            app.report(.config_unsaved);
-+            return false;
-+        };
-+        app.settle(.config_unsaved);
-+        return true;
++        return app.prefs_file.value.key.items;
 +    }
 +
-     pub fn build(app: *App, f: *zui.Ui.Frame) !void {
-         f.title = "Tasks";
-         // Roomier than zui's dense default, as web apps are: every
-@@ -254,6 +334,7 @@ pub const App = struct {
-         defer f.popTheme();
-         // zui draws only what's built: the window's background first.
-         try f.add(.{ .rect = .{ .rect = .{ .x = 0, .y = 0, .w = f.width, .h = f.height }, .color = f.theme.colors.background } });
-+        if (!app.has_profile) return app.welcome(f);
- 
-         const actions = [_]zui.Action{
-             .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
-@@ -322,6 +403,7 @@ pub const App = struct {
- 
-     /// The form's drawer, in logical pixels.
-     const drawer_w = 420;
++    fn hasProfile(app: *const App) bool {
++        return app.key().len > 0;
+     }
 +
-     /// A problem with the files: a bar at the top of `area`. The rest.
-     fn problemBar(app: *App, f: *zui.Ui.Frame, area: Rect) !Rect {
-         if (app.problem == null) return area;
-@@ -332,7 +414,7 @@ pub const App = struct {
-         return .{ .x = area.x, .y = area.y + bar.height, .w = area.w, .h = @max(0, area.h - bar.height) };
+     /// Puts a copy of `it` as issue `number`, or takes it out (null), and
+     /// sets the next number: all or nothing (`History`'s rule).
+     fn setIssue(app: *App, number: u32, it: ?*const Issue, next: u32) !void {
+@@ -335,12 +386,15 @@ pub const App = struct {
+             if (op == .undo) app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
+         }
+     }
++
+     /// The bar's warning: a file's that didn't read, a save that failed,
+     /// an undo that couldn't; null for none.
+     pub fn problemText(app: *const App, buf: []u8) ?[]const u8 {
+         if (app.undo_failed) return "The issue couldn't be put back. Try Undo again.";
+         if (app.issues.save_error != null) return "The issues couldn't be saved. They're kept, and saved again at the next change.";
+-        return fileProblem(buf, "issues file", issues_name, app.issues.problem);
++        if (app.prefs_file.save_error != null) return "The preferences couldn't be saved. Check the disk; they're saved again at the next change.";
++        if (fileProblem(buf, "issues file", issues_name, app.issues.problem)) |t| return t;
++        return fileProblem(buf, "preferences file", prefs_name, app.prefs_file.problem);
      }
  
+     fn fileProblem(buf: []u8, what: []const u8, name: []const u8, problem: anytype) ?[]const u8 {
+@@ -352,11 +406,12 @@ pub const App = struct {
+     }
+ 
+     const Ui = zui.builder.Ui(App);
+-    pub const Msg = union(enum) { new_issue };
++    pub const Msg = union(enum) { new_issue, welcomed };
+ 
+     pub fn update(app: *App, f: *zui.Ui.Frame, msg: Msg) !void {
+         switch (msg) {
+             .new_issue => try app.startNew(f),
++            .welcomed => try app.saveProfile(f),
+         }
+     }
+ 
+@@ -370,7 +425,7 @@ pub const App = struct {
+         // Heard before the form is built: the field the focus leaves
+         // takes its text (a date typed) before the issue is saved.
+         app.save_now = false;
+-        {
++        if (app.hasProfile()) {
+             const undo = app.history.actions(f);
+             const actions = [_]zui.Action{
+                 .{ .name = "new", .label = "New Issue", .shortcut = .ctrl(.n) },
+@@ -403,7 +458,7 @@ pub const App = struct {
+         // Clear of an open drawer, its buttons with it.
+         var area = f.client;
+         if (app.drawer_at) |d| area.w = @max(0, d.x - area.x);
+-        if (try zui.widgets.toastsIn(f, @src(), &app.toasts, area)) |id| if (id == app.undo_toast) try app.edit(f, .undo);
++        if (app.hasProfile()) if (try zui.widgets.toastsIn(f, @src(), &app.toasts, area)) |id| if (id == app.undo_toast) try app.edit(f, .undo);
+         if (app.look) |l| try l.show(f);
+     }
+ 
+@@ -419,6 +474,10 @@ pub const App = struct {
+             ui.infoBar(ui.fmt("{s}", .{t}), .problem_shown).set(.severity, .warning).set(.width, .grow).node()
+         else
+             ui.column().node();
++        if (!app.hasProfile()) {
++            _ = ui.root().mount(.{ bar, app.welcome(ui) });
++            return;
++        }
+ 
+         const counts = app.countsOf();
+         // The issue's form slides in from the right while one is edited.
+@@ -471,7 +530,40 @@ pub const App = struct {
+         }
+     };
+ 
 -    /// The sidebar: the app's mark and its pages.
++    fn logoNode(ui: *Ui, size: f32) Ui.Node {
++        return ui.custom({}, struct {
++            fn draw(_: void, f: *zui.Ui.Frame, r: Rect) !void {
++                try logo(f, r);
++            }
++        }.draw).set(.width, .fixed(size)).set(.height, .fixed(size)).node();
++    }
++    /// The first run: the app's mark, a welcome, and the profile on a
++    /// card, all in the middle of the window.
++    fn welcome(app: *App, ui: *Ui) Ui.Node {
++        const intro = "Set up your profile to start. Your key numbers your issues: ZUI-1, ZUI-2 and on.";
++        return ui.column().set(.width, .grow).set(.height, .grow).set(.main_align, .center).set(.cross_align, .center)
++            .set(.padding, .all(.xl)).set(.gap, .lg).mount(.{
++                logoNode(ui, 72),
++                ui.label("Welcome to Tasks").set(.role, .title).set(.@"align", .center).set(.width, .fixed(420)),
++                ui.label(intro).set(.wrap, true).set(.@"align", .center).set(.color, ui.f.theme.colors.text_muted).set(.width, .fixed(420)),
++                ui.panel("").set(.style_name, "card").set(.width, .fixed(420)).set(.padding, .all(.xl)).mount(.{app.profileFields(ui, "Get Started", .welcomed)}),
++            }).node();
++    }
++
++    /// The profile's fields and a button saying `action`.
++    fn profileFields(_: *App, ui: *Ui, action: []const u8, comptime msg: Msg) Ui.Node {
++        return ui.column().set(.width, .grow).set(.cross_align, .stretch).set(.gap, .sm).mount(.{
++            ui.formField(.profile, "name", .{}, "Name").set(.placeholder, "Ada Lovelace").set(.max_len, 254).on(.submit, msg),
++            ui.formField(.profile, "email", .{}, "Email").set(.placeholder, "ada@example.org").set(.max_len, 254).on(.submit, msg),
++            ui.formField(.profile, "key", .{}, "Key").set(.hint, "2 to 5 capital letters, like ZUI.").set(.placeholder, "ZUI").set(.max_len, 254).on(.submit, msg),
++            // Room above the button as between fields, whose message
++            // lines keep some below them.
++            ui.column().set(.height, .fixed(ui.f.theme.spacing.md)),
++            ui.row().mount(.{ui.button(action).set(.kind, .primary).set(.width, .grow).on(.click, msg)}),
++        }).node();
++    }
++
 +    /// The sidebar: the app's mark, its pages, and who's using it.
      fn sidebar(app: *App, f: *zui.Ui.Frame, rect: Rect, open: usize) !void {
          const w = zui.widgets;
          const L = zui.layout;
-@@ -342,12 +424,20 @@ pub const App = struct {
-         try f.add(.{ .rect = .{ .rect = rect, .color = c.surface } });
-         try f.add(.{ .rect = .{ .rect = .{ .x = rect.x + rect.w - @max(1, @round(s)), .y = rect.y, .w = @max(1, @round(s)), .h = rect.h }, .color = c.border.fade(0.5) } });
+@@ -481,12 +573,20 @@ pub const App = struct {
+         try f.draw(.{ .rect = .{ .bounds = rect, .color = c.surface } });
+         try f.draw(.{ .rect = .{ .bounds = .{ .x = rect.x + rect.w - @max(1, @round(s)), .y = rect.y, .w = @max(1, @round(s)), .h = rect.h }, .color = c.border.fade(0.5) } });
  
-+        const name = app.config.getString("profile.name") orelse "";
-+        const email = app.config.getString("profile.email") orelse "";
++        const name = app.prefs_file.value.name.items;
++        const email = app.prefs_file.value.email.items;
          var l: L.Layout = .init(f.arena);
          const col = try l.node(.none, .{ .dir = .column, .width = .grow, .height = .grow, .padding = .all(pad), .gap = pad });
          const brand = try l.node(col, .{ .width = .grow, .gap = @round(f.theme.spacing.md * s), .cross_align = .center });
@@ -242,14 +306,14 @@ diff --git src/main.zig src/main.zig
          l.solve(rect);
  
          try logo(f, l.rect(mark));
-@@ -366,6 +456,104 @@ pub const App = struct {
+@@ -505,6 +605,43 @@ pub const App = struct {
              if (row.index == 0) try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, try std.fmt.allocPrint(f.arena, "{d}", .{open}), .{ .role = .caption, .@"align" = .end });
          }
-         _ = try list.end();
+         _ = try nav_list.end();
 +
 +        // Who's using it: initials on an accent disc.
 +        const a = l.rect(avatar);
-+        try f.add(.{ .rect = .{ .rect = a, .color = c.accent, .radius = .all(a.w / 2) } });
++        try f.draw(.{ .rect = .{ .bounds = a, .color = c.accent, .radius = .all(a.w / 2) } });
 +        // Each word's first character, whole (É, not half of it).
 +        var initials: [8]u8 = undefined;
 +        var n: usize = 0;
@@ -265,140 +329,45 @@ diff --git src/main.zig src/main.zig
 +        try w.label(f, l.rect(who_email), email, .{ .role = .caption });
 +    }
 +
-+    // -- The first run: the profile. ----------------------------------
-+
-+    /// The first run: the app's mark, a welcome, and the profile on a
-+    /// card, all in the middle of the window.
-+    fn welcome(app: *App, f: *zui.Ui.Frame) !void {
-+        const w = zui.widgets;
-+        const L = zui.layout;
-+        const s = f.scale;
-+        const pad = @round(f.theme.spacing.xl * s);
-+        const width = @round(420 * s);
-+        const intro = "Set up your profile to start. Your key numbers your issues: ZUI-1, ZUI-2 and on.";
-+        const area = try app.problemBar(f, f.content);
-+        var l: L.Layout = .init(f.arena);
-+        const page = try l.node(.none, .{ .dir = .column, .width = .grow, .height = .grow, .main_align = .center, .cross_align = .center, .padding = .all(pad), .gap = @round(f.theme.spacing.lg * s) });
-+        const mark = try l.node(page, .{ .width = .fixed(@round(72 * s)), .height = .fixed(@round(72 * s)) });
-+        const title = try l.node(page, .{ .width = .fixed(width), .content = try w.labelContent(f, "Welcome to Tasks", .{ .role = .title }) });
-+        const text = try l.node(page, .{ .width = .fixed(width), .content = try w.labelContent(f, intro, .{ .wrap = true, .color = f.theme.colors.text_muted }) });
-+        const box = try l.node(page, .{ .width = .fixed(width), .height = .fixed(profileHeight(f) + 3 * pad), .padding = .all(pad) });
-+        const fields = try l.node(box, .{ .width = .grow, .height = .grow });
-+        l.solve(area);
-+        try logo(f, l.rect(mark));
-+        try w.label(f, l.rect(title), "Welcome to Tasks", .{ .role = .title, .@"align" = .center });
-+        try w.label(f, l.rect(text), intro, .{ .wrap = true, .@"align" = .center, .color = f.theme.colors.text_muted });
-+        try card(f, l.rect(box));
-+        if (try app.profileFields(f, l.rect(fields), "Get Started", true)) app.has_profile = true;
-+    }
-+
-+    fn profileHeight(f: *const zui.Ui.Frame) f32 {
-+        // Three fields of a label, a control and a message line, then
-+        // the button.
-+        const h = controlH(f);
-+        return 3 * (h * 2.4) + h + 2 * @round(f.theme.spacing.md * f.scale);
-+    }
-+
-+    /// The profile's fields and a button saying `action` (as wide as
-+    /// they are when `wide`); true once they're saved.
-+    fn profileFields(app: *App, f: *zui.Ui.Frame, rect: Rect, action: []const u8, wide: bool) !bool {
-+        const w = zui.widgets;
-+        const L = zui.layout;
-+        const form = &app.profile;
-+        const h = controlH(f);
-+        const ctl = try w.fixedContent(f, 0, h);
-+        const Row = struct { path: []const u8, label: []const u8, hint: []const u8 = "", placeholder: []const u8 = "" };
-+        const rows = [_]Row{
-+            .{ .path = "name", .label = "Name", .placeholder = "Ada Lovelace" },
-+            .{ .path = "email", .label = "Email", .placeholder = "ada@example.org" },
-+            .{ .path = "key", .label = "Key", .hint = "2 to 5 capital letters, like ZUI.", .placeholder = "ZUI" },
-+        };
-+        var l: L.Layout = .init(f.arena);
-+        const col = try l.node(.none, .{ .dir = .column, .width = .grow, .gap = @round(f.theme.spacing.sm * f.scale) });
-+        var nodes: [rows.len]L.Node = undefined;
-+        for (rows, &nodes) |r, *n| n.* = try l.node(col, .{ .width = .grow, .content = try P.fieldContent(f, r.label, ctl, .{ .hint = r.hint }) });
-+        // Room above the button as between fields, whose message lines
-+        // keep some below them.
-+        _ = try l.node(col, .{ .height = .fixed(@round(f.theme.spacing.md * f.scale)) });
-+        const button = try l.node(col, .{ .width = if (wide) .grow else .fixed(@round(140 * f.scale)), .height = .fixed(h) });
-+        l.solve(rect);
-+        inline for (rows, nodes, 0..) |r, n, k| {
-+            const fld = try form.field(f, r.path, .{}, l.rect(n), r.label, .{ .hint = r.hint });
-+            const typed = try w.textInput(f, @src(), fld.control, form.gpa, fld.value, .{ .key = k, .max_len = 254, .placeholder = r.placeholder });
-+            try form.endField(f, fld);
-+            if (typed.submitted) return app.saveProfile(f);
-+        }
-+        if (try w.button(f, @src(), l.rect(button), action, .{ .kind = .primary })) return app.saveProfile(f);
-+        return false;
-+    }
-+    fn saveProfile(app: *App, f: *zui.Ui.Frame) !bool {
-+        if (!try app.profile.submit(f)) return false;
++    // -- The profile. ---------------------------------------------------
++    fn saveProfile(app: *App, f: *zui.Ui.Frame) !void {
++        if (!try app.profile.submit(f)) return;
++        defer app.profile.finish();
 +        const v = &app.profile.values;
-+        try app.config.setString("profile.name", std.mem.trim(u8, v.name.items, " "));
-+        try app.config.setString("profile.email", std.mem.trim(u8, v.email.items, " "));
-+        try app.config.setString("profile.key", v.key.items);
-+        const saved = app.saveConfig();
-+        app.profile.finish();
-+        // Not saved: the values stay to try again, the bar says why.
-+        if (!saved) return false;
++        const p = &app.prefs_file.value;
++        // The values copied first: out of memory changes nothing.
++        var copies: [3]Text = .{ .empty, .empty, .empty };
++        errdefer for (&copies) |*t| t.deinit(app.gpa);
++        for ([_][]const u8{ std.mem.trim(u8, v.name.items, " "), std.mem.trim(u8, v.email.items, " "), v.key.items }, &copies) |src, *dst| try dst.appendSlice(app.gpa, src);
++        for ([_]*Text{ &p.name, &p.email, &p.key }, &copies) |dst, *src| {
++            dst.deinit(app.gpa);
++            dst.* = src.*;
++            src.* = .empty;
++        }
++        app.prefs_file.changed(app.now_ms);
 +        try app.profile.reset(v.*); // saved: nothing changed since
 +        _ = app.toasts.show("Profile saved", .{});
-+        return true;
      }
  
      // -- The issues. ----------------------------------------------------
-@@ -439,7 +627,7 @@ pub const App = struct {
-             const lx = r.x + pad;
-             const lw = @max(0, rx - lx - pad);
-             const key_w = @round(64 * s);
--            try w.label(f, .{ .x = lx, .y = top, .w = key_w, .h = line }, try std.fmt.allocPrint(f.arena, "#{d}", .{it.number}), .{ .role = .caption, .color = muted });
-+            try w.label(f, .{ .x = lx, .y = top, .w = key_w, .h = line }, try std.fmt.allocPrint(f.arena, "{s}-{d}", .{ app.key(), it.number }), .{ .role = .caption, .color = muted });
-             try w.label(f, .{ .x = lx + key_w, .y = top, .w = @max(0, lw - key_w), .h = line }, it.title, .{ .weight = .semibold });
-             const first = std.mem.sliceTo(it.description, '\n');
-             if (first.len > 0) try w.label(f, .{ .x = lx + key_w, .y = top + line, .w = @max(0, lw - key_w), .h = line }, first, .{ .role = .caption, .color = muted });
-@@ -502,7 +690,7 @@ pub const App = struct {
-         const gap = @round(f.theme.spacing.md * s);
-         const pad = @round(f.theme.spacing.xl * s);
-         const heading = switch (app.editing) {
--            .issue => |n| try std.fmt.allocPrint(f.arena, "Edit #{d}", .{n}),
-+            .issue => |n| try std.fmt.allocPrint(f.arena, "Edit {s}-{d}", .{ app.key(), n }),
-             else => "New Issue",
-         };
-         // Ctrl+S from a field: as Save's click would, it leaves the
-@@ -675,7 +863,7 @@ pub const App = struct {
-         // Saved: the drawer closes, the toast says so.
-         app.editing = .none;
-         var buf: [64]u8 = undefined;
--        _ = app.toasts.show(std.fmt.bufPrint(&buf, "Saved #{d}", .{number}) catch "Saved", .{});
-+        _ = app.toasts.show(std.fmt.bufPrint(&buf, "Saved {s}-{d}", .{ app.key(), number }) catch "Saved", .{});
-     }
- 
-     /// Deletes the issue being edited; a toast offers Undo (the latest
-@@ -696,7 +884,7 @@ pub const App = struct {
-         app.deleted = it;
-         app.editing = .none;
-         var buf: [64]u8 = undefined;
--        app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted #{d}", .{n}) catch "Deleted", .{ .action = "Undo" });
-+        app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted {s}-{d}", .{ app.key(), n }) catch "Deleted", .{ .action = "Undo" });
-     }
- 
-     /// Puts the issue last deleted back. One that couldn't be (no
-@@ -739,7 +927,7 @@ pub fn main(init: std.process.Init) !void {
+@@ -855,7 +992,7 @@ pub fn main(init: std.process.Init) !void {
  
      var dirs = try zui.paths.dirs(gpa, init.environ_map, app_id);
      defer dirs.deinit(gpa);
 -    var app = try App.init(gpa, io, dirs.data);
 +    var app = try App.init(gpa, io, dirs.config, dirs.data);
      defer app.deinit();
- 
-     var sans: zui.fonts.Sans = undefined;
-@@ -762,11 +950,13 @@ const testing = std.testing;
+     var look: zui.LiveStyles = try .init(gpa, styles_path);
+     defer look.deinit();
+@@ -879,9 +1016,16 @@ const testing = std.testing;
  const Headless = zui.headless.Window;
  const Finder = zui.testing.Finder;
  
--/// An app on its own data directory, and a window per step
++/// A preferences file with Ada's profile.
++const ada = "{\"version\":1,\"value\":{\"name\":\"Ada Lovelace\",\"email\":\"ada@example.org\",\"key\":\"ZUI\"}}";
++
 +/// An app on its own config and data directories, and a window per step
- /// (a headless window's run ends once nothing more is due).
++/// (a headless window's run ends once nothing more is due).
  const Harness = struct {
      tmp: testing.TmpDir,
 +    config_dir: [256]u8 = undefined,
@@ -407,32 +376,36 @@ diff --git src/main.zig src/main.zig
      data_len: usize = 0,
      ui: zui.Ui,
      sans: zui.fonts.Sans = undefined,
-@@ -780,13 +970,22 @@ const Harness = struct {
+@@ -896,21 +1040,23 @@ const Harness = struct {
      /// 9 December 2026 at noon, UTC: the wall clock in every step.
      const noon: i96 = (@as(i96, 20796) * std.time.s_per_day + 12 * std.time.s_per_hour) * std.time.ns_per_s;
  
 -    fn create() !*Harness {
+-        return createWith(null);
 +    fn create(profile: bool) !*Harness {
++        return createWith(if (profile) ada else null, null);
+     }
+ 
+-    /// With `issues` as its file's bytes (null: none).
+-    fn createWith(issues: ?[]const u8) !*Harness {
++    /// With `prefs` and `issues` as those files' bytes (null: none).
++    fn createWith(prefs: ?[]const u8, issues: ?[]const u8) !*Harness {
          const h = try testing.allocator.create(Harness);
          errdefer testing.allocator.destroy(h);
          h.* = .{ .tmp = testing.tmpDir(.{}), .ui = zui.Ui.init(testing.allocator) };
 +        h.config_len = (try std.fmt.bufPrint(&h.config_dir, ".zig-cache/tmp/{s}/config", .{h.tmp.sub_path})).len;
          h.data_len = (try std.fmt.bufPrint(&h.data_dir, ".zig-cache/tmp/{s}/data", .{h.tmp.sub_path})).len;
          try h.sans.init(&h.ui);
+         h.styles = try zui.Styles.load(testing.allocator, styles_file, null);
+         h.ui.styles = &h.styles;
++        if (prefs) |b| try h.put("config/" ++ prefs_name, b);
+         if (issues) |b| try h.put("data/" ++ issues_name, b);
 -        h.app = try .init(testing.allocator, testing.io, h.dataDir());
-+        if (profile) {
-+            var s = try zui.Settings.init(testing.allocator, testing.io, h.configDir(), config_name);
-+            defer s.deinit();
-+            try s.setString("profile.name", "Ada Lovelace");
-+            try s.setString("profile.email", "ada@example.org");
-+            try s.setString("profile.key", "ZUI");
-+            try s.save();
-+        }
 +        h.app = try .init(testing.allocator, testing.io, h.configDir(), h.dataDir());
+         try h.app.attach(&h.ui);
          return h;
      }
- 
-@@ -798,6 +997,9 @@ const Harness = struct {
+@@ -929,6 +1075,9 @@ const Harness = struct {
          testing.allocator.destroy(h);
      }
  
@@ -442,22 +415,33 @@ diff --git src/main.zig src/main.zig
      fn dataDir(h: *const Harness) []const u8 {
          return h.data_dir[0..h.data_len];
      }
-@@ -857,9 +1059,44 @@ const Harness = struct {
-         return true;
+@@ -939,6 +1088,12 @@ const Harness = struct {
+         return IssuesFile.load(testing.allocator, testing.io, h.dataDir(), issues_name, .{ .max_bytes = max_bytes });
+     }
+ 
++    fn savedPrefs(h: *Harness) !PrefsFile {
++        try h.app.prefs_file.save();
++        return PrefsFile.load(testing.allocator, testing.io, h.configDir(), prefs_name, .{});
++    }
++
++    /// A fresh window for the next step's input.
+     fn window(h: *Harness) !*Headless {
+         if (h.w) |*w| w.close();
+         h.w = try .open(testing.allocator, h.size[0], h.size[1], 1);
+@@ -999,9 +1154,42 @@ const Harness = struct {
+         try a.expectAccessible(.{});
      }
  };
-+test "the first run asks for a profile, checks it, and keeps it" {
++test "tasks: the first run asks for a profile, checks it, and keeps it" {
 +    const h = try Harness.create(false);
 +    defer h.destroy();
 +    try h.run();
 +    try testing.expect(h.has(.{ .role = .button, .label = "Get Started" }));
-+    var audit = try zui.testing.audit(testing.allocator, .fromUi(&h.ui, h.w.?.bitmap()));
-+    defer audit.deinit();
-+    try audit.expectAccessible(.{});
++    try h.audit();
 +
 +    // Nothing typed: each field says what it needs.
 +    try h.click(.{ .role = .button, .label = "Get Started" });
-+    try testing.expect(!h.app.has_profile);
++    try testing.expect(!h.app.hasProfile());
 +    try testing.expectEqual(3, try h.count(.{ .role = .alert, .label = "This is required." }));
 +
 +    try h.fill(.{ .role = .text_input, .label = "Name" }, "Ada Lovelace");
@@ -468,178 +452,126 @@ diff --git src/main.zig src/main.zig
 +
 +    try h.fill(.{ .role = .text_input, .label = "Email" }, "ada@example.org");
 +    try h.click(.{ .role = .button, .label = "Get Started" });
-+    try testing.expect(!h.app.has_profile);
++    try testing.expect(!h.app.hasProfile());
 +    try testing.expect(h.has(.{ .role = .alert, .label = "Use 2 to 5 capital letters, like ZUI." }));
 +
 +    try h.fill(.{ .role = .text_input, .label = "Key" }, "ZUI");
 +    try h.click(.{ .role = .button, .label = "Get Started" });
-+    try testing.expect(h.app.has_profile);
++    try testing.expect(h.app.hasProfile());
 +
 +    // Saved: the next launch has it.
-+    var s = try zui.Settings.load(testing.allocator, testing.io, h.configDir(), config_name);
-+    defer s.deinit();
-+    try testing.expectEqualStrings("ZUI", s.getString("profile.key").?);
-+    try testing.expectEqualStrings("Ada Lovelace", s.getString("profile.name").?);
++    var p = try h.savedPrefs();
++    defer p.deinit();
++    try testing.expectEqualStrings("ZUI", p.value.key.items);
++    try testing.expectEqualStrings("Ada Lovelace", p.value.name.items);
 +}
  
--test "an issue is checked, saved, numbered, and there at the next launch" {
+ test "tasks: an issue is checked, saved, numbered by the key, and there at the next launch" {
 -    const h = try Harness.create();
-+test "an issue is checked, saved, numbered by the key, and there at the next launch" {
 +    const h = try Harness.create(true);
      defer h.destroy();
      try h.run();
      try testing.expect(h.has(.{ .role = .label, .label_contains = "No issues yet" }));
-@@ -887,7 +1124,7 @@ test "an issue is checked, saved, numbered, and there at the next launch" {
-     try testing.expectEqual(1, it.number);
-     try testing.expectEqualStrings("Write the tutorial", it.title);
-     try testing.expectEqualStrings("2026-12-10", it.due);
--    try testing.expect(h.has(.{ .role = .label, .label = "#1" }));
-+    try testing.expect(h.has(.{ .role = .label, .label = "ZUI-1" }));
- 
-     var audit = try zui.testing.audit(testing.allocator, .fromUi(&h.ui, h.w.?.bitmap()));
-     defer audit.deinit();
-@@ -902,14 +1139,17 @@ test "an issue is checked, saved, numbered, and there at the next launch" {
-     try testing.expectEqualStrings("Write the tutorial", again.issues.items[0].title);
-     try testing.expectEqual(2, again.next_number);
+@@ -1039,9 +1227,10 @@ test "tasks: an issue is checked, saved, numbered by the key, and there at the n
+     try testing.expectEqualStrings("Write the tutorial", again.value.issues.items[0].title.items);
+     try testing.expectEqual(2, again.value.next_number);
  }
 +
- test "a damaged issues file is kept aside, not overwritten, and the app starts empty" {
-     var tmp = testing.tmpDir(.{});
-     defer tmp.cleanup();
-     try tmp.dir.createDirPath(testing.io, "data");
-     try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "{ not json" });
-     var buf: [256]u8 = undefined;
-+    var cbuf: [256]u8 = undefined;
-     const data = try std.fmt.bufPrint(&buf, ".zig-cache/tmp/{s}/data", .{tmp.sub_path});
--    var app = try App.init(testing.allocator, testing.io, data);
-+    const config = try std.fmt.bufPrint(&cbuf, ".zig-cache/tmp/{s}/config", .{tmp.sub_path});
-+    var app = try App.init(testing.allocator, testing.io, config, data);
-     defer app.deinit();
-     try testing.expect(app.problem != null);
-     try testing.expectEqual(0, app.store.issues.items.len);
-@@ -918,8 +1158,8 @@ test "a damaged issues file is kept aside, not overwritten, and the app starts e
-     try testing.expectEqualStrings("{ not json", kept);
+ test "tasks: a damaged issues file is kept aside and said so; two issues of one number are told apart" {
+     {
+-        const h = try Harness.createWith("{ not json");
++        const h = try Harness.createWith(ada, "{ not json");
+         defer h.destroy();
+         try h.run();
+         try testing.expectEqual(0, h.app.list().len);
+@@ -1051,7 +1240,7 @@ test "tasks: a damaged issues file is kept aside and said so; two issues of one
+         try testing.expectEqualStrings("{ not json", kept);
+     }
+     const twice = "{\"version\":1,\"value\":{\"next_number\":2,\"issues\":[{\"number\":1,\"title\":\"x\"},{\"number\":1,\"title\":\"y\"}]}}";
+-    const h = try Harness.createWith(twice);
++    const h = try Harness.createWith(ada, twice);
+     defer h.destroy();
+     try testing.expectEqual(1, h.app.list()[0].number);
+     try testing.expectEqual(2, h.app.list()[1].number);
+@@ -1076,7 +1265,7 @@ fn issue(h: *Harness, number: u32) ?*Issue {
  }
  
--/// Two issues saved through the form: "Write the tutorial" (#1) and
--/// "Fix the build" (#2, done).
-+/// Two issues saved through the form: "Write the tutorial" (ZUI-1) and
-+/// "Fix the build" (ZUI-2, done).
- fn twoIssues(h: *Harness) !void {
-     try h.run();
-     try h.press(.n, .{ .ctrl = true });
-@@ -934,12 +1174,12 @@ fn twoIssues(h: *Harness) !void {
- }
- 
- test "a title too short is refused; an issue edited keeps its number and when it was made" {
+ test "tasks: a title too short is refused; an issue edited keeps its number and when it was made" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try twoIssues(h);
-     const made = h.app.store.issues.items[0].created;
- 
--    try h.click(.{ .role = .label, .label = "#1" });
-+    try h.click(.{ .role = .label, .label = "ZUI-1" });
-     try testing.expect(h.app.editing == .issue and h.app.editing.issue == 1);
-     {
-         // The row clicked is selected and focused: its text still reads.
-@@ -970,10 +1210,10 @@ test "a title too short is refused; an issue edited keeps its number and when it
+     const made = issue(h, 1).?.created;
+@@ -1105,7 +1294,7 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
  }
  
- test "a deleted issue comes back with Undo, and both are saved" {
+ test "tasks: a deleted issue comes back with Undo, and both are saved" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try twoIssues(h);
--    try h.click(.{ .role = .label, .label = "#1" });
-+    try h.click(.{ .role = .label, .label = "ZUI-1" });
-     try h.click(.{ .role = .button, .label = "Delete" });
-     try testing.expect(h.app.store.find(1) == null);
-     {
-@@ -995,16 +1235,33 @@ fn tmpPath(buf: []u8, tmp: *const testing.TmpDir, sub: []const u8) ![]const u8 {
-     return std.fmt.bufPrint(buf, ".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, sub });
+     try h.click(.{ .role = .label, .label = "ZUI-1" });
+@@ -1126,7 +1315,7 @@ test "tasks: a deleted issue comes back with Undo, and both are saved" {
  }
  
-+test "a damaged config is kept aside too, never written over" {
-+    var tmp = testing.tmpDir(.{});
-+    defer tmp.cleanup();
-+    try tmp.dir.createDirPath(testing.io, "config");
-+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "config/" ++ config_name, .data = "= not settings" });
-+    var b1: [256]u8 = undefined;
-+    var b2: [256]u8 = undefined;
-+    var app = try App.init(testing.allocator, testing.io, try tmpPath(&b1, &tmp, "config"), try tmpPath(&b2, &tmp, "data"));
-+    defer app.deinit();
-+    try testing.expect(app.problem != null);
-+    const kept = try tmp.dir.readFileAlloc(testing.io, "config/" ++ config_name ++ ".broken", testing.allocator, .limited(100));
-+    defer testing.allocator.free(kept);
-+    try testing.expectEqualStrings("= not settings", kept);
+ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z redoes them" {
+-    const h = try Harness.create();
++    const h = try Harness.create(true);
+     defer h.destroy();
+     try twoIssues(h);
+     try h.click(.{ .role = .label, .label = "ZUI-1" });
+@@ -1145,8 +1334,20 @@ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z red
+     try testing.expectEqual(Status.done, issue(h, 2).?.status);
+ }
+ 
++test "tasks: the profile's email must be one" {
++    const h = try Harness.create(false);
++    defer h.destroy();
++    try h.run();
++    try h.fill(.{ .role = .text_input, .label = "Name" }, "Ada Lovelace");
++    try h.fill(.{ .role = .text_input, .label = "Email" }, "ada at example");
++    try h.fill(.{ .role = .text_input, .label = "Key" }, "ZUI");
++    try h.click(.{ .role = .button, .label = "Get Started" });
++    try testing.expect(!h.app.hasProfile());
++    try testing.expect(h.has(.{ .role = .alert, .label_contains = "email" }));
 +}
 +
- test "a second damaged file is kept beside the first, and one that can't be kept aside is never written over" {
-     var tmp = testing.tmpDir(.{});
-     defer tmp.cleanup();
-     try tmp.dir.createDirPath(testing.io, "data");
-     try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name ++ ".broken", .data = "first" });
-     try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "second" });
-+    var b1: [256]u8 = undefined;
-     var b2: [256]u8 = undefined;
-+    const config = try tmpPath(&b1, &tmp, "config");
-     const data = try tmpPath(&b2, &tmp, "data");
-     {
--        var app = try App.init(testing.allocator, testing.io, data);
-+        var app = try App.init(testing.allocator, testing.io, config, data);
-         defer app.deinit();
-         var pb: [256]u8 = undefined;
-         try testing.expect(std.mem.indexOf(u8, app.problemText(&pb), issues_name ++ ".broken-2") != null);
-@@ -1024,7 +1281,7 @@ test "a second damaged file is kept beside the first, and one that can't be kept
-         try tmp.dir.writeFile(testing.io, .{ .sub_path = try std.fmt.bufPrint(&nb, "data/" ++ issues_name ++ ".broken-{d}", .{k}), .data = "x" });
-     }
-     try tmp.dir.writeFile(testing.io, .{ .sub_path = "data/" ++ issues_name, .data = "third" });
--    var app = try App.init(testing.allocator, testing.io, data);
-+    var app = try App.init(testing.allocator, testing.io, config, data);
-     defer app.deinit();
-     try testing.expect(app.read_only);
-     try testing.expect(!app.persist());
-@@ -1034,7 +1291,7 @@ test "a second damaged file is kept beside the first, and one that can't be kept
- }
- 
- test "a save that fails keeps the form open, takes no number, and the warning goes once it works" {
+ test "tasks: a save that fails says so, keeps the issues, and the warning goes once one works" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try h.run();
      // A file where the data directory goes: nothing can be saved.
-@@ -1056,7 +1313,7 @@ test "a save that fails keeps the form open, takes no number, and the warning go
+@@ -1171,7 +1372,7 @@ test "tasks: a save that fails says so, keeps the issues, and the warning goes o
  }
  
- test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1072,7 +1329,7 @@ test "Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
+@@ -1187,7 +1388,7 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
  }
  
- test "every field of the form is in reach at 800 by 600" {
+ test "tasks: every field of the form is in reach at 800 by 540" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
-     h.size = .{ 800, 600 };
+     h.size = .{ 800, 540 };
      try h.run();
-@@ -1087,8 +1344,34 @@ test "every field of the form is in reach at 800 by 600" {
-     try testing.expect(due.bounds.y + due.bounds.h <= 600);
+@@ -1202,11 +1403,33 @@ test "tasks: every field of the form is in reach at 800 by 540" {
+     try testing.expect(due.bounds.y + due.bounds.h <= 540);
  }
  
-+test "initials are whole characters" {
-+    const h = try Harness.create(true);
++test "tasks: initials are whole characters" {
++    const h = try Harness.createWith("{\"version\":1,\"value\":{\"name\":\"élodie ünal\",\"email\":\"e@example.org\",\"key\":\"ZUI\"}}", null);
 +    defer h.destroy();
-+    try h.app.config.setString("profile.name", "élodie ünal");
 +    try h.run();
 +    try testing.expect(h.has(.{ .role = .label, .label = "ÉÜ" }));
 +}
 +
-+test "a profile that can't be saved says so and stays to try again" {
++test "tasks: preferences that can't be saved say so" {
 +    const h = try Harness.create(false);
 +    defer h.destroy();
 +    try h.run();
@@ -648,114 +580,72 @@ diff --git src/main.zig src/main.zig
 +    try h.fill(.{ .role = .text_input, .label = "Email" }, "ada@example.org");
 +    try h.fill(.{ .role = .text_input, .label = "Key" }, "ZUI");
 +    try h.click(.{ .role = .button, .label = "Get Started" });
-+    try testing.expect(!h.app.has_profile);
-+    try testing.expect(h.has(.{ .role = .alert, .label_contains = "settings couldn't be saved" }));
-+    try testing.expectEqualStrings("Ada Lovelace", h.app.profile.values.name.items);
-+
-+    try std.Io.Dir.cwd().deleteFile(testing.io, h.configDir());
-+    try h.click(.{ .role = .button, .label = "Get Started" });
-+    try testing.expect(h.app.has_profile);
++    try testing.expect(h.app.hasProfile());
++    try testing.expectError(error.NotDir, h.app.prefs_file.save());
++    try h.run();
++    try testing.expect(h.has(.{ .role = .alert, .label_contains = "preferences couldn't be saved" }));
 +}
 +
- test "a card due tomorrow turns late at midnight" {
--    const h = try Harness.create();
-+    const h = try Harness.create(true);
-     defer h.destroy();
+ test "tasks: a card due tomorrow turns late at midnight" {
      const ten_days_ago = @divFloor(Harness.noon, std.time.ns_per_s) - 10 * std.time.s_per_day;
-     try h.app.store.put(.{ .number = 1, .title = "Soon", .due = "2026-12-10", .created = @intCast(ten_days_ago), .updated = @intCast(ten_days_ago) });
-@@ -1101,7 +1384,7 @@ test "a card due tomorrow turns late at midnight" {
- test "an issue made late in the evening keeps its day when edited" {
+     var buf: [256]u8 = undefined;
+     const file = try std.fmt.bufPrint(&buf, "{{\"version\":1,\"value\":{{\"next_number\":2,\"issues\":[{{\"number\":1,\"title\":\"Soon\",\"due\":\"2026-12-10\",\"created\":{d},\"updated\":{d}}}]}}}}", .{ ten_days_ago, ten_days_ago });
+-    const h = try Harness.createWith(file);
++    const h = try Harness.createWith(ada, file);
+     defer h.destroy();
+     try h.run();
+     const midnight: i96 = @as(i96, 20797) * std.time.s_per_day * std.time.ns_per_s;
+@@ -1216,7 +1439,7 @@ test "tasks: a card due tomorrow turns late at midnight" {
+ test "tasks: an issue made late in the evening keeps its day when edited" {
      // Off Linux the local zone is UTC, whatever TZ says.
-     if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+     if (builtin.os.tag != .linux) return error.SkipZigTest;
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      var env: std.process.Environ.Map = .init(testing.allocator);
      defer env.deinit();
-@@ -1116,14 +1399,14 @@ test "an issue made late in the evening keeps its day when edited" {
-     try h.press(.enter, .{});
-     try h.press(.s, .{ .ctrl = true });
-     try testing.expectEqual(1, h.app.store.issues.items.len);
--    try h.click(.{ .role = .label, .label = "#1" });
-+    try h.click(.{ .role = .label, .label = "ZUI-1" });
-     try h.fill(.{ .role = .text_input, .label = "Title" }, "Late one, edited");
-     try h.press(.s, .{ .ctrl = true });
-     try testing.expectEqualStrings("Late one, edited", h.app.store.issues.items[0].title);
+@@ -1238,7 +1461,7 @@ test "tasks: an issue made late in the evening keeps its day when edited" {
  }
  
- test "a title past its limit in characters is refused, not cut" {
+ test "tasks: a title past its limit in characters is refused, not cut" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1138,7 +1421,7 @@ test "a title past its limit in characters is refused, not cut" {
+@@ -1253,7 +1476,7 @@ test "tasks: a title past its limit in characters is refused, not cut" {
  }
  
- test "Ctrl+S takes the date typed, or refuses it, without Enter" {
+ test "tasks: Ctrl+S takes the date typed, or refuses it, without Enter" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1153,7 +1436,7 @@ test "Ctrl+S takes the date typed, or refuses it, without Enter" {
+@@ -1268,7 +1491,7 @@ test "tasks: Ctrl+S takes the date typed, or refuses it, without Enter" {
  }
  
- test "a new issue saved after midnight is checked against the day it's saved" {
+ test "tasks: a new issue saved after midnight is checked against the day it's saved" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      h.wall = Harness.noon + (11 * std.time.s_per_hour + 59 * std.time.s_per_min) * std.time.ns_per_s;
      try h.run();
-@@ -1168,7 +1451,7 @@ test "a new issue saved after midnight is checked against the day it's saved" {
+@@ -1283,7 +1506,7 @@ test "tasks: a new issue saved after midnight is checked against the day it's sa
  }
  
- test "a title is checked as it will be saved, spaces trimmed" {
+ test "tasks: a title is checked as it will be saved, spaces trimmed" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1182,12 +1465,12 @@ test "a title is checked as it will be saved, spaces trimmed" {
+@@ -1297,7 +1520,7 @@ test "tasks: a title is checked as it will be saved, spaces trimmed" {
  }
  
- test "only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {
+ test "tasks: only the latest delete offers Undo, and an Undo that fails keeps the issue to try again" {
 -    const h = try Harness.create();
 +    const h = try Harness.create(true);
      defer h.destroy();
      try twoIssues(h);
--    try h.click(.{ .role = .label, .label = "#1" });
-+    try h.click(.{ .role = .label, .label = "ZUI-1" });
-     try h.click(.{ .role = .button, .label = "Delete" });
--    try h.click(.{ .role = .label, .label = "#2" });
-+    try h.click(.{ .role = .label, .label = "ZUI-2" });
-     try h.click(.{ .role = .button, .label = "Delete" });
-     try testing.expectEqual(1, try h.count(.{ .role = .button, .label = "Undo" }));
- 
-diff --git src/store.zig src/store.zig
---- src/store.zig
-+++ src/store.zig
-@@ -73,6 +73,7 @@ pub const Store = struct {
-         out.due = try gpa.dupe(u8, it.due);
-         return out;
-     }
-+
-     /// The issues in `dir`/`issues_name`: none when there's no file.
-     /// A file that doesn't read, or names an issue twice, is
-     /// `error.Malformed`.
-@@ -109,6 +110,7 @@ pub const Store = struct {
-         s.next_number = @max(s.next_number, parsed.value.next_number);
-         return s;
-     }
-+
-     /// Writes the issues to `dir`/`issues_name`: a new file, synced, then
-     /// renamed over the old one, so a crash leaves one or the other.
-     /// More than `load` reads back is `error.TooLarge`, the file left.
-@@ -160,6 +162,7 @@ pub const Store = struct {
-         }
-     }
- };
-+
- /// How many files that didn't read are kept, each under a name of its
- /// own: `issues.json.broken`, then `.broken-2`...
- pub const max_kept_aside = 9;
+     try h.click(.{ .role = .label, .label = "ZUI-1" });

@@ -8,14 +8,17 @@ order: 3
 # Examples
 
 Each example is one file in [`examples/`](https://github.com/forinda/z-ui/tree/main/examples), run with
-`zig build <name>` (Linux, Wayland). Each comes with a test that drives it headless, clicking and typing, so they keep
-working as zui changes.
+`zig build <name>` (Linux, Wayland or X11). Each comes with a test that drives it headless, clicking and typing, so
+they keep working as zui changes. The pictures here are drawn the same way: `zig build docs-shots` in z-ui drives each
+example through its accessibility tree to the state shown and checks it with zui's accessibility audit.
 
 ## hello
 
 ```sh
 zig build hello
 ```
+
+![The hello example: "Hello from zui." in bold over a "Click me" button](/examples/hello.png)
 
 A label and a button counting clicks, one under the other: the app from [Getting started](/guide/getting-started),
 explained there line by line.
@@ -44,7 +47,7 @@ It shows:
 zig build form
 ```
 
-![The form example after Send: a box at the top reading "2 problems to fix" with two links, "Confirm password: Doesn't match the password." and "Link 2: This is required."; Name, Email, Password, Confirm password and Country labels in a column beside their fields (Country a combobox showing Kenya), two Link rows with Remove buttons, the second empty and marked "This is required." in red, an "Add a link" button, a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
+![The form example after Send with nothing typed: a box at the top reading "3 problems to fix" with three links, "Email: This is required.", "Password: This is required." and "Confirm password: This is required."; Name, Email, Password, Confirm password, Username and Country labels in a column beside their fields, the three required ones edged in red with "This is required." under them and Email focused; an "Add a link" button, a "Send me news" checkbox, and Clear and Send buttons at the bottom right](/examples/form.png)
 
 A form whose screen is a [builder](/guide/building-screens) grid: a column of labels as wide as the longest, a column
 of fields taking the rest, and a row of buttons spanning both. Widen the window and the fields stretch while the
@@ -86,12 +89,24 @@ plan. It shows:
 zig build tasks
 ```
 
-An issue tracker for one person: a first-run splash asking who you are, a sidebar beside the issues as cards
-(status pills, priority, due dates, when each was updated), filtered by tabs, searched and sorted, an issue's form in
-a drawer sliding in beside them with rules and a check across fields, due dates typed in words, issues saved as JSON,
-and preferences for the style. The [Tasks tutorial](/tutorials/tasks/01-window) builds it step by step.
+![The tasks example: a sidebar with the app's mark, Issues and Preferences, and Ada Lovelace at its foot; three issues under All, Open and Done tabs, ZUI-3 "Polish the issue cards" selected with an In progress pill, High priority and a due date; its form in a card on the right with Delete, Save and close at the top, then Title, Description, Status, Priority and Due](/examples/tasks.png)
 
-![The tasks example: a sidebar with the app's mark, Issues and Preferences, and Ada Lovelace at its foot; three issue cards under All, Open and Done tabs, ZUI-3 "Polish the issue cards" selected with an In progress pill, High priority and a due date; its form in a drawer on the right with Delete, Save and close at the top, then Title, Description, Status, Priority and Due](/examples/tasks.png)
+An issue tracker for one person: a first-run splash asking who you are, a sidebar beside the issues (status pills,
+priority, due dates, when each was updated), filtered by tabs, searched and sorted, an issue's form in a drawer
+sliding in beside them with rules and a check across fields, due dates typed in words, and preferences for the style.
+The [Tasks tutorial](/tutorials/tasks/01-window) builds it step by step. It shows:
+
+- [saved app state](/guide/app-state#persisted): the issues and the preferences each a `zui.Persisted` JSON file,
+  saved a second after a change off the frame's thread, a file that doesn't read kept aside and said in an info bar,
+  the app's first file format read and upgraded;
+- [undo and redo](/guide/app-state#undo-and-redo): every save, edit and delete a `zui.History` step, undone by the
+  delete toast's Undo, Ctrl+Z and Ctrl+Shift+Z;
+- [State and Derived](/guide/app-state#state-and-derived): the filter, the search and the sort as `zui.State`s, the
+  rows shown and the counts `zui.Derived`s worked out again only when one moves;
+- [styles as data](/guide/styles-as-data): the cards and the drawer's look in `tasks_styles.zon`, followed live in a
+  Debug build;
+- [forms](/guide/forms) with rules, a check across fields and dates typed in words; a toast's action; one instance a
+  session; the window's size kept.
 
 ## showcase
 
@@ -123,7 +138,7 @@ runs, the window follows. Other builds keep the styles they were built with unti
 zig build widgets
 ```
 
-![The widgets example: a menu bar with the View menu open over a Controls sidebar of buttons, a checkbox, a switch, radios and a slider, beside tabs and a panel](/examples/widgets.png)
+![The widgets example: a File and View menu bar over a Controls sidebar of a toolbar, buttons, a checkbox, a switch, radios, a segmented control, toggle buttons, an Inbox button, a slider and an Ink color button, beside tabs over the Preview panel with its document tabs, Insert and Working buttons and a spinner, and a status bar](/examples/widgets.png)
 
 Every widget in one window: a menu bar (**File › About…** opens the about dialog, its credits and licenses on pages, **View** toggles the theme and wrapping), a
 sidebar of controls in a tone of its own (a style on its panel) (buttons, one with a tooltip, a red **Clear** button
