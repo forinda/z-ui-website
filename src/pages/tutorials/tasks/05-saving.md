@@ -22,7 +22,8 @@ as its old shape and upgraded):
 
 `load` reads the file at startup, before it returns, and checks it: past its size (16 MiB here), not JSON, the wrong shape, nested
 too deep. One that doesn't read isn't overwritten: it's renamed aside, to `issues.json.broken` (or `.broken-2` and
-on, never over an earlier one), and the app starts with none. Two issues of one number (a file edited by hand) can't
+on, never over an earlier one), and the app starts with none. One from a newer Tasks, or one that can't be renamed
+aside, stays where it is, read-only: the app starts with none and says nothing will be saved over it. Two issues of one number (a file edited by hand) can't
 be told apart, so the later ones get new numbers:
 
 <<< @/code/tutorials/tasks/steps/05-saving/src/main.zig#init

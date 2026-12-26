@@ -135,7 +135,7 @@ diff --git src/main.zig src/main.zig
  /// The app's mark: a checklist on an accent tile.
  fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
      const c = f.theme.colors;
-@@ -27,53 +131,270 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
+@@ -27,53 +131,284 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
      try zui.widgets.icon(f, .{ .x = rect.x + inset, .y = rect.y + inset, .w = rect.w - 2 * inset, .h = rect.h - 2 * inset }, zui.icons.lucide.list_checks, .{ .color = c.on_accent, .size = rect.w - 2 * inset });
  }
  
@@ -248,21 +248,35 @@ diff --git src/main.zig src/main.zig
 +    fn record(app: *App, change: Change) !void {
 +        app.toasts.dismiss(app.undo_toast);
 +        try app.history.do(app, change);
++        // What was to try again is gone with the redo branch.
++        app.undo_failed = false;
 +    }
 +
 +    /// Undo or redo from anywhere: the toast, the shortcuts. One that
 +    /// couldn't (no memory) says so and offers Undo again.
 +    fn edit(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp) !void {
 +        app.toasts.dismiss(app.undo_toast);
-+        if (app.history.edit(f, app, op)) |_| {
++        try app.edited(f, op, app.history.edit(f, app, op));
++    }
++
++    /// The toast's Undo: the issues' history's, whatever field had the
++    /// keys last frame.
++    fn undoFromToast(app: *App, f: *zui.Ui.Frame) !void {
++        app.toasts.dismiss(app.undo_toast);
++        try app.edited(f, .undo, app.history.undo(app));
++    }
++
++    /// After an undo or redo: true when the issues' history did it.
++    fn edited(app: *App, _: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
++        if (result) |here| {
 +            app.undo_failed = false;
-+            // The issue in the drawer undone away: nothing left to edit.
-+            switch (app.editing) {
++            if (here) switch (app.editing) {
++                // The issue in the drawer undone away: nothing left to edit.
 +                .issue => |n| if (app.find(n) == null) {
 +                    app.editing = .none;
 +                },
 +                else => {},
-+            }
++            };
 +        } else |_| {
 +            app.undo_failed = true;
 +            app.failed_op = op;
@@ -335,7 +349,7 @@ diff --git src/main.zig src/main.zig
 +        // Clear of an open drawer, its buttons with it.
 +        var area = f.client;
 +        if (app.drawer_at) |d| area.w = @max(0, d.x - area.x);
-+        if (try zui.widgets.toastsIn(f, @src(), &app.toasts, area)) |id| if (id == app.undo_toast) try app.edit(f, .undo);
++        if (try zui.widgets.toastsIn(f, @src(), &app.toasts, area)) |id| if (id == app.undo_toast) try app.undoFromToast(f);
 +        if (app.look) |l| try l.show(f);
      }
  
@@ -416,7 +430,7 @@ diff --git src/main.zig src/main.zig
          const w = zui.widgets;
          const L = zui.layout;
          const c = f.theme.colors;
-@@ -87,80 +408,560 @@ pub const App = struct {
+@@ -87,80 +422,560 @@ pub const App = struct {
          const brand = try l.node(col, .{ .width = .grow, .gap = @round(f.theme.spacing.md * s), .cross_align = .center });
          const mark = try l.node(brand, .{ .width = .fixed(@round(32 * s)), .height = .fixed(@round(32 * s)) });
          const app_name = try l.node(brand, .{ .content = try w.labelContent(f, "Tasks", .{ .role = .heading }) });

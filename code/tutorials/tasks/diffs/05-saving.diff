@@ -78,7 +78,7 @@ diff --git src/main.zig src/main.zig
      history: History,
      /// The frame clock, for the files' saves (`Persisted.changed`).
      now_ms: i64 = 0,
-@@ -230,31 +238,52 @@ pub const App = struct {
+@@ -230,31 +238,64 @@ pub const App = struct {
      undo_toast: u32 = 0,
      /// The styles file followed live, when it is.
      look: ?*zui.LiveStyles = null,
@@ -105,12 +105,24 @@ diff --git src/main.zig src/main.zig
  
 +    /// Two issues of one number can't be told apart: the later ones take
 +    /// new numbers.
++    /// The first number from `from` no issue has, past the last wrapping
++    /// to 1 (a file's numbers may reach it).
++    /// ponytail: a scan per number tried, quadratic in repeats; only a
++    /// file edited by hand has them.
++    fn unusedNumber(issues: []const Issue, from: u32) u32 {
++        var n = from;
++        while (for (issues) |it| {
++            if (it.number == n) break true;
++        } else false) n = if (n == std.math.maxInt(u32)) 1 else n + 1;
++        return n;
++    }
++
 +    fn renumberRepeats(file: *IssuesFile) void {
 +        const v = &file.value;
 +        for (v.issues.items) |it| v.next_number = @max(v.next_number, it.number +| 1);
 +        for (v.issues.items, 0..) |*it, k| for (v.issues.items[0..k]) |earlier| if (earlier.number == it.number) {
-+            it.number = v.next_number;
-+            v.next_number +|= 1;
++            it.number = unusedNumber(v.issues.items, v.next_number);
++            v.next_number = @max(v.next_number, it.number +| 1);
 +            file.changed(0);
 +            break;
 +        };
@@ -137,7 +149,7 @@ diff --git src/main.zig src/main.zig
      }
  
      /// The index of issue `number`.
-@@ -267,12 +296,11 @@ pub const App = struct {
+@@ -267,12 +308,11 @@ pub const App = struct {
      fn key(_: *const App) []const u8 {
          return "ZUI";
      }
@@ -152,7 +164,7 @@ diff --git src/main.zig src/main.zig
          const at = app.find(number);
          if (it) |src| {
              var copy = try dupeIssue(gpa, src.*);
-@@ -287,7 +315,8 @@ pub const App = struct {
+@@ -287,7 +327,8 @@ pub const App = struct {
              var old = list_.orderedRemove(k);
              freeIssue(gpa, &old);
          }
@@ -162,7 +174,7 @@ diff --git src/main.zig src/main.zig
      }
  
      /// Does `change` as a step of the history; the delete's Undo is
-@@ -316,7 +345,6 @@ pub const App = struct {
+@@ -333,7 +374,6 @@ pub const App = struct {
              if (op == .undo) app.undo_toast = app.toasts.show("Couldn't put it back", .{ .action = "Undo" });
          }
      }
@@ -170,7 +182,7 @@ diff --git src/main.zig src/main.zig
      /// The bar's warning: a file's that didn't read, a save that failed,
      /// an undo that couldn't; null for none.
      pub fn problemText(app: *const App, buf: []u8) ?[]const u8 {
-@@ -324,8 +352,16 @@ pub const App = struct {
+@@ -341,8 +381,16 @@ pub const App = struct {
              "The change couldn't be made again. Try Redo again."
          else
              "The issue couldn't be put back. Try Undo again.";
@@ -189,7 +201,7 @@ diff --git src/main.zig src/main.zig
      }
  
      const Ui = zui.builder.Ui(App);
-@@ -390,7 +426,7 @@ pub const App = struct {
+@@ -407,7 +455,7 @@ pub const App = struct {
      fn screen(shown: *const App, ui: *Ui) void {
          const app = @constCast(shown);
          const f = ui.f;
@@ -198,7 +210,7 @@ diff --git src/main.zig src/main.zig
          var buf: [256]u8 = undefined;
          const bar = if (app.problemText(&buf)) |t|
              ui.infoBar(ui.fmt("{s}", .{t}), .problem_shown).set(.severity, .warning).set(.width, .grow).node()
-@@ -763,7 +799,7 @@ pub const App = struct {
+@@ -780,7 +828,7 @@ pub const App = struct {
          if (!try form.submit(f)) return;
          defer form.finish();
          const now = f.now().epochSeconds();
@@ -207,7 +219,7 @@ diff --git src/main.zig src/main.zig
          const old: ?*const Issue = switch (app.editing) {
              .issue => |n| &app.list()[app.find(n) orelse return],
              else => null,
-@@ -801,7 +837,7 @@ pub const App = struct {
+@@ -818,7 +866,7 @@ pub const App = struct {
              .issue => |n| n,
              else => return,
          };
@@ -216,7 +228,7 @@ diff --git src/main.zig src/main.zig
          try app.record(try changeOf(app.gpa, n, &app.list()[app.find(n) orelse return], null, next, next));
          app.editing = .none;
          var buf: [64]u8 = undefined;
-@@ -822,11 +858,17 @@ pub fn main(init: std.process.Init) !void {
+@@ -839,11 +887,17 @@ pub fn main(init: std.process.Init) !void {
  
      var ui = zui.Ui.init(gpa);
      defer ui.deinit();
@@ -235,7 +247,7 @@ diff --git src/main.zig src/main.zig
      defer app.deinit();
      var look: zui.LiveStyles = try .init(gpa, styles_path);
      defer look.deinit();
-@@ -837,6 +879,7 @@ pub fn main(init: std.process.Init) !void {
+@@ -854,6 +908,7 @@ pub fn main(init: std.process.Init) !void {
      try window.setAppId(app_id);
      // The desktop's style.
      try ui.connectDesktop(init.environ_map);
@@ -243,7 +255,7 @@ diff --git src/main.zig src/main.zig
  
      try ui.run(io, &window, &app, App.build);
  }
-@@ -850,6 +893,9 @@ const Headless = zui.headless.Window;
+@@ -867,6 +922,9 @@ const Headless = zui.headless.Window;
  const Finder = zui.testing.Finder;
  
  const Harness = struct {
@@ -253,7 +265,7 @@ diff --git src/main.zig src/main.zig
      ui: zui.Ui,
      sans: zui.fonts.Sans = undefined,
      styles: zui.Styles = undefined,
-@@ -864,24 +910,48 @@ const Harness = struct {
+@@ -881,24 +939,48 @@ const Harness = struct {
      const noon: i96 = (@as(i96, 20796) * std.time.s_per_day + 12 * std.time.s_per_hour) * std.time.ns_per_s;
  
      fn create() !*Harness {
@@ -304,7 +316,7 @@ diff --git src/main.zig src/main.zig
      fn window(h: *Harness) !*Headless {
          if (h.w) |*w| w.close();
          h.w = try .open(testing.allocator, h.size[0], h.size[1], 1);
-@@ -943,7 +1013,7 @@ const Harness = struct {
+@@ -960,7 +1042,7 @@ const Harness = struct {
      }
  };
  
@@ -313,7 +325,7 @@ diff --git src/main.zig src/main.zig
      const h = try Harness.create();
      defer h.destroy();
      try h.run();
-@@ -974,6 +1044,31 @@ test "tasks: an issue is checked, saved and numbered by the key" {
+@@ -991,6 +1073,31 @@ test "tasks: an issue is checked, saved and numbered by the key" {
      try testing.expectEqualStrings("2026-12-10", it.due.items);
      try testing.expect(h.has(.{ .role = .label, .label = "ZUI-1" }));
      try h.audit();
@@ -345,7 +357,7 @@ diff --git src/main.zig src/main.zig
  }
  
  fn twoIssues(h: *Harness) !void {
-@@ -1022,18 +1117,25 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
+@@ -1039,18 +1146,25 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
      try testing.expectEqual(2, h.app.list().len);
  }
  
@@ -374,7 +386,7 @@ diff --git src/main.zig src/main.zig
  }
  
  test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z redoes them" {
-@@ -1049,13 +1151,38 @@ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z red
+@@ -1066,13 +1180,38 @@ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z red
      try testing.expectEqual(Status.todo, issue(h, 1).?.status);
      try h.press(.z, .{ .ctrl = true });
      try testing.expect(issue(h, 2) == null);
@@ -414,7 +426,7 @@ diff --git src/main.zig src/main.zig
  test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next" {
      const h = try Harness.create();
      defer h.destroy();
-@@ -1087,15 +1214,13 @@ test "tasks: every field of the form is in reach at 800 by 540" {
+@@ -1104,15 +1243,13 @@ test "tasks: every field of the form is in reach at 800 by 540" {
      try testing.expect(!due.state.clipped);
      try testing.expect(due.bounds.y + due.bounds.h <= 540);
  }
@@ -434,7 +446,7 @@ diff --git src/main.zig src/main.zig
      try h.run();
      const midnight: i96 = @as(i96, 20797) * std.time.s_per_day * std.time.ns_per_s;
      try testing.expect(h.w.?.wall_timer.? <= midnight);
-@@ -1195,9 +1320,9 @@ test "tasks: only the latest delete offers Undo, and an Undo that fails keeps th
+@@ -1212,9 +1349,9 @@ test "tasks: only the latest delete offers Undo, and an Undo that fails keeps th
      try testing.expectEqual(1, try h.count(.{ .role = .button, .label = "Undo" }));
  
      var failing: testing.FailingAllocator = .init(testing.allocator, .{ .fail_index = 0 });

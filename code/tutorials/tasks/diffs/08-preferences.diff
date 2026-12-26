@@ -161,7 +161,7 @@ diff --git src/main.zig src/main.zig
          };
      }
  
-@@ -330,9 +376,11 @@ pub const App = struct {
+@@ -342,9 +388,11 @@ pub const App = struct {
  
      /// Draws with `ui`: its states wake it, its loop saves the files.
      pub fn attach(app: *App, ui: *zui.Ui) !void {
@@ -173,7 +173,7 @@ diff --git src/main.zig src/main.zig
      }
  
      pub fn deinit(app: *App) void {
-@@ -343,6 +391,7 @@ pub const App = struct {
+@@ -355,6 +403,7 @@ pub const App = struct {
          app.profile.deinit();
          app.issues.deinit();
          app.prefs_file.deinit();
@@ -181,7 +181,7 @@ diff --git src/main.zig src/main.zig
          inline for (.{ &app.revision, &app.filter, &app.searched, &app.sorted }) |s| s.deinit();
      }
  
-@@ -365,6 +414,24 @@ pub const App = struct {
+@@ -377,6 +426,24 @@ pub const App = struct {
      fn hasProfile(app: *const App) bool {
          return app.key().len > 0;
      }
@@ -206,7 +206,7 @@ diff --git src/main.zig src/main.zig
  
      /// Puts a copy of `it` as issue `number`, or takes it out (null), and
      /// sets the next number: all or nothing (`History`'s rule).
-@@ -439,14 +506,22 @@ pub const App = struct {
+@@ -468,14 +535,22 @@ pub const App = struct {
      }
  
      const Ui = zui.builder.Ui(App);
@@ -233,7 +233,7 @@ diff --git src/main.zig src/main.zig
          }
      }
  
-@@ -458,22 +533,31 @@ pub const App = struct {
+@@ -487,22 +562,31 @@ pub const App = struct {
          try f.pushStyle(.{ .padding = 12, .control_height = 36 });
          defer f.pop();
          // Heard before the form is built: the field the focus leaves
@@ -272,7 +272,7 @@ diff --git src/main.zig src/main.zig
                  else => {},
              };
              // Saved first: a new draft replaces this one only once it is.
-@@ -545,6 +629,7 @@ pub const App = struct {
+@@ -574,6 +658,7 @@ pub const App = struct {
                      if (drawer_t > 0) body.mount(.{ui.custom(app, drawer).set(.width, .fixed(@round(drawer_w * drawer_t))).set(.height, .grow)}) else body,
                  }),
              }),
@@ -280,7 +280,7 @@ diff --git src/main.zig src/main.zig
          });
      }
  
-@@ -556,6 +641,7 @@ pub const App = struct {
+@@ -585,6 +670,7 @@ pub const App = struct {
          }
          return c;
      }
@@ -288,7 +288,7 @@ diff --git src/main.zig src/main.zig
      /// The filter as underline tabs, over a line across the page.
      fn filterTabs(app: *App, f: *zui.Ui.Frame, r: Rect) !void {
          const t = @max(1, @round(f.scale));
-@@ -606,6 +692,7 @@ pub const App = struct {
+@@ -635,6 +721,7 @@ pub const App = struct {
  
      /// The profile's fields and a button saying `action`.
      fn profileFields(_: *App, ui: *Ui, action: []const u8, comptime msg: Msg) Ui.Node {
@@ -296,7 +296,7 @@ diff --git src/main.zig src/main.zig
          return ui.column().set(.width, .grow).set(.cross_align, .stretch).set(.gap, .sm).mount(.{
              ui.formField(.profile, "name", .{}, "Name").set(.placeholder, "Ada Lovelace").set(.max_len, 254).on(.submit, msg),
              ui.formField(.profile, "email", .{}, "Email").set(.placeholder, "ada@example.org").set(.max_len, 254).on(.submit, msg),
-@@ -613,7 +700,17 @@ pub const App = struct {
+@@ -642,7 +729,17 @@ pub const App = struct {
              // Room above the button as between fields, whose message
              // lines keep some below them.
              ui.column().set(.height, .fixed(ui.f.theme.spacing.md)),
@@ -315,7 +315,7 @@ diff --git src/main.zig src/main.zig
          }).node();
      }
  
-@@ -658,7 +755,11 @@ pub const App = struct {
+@@ -687,7 +784,11 @@ pub const App = struct {
              try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, nav_names[row.index], .{});
              if (row.index == 0) try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, try std.fmt.allocPrint(f.arena, "{d}", .{open}), .{ .role = .caption, .@"align" = .end });
          }
@@ -328,7 +328,7 @@ diff --git src/main.zig src/main.zig
  
          // Who's using it: initials on an accent disc.
          const a = l.rect(avatar);
-@@ -700,6 +801,7 @@ pub const App = struct {
+@@ -729,6 +830,7 @@ pub const App = struct {
      }
  
      // -- The issues. ----------------------------------------------------
@@ -336,7 +336,7 @@ diff --git src/main.zig src/main.zig
      /// The issues the search and filter let through, sorted: indexes
      /// into the list, worked out again only when one of them changed.
      fn visible(app: *App, f: *zui.Ui.Frame) ![]const usize {
-@@ -1066,7 +1168,6 @@ fn dayOf(f: *const zui.Ui.Frame, seconds: i64) i32 {
+@@ -1095,7 +1197,6 @@ fn dayOf(f: *const zui.Ui.Frame, seconds: i64) i32 {
      const at: time.ZonedDateTime = .{ .instant = time.Instant.fromEpochSeconds(seconds) catch .{ .ns = 0 }, .zone = f.zone() };
      return at.local().date.epochDays();
  }
@@ -344,7 +344,7 @@ diff --git src/main.zig src/main.zig
  pub fn main(init: std.process.Init) !void {
      const gpa = init.gpa;
      const io = init.io;
-@@ -1092,11 +1193,15 @@ pub fn main(init: std.process.Init) !void {
+@@ -1121,11 +1222,15 @@ pub fn main(init: std.process.Init) !void {
      var window = try zui.Window.openFromEnv(gpa, init.environ_map, "Tasks", null);
      defer window.close();
      try window.setAppId(app_id);
@@ -361,7 +361,7 @@ diff --git src/main.zig src/main.zig
  }
  
  // ---------------------------------------------------------------------
-@@ -1338,7 +1443,23 @@ test "tasks: a damaged issues file is kept aside and said so; two issues of one
+@@ -1367,7 +1472,23 @@ test "tasks: a damaged issues file is kept aside and said so; two issues of one
      try testing.expectEqual(2, h.app.list()[1].number);
      try testing.expectEqual(3, h.app.issues.value.next_number);
  }
@@ -385,7 +385,7 @@ diff --git src/main.zig src/main.zig
  fn twoIssues(h: *Harness) !void {
      try h.run();
      try h.press(.n, .{ .ctrl = true });
-@@ -1384,6 +1505,7 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
+@@ -1413,6 +1534,7 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
      try testing.expect(it.updated > made);
      try testing.expectEqual(2, h.app.list().len);
  }
@@ -393,7 +393,7 @@ diff --git src/main.zig src/main.zig
  test "tasks: the filter and the search choose the rows, worked out again only when they change" {
      const h = try Harness.create(true);
      defer h.destroy();
-@@ -1456,16 +1578,22 @@ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z red
+@@ -1485,16 +1607,22 @@ test "tasks: Ctrl+Z undoes a save, an edit and a status change; Ctrl+Shift+Z red
      try testing.expectEqual(Status.done, issue(h, 2).?.status);
  }
  
@@ -422,7 +422,7 @@ diff --git src/main.zig src/main.zig
  }
  
  test "tasks: a save that fails says so, keeps the issues, and the warning goes once one works" {
-@@ -1493,6 +1621,19 @@ test "tasks: a save that fails says so, keeps the issues, and the warning goes o
+@@ -1522,6 +1650,19 @@ test "tasks: a save that fails says so, keeps the issues, and the warning goes o
      try testing.expect(!h.has(.{ .role = .alert, .label_contains = "couldn't be saved" }));
  }
  

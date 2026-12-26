@@ -273,21 +273,38 @@ pub const App = struct {
     fn record(app: *App, change: Change) !void {
         app.toasts.dismiss(app.undo_toast);
         try app.history.do(app, change);
+        // What was to try again is gone with the redo branch.
+        app.undo_failed = false;
     }
 
     /// Undo or redo from anywhere: the toast, the shortcuts. One that
     /// couldn't (no memory) says so and offers Undo again.
     fn edit(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp) !void {
         app.toasts.dismiss(app.undo_toast);
-        if (app.history.edit(f, app, op)) |_| {
+        try app.edited(f, op, app.history.edit(f, app, op));
+    }
+
+    /// The toast's Undo: the issues' history's, whatever field had the
+    /// keys last frame.
+    fn undoFromToast(app: *App, f: *zui.Ui.Frame) !void {
+        app.toasts.dismiss(app.undo_toast);
+        try app.edited(f, .undo, app.history.undo(app));
+    }
+
+    /// After an undo or redo: true when the issues' history did it.
+    fn edited(app: *App, f: *zui.Ui.Frame, op: zui.Ui.EditOp, result: anyerror!bool) !void {
+        if (result) |here| {
             app.undo_failed = false;
-            // The issue in the drawer undone away: nothing left to edit.
-            switch (app.editing) {
+            if (here) switch (app.editing) {
+                // The issue in the drawer undone away: nothing left to edit.
                 .issue => |n| if (app.find(n) == null) {
                     app.editing = .none;
+                } else if (!app.draft.changed()) {
+                    // Its form as the issue now is, unless it holds edits.
+                    try app.openIssue(f, n);
                 },
                 else => {},
-            }
+            };
         } else |_| {
             app.undo_failed = true;
             app.failed_op = op;
@@ -358,7 +375,7 @@ pub const App = struct {
         // Clear of an open drawer, its buttons with it.
         var area = f.client;
         if (app.drawer_at) |d| area.w = @max(0, d.x - area.x);
-        if (try zui.widgets.toastsIn(f, @src(), &app.toasts, area)) |id| if (id == app.undo_toast) try app.edit(f, .undo);
+        if (try zui.widgets.toastsIn(f, @src(), &app.toasts, area)) |id| if (id == app.undo_toast) try app.undoFromToast(f);
         if (app.look) |l| try l.show(f);
     }
 

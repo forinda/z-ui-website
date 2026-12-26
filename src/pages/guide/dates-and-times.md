@@ -563,10 +563,12 @@ switch (sun.sunrise) {
         const local: T.ZonedDateTime = .{ .instant = instant, .zone = &nairobi };
         std.debug.print("sunrise {f}\n", .{local});
     },
-    .always_above => {}, // midnight sun: the sun doesn't set today
-    .always_below => {}, // polar night: it doesn't rise
+    .always_above => {}, // no sunrise this morning: the sun was up all night (it may still set tonight)
+    .always_below => {}, // no sunrise: polar night
 }
-const light = sun.daylightSeconds(); // a whole day of midnight sun, none of polar night
+// A whole day of midnight sun, none of polar night; a sunrise with no sunset counts to twelve hours after noon,
+// a sunset with no sunrise from twelve hours before.
+const light = sun.daylightSeconds();
 ```
 
 Each event is an `Instant`, so any zone shows it. Where the sun never crosses an event's altitude that day, the

@@ -100,7 +100,7 @@ The [Tasks tutorial](/tutorials/tasks/01-window) builds it step by step. It show
   saved a second after a change off the frame's thread, a file that doesn't read kept aside and said in an info bar,
   the app's first file format read and upgraded;
 - [undo and redo](/guide/app-state#undo-and-redo): every save, edit and delete a `zui.History` step, undone by the
-  delete toast's Undo, Ctrl+Z and Ctrl+Shift+Z;
+  delete toast's Undo or Ctrl+Z, redone by Ctrl+Shift+Z;
 - [State and Derived](/guide/app-state#state-and-derived): the filter, the search and the sort as `zui.State`s, the
   rows shown and the counts `zui.Derived`s worked out again only when one moves;
 - [styles as data](/guide/styles-as-data): the cards and the drawer's look in `tasks_styles.zon`, followed live in a
