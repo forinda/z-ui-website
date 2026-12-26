@@ -1,6 +1,6 @@
 ---
 title: "6. A profile"
-description: "The Tasks tutorial, step 6: the first run asks who you are, checks it with built-in and custom rules, and keeps it in a zui.Settings file."
+description: "The Tasks tutorial, step 6: the first run asks who you are, checks it with built-in and custom rules, and keeps it in preferences.json, a zui.Persisted file."
 group: "Tasks: an issue tracker"
 order: 6
 ---
