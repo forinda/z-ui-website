@@ -237,6 +237,9 @@ The node is 0 × 0 unless you size it.
 ui.custom(ui.fmt("{d} of {d} done", .{ done, total }), statusBar).set(.width, .grow).set(.height, .fixed(24)),
 ```
 
+A widget of your own (a knob, a chart, a canvas) goes in a `custom` node: [Custom widgets](/guide/custom-widgets)
+builds two from scratch.
+
 ## Screens as files
 
 A screen can also be a `.zon` file of the same nodes: Zig's own data syntax, which a design tool can read and write

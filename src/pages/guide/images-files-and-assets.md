@@ -7,7 +7,7 @@ order: 7
 
 # Images, files and assets
 
-zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, JPEG 2000, QOI, Netpbm, TGA, XPM, XBM, PSD, DDS, OpenEXR, Radiance HDR, ICNS, HEIF, AVIF, SVG, PDF and XPS, with no library. An
+zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, JPEG 2000, QOI, Netpbm, TGA, XPM, XBM, PSD, DDS, OpenEXR, Radiance HDR, ICNS, HEIF, AVIF, JPEG XL, SVG, PDF and XPS, with no library. An
 app shows them by name. `ui.assets` holds the media and decodes each file off the frame's thread, once. Its widgets
 draw it: `picture`, `imageView`, `pdfView` and `preview` ([Media](/reference/widgets/media)).
 
@@ -218,6 +218,7 @@ To show one kind yourself, use `picture`, `imageView` or `pdfView` with the same
 | ICNS | The entry nearest `icon_size`: PNG or JPEG 2000 inside, ARGB, the run-length coded icons and their masks | The pre-8.5 icons |
 | HEIF | JPEG-coded images: grids, alpha, color profiles, crops, turns and mirrors | HEIC (HEVC), sequences |
 | AVIF | AV1 stills: 8 to 12 bits, every chroma layout and gray, every intra tool and in-loop filter, the file's color matrix and range, alpha, grids | Film grain, animation, color primaries and transfer |
+| JPEG XL | Lossless Modular (8 to 16 bits, sRGB or gray) and lossy VarDCT images, bare or in the container | Lossless files from libjxl's effort 9, lossy Modular, color profiles, animation, Brotli-coded boxes |
 | SVG | Paths, shapes, gradients, clip paths, masks, filters, text, CSS | Images, patterns, markers, animation |
 | PDF | Pages as vectors, fonts, images, annotations; files encrypted with no password | Password-protected files, filling in forms, JavaScript |
 | XPS, OpenXPS | Pages as vectors, as a PDF's: paths, strokes, clips, opacity masks, gradient and image brushes, embedded and obfuscated fonts | Visual and tiled brushes, JPEG XR images, signatures |
