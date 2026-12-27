@@ -24,13 +24,14 @@ A widget is a function that draws into a rect. This page walks through
 ## The shape of a widget
 
 ```zig
-pub fn knob(f: *zui.Ui.Frame, comptime src: std.builtin.SourceLocation, rect: Rect,
+pub fn knob(f: *zui.Ui.Frame, comptime src: std.builtin.SourceLocation, key: u64, rect: Rect,
     name: []const u8, value: *f32, min: f32, max: f32, step: f32) !bool
 ```
 
 - **It takes the frame.** `f` holds everything the widget works with: the events, the theme, the scale, the draw
   list.
-- **It takes `@src()`.** The caller's place in the source gives the widget an id that is the same every frame.
+- **It takes `@src()` and a key.** The caller's place in the source gives the widget an id that is the same every
+  frame. The key tells apart widgets made by the same line: 0 for one knob, the index in a loop.
 - **It takes a rect.** That's where it goes, in pixels. Layout decides it; the widget only draws in it.
 - **The app owns the value.** The widget reads it and writes it back when it changes, and returns whether it did.
   Nothing is retained: the app's data is the truth, and the screen is drawn from it every frame.
@@ -38,11 +39,11 @@ pub fn knob(f: *zui.Ui.Frame, comptime src: std.builtin.SourceLocation, rect: Re
 ## 1. An id
 
 ```zig
-const id = f.id(src, 0);
+const id = f.id(src, key);
 ```
 
-The second argument tells apart widgets made by the same line, such as in a loop. State, focus, hover and animations
-are all kept by id.
+The key is the widget's own argument, passed on: knobs made in a loop each pass their index, so each keeps its own
+state, focus and hover. All of those are kept by id.
 
 ## 2. Input
 
@@ -66,23 +67,40 @@ The `Interaction` it returns has these fields:
 
 A region missing a sense lets that input pass to what's beneath it.
 
+**Every change lands on a stop and inside the range at once.** Then two keys in one frame do what they would in two
+frames:
+
+```zig
+fn at(x: f32, lo: f32, hi: f32, by: f32) f32 {
+    return std.math.clamp(lo + @round((x - lo) / by) * by, lo, hi);
+}
+```
+
+The stops count from `min`, so a knob of 3 to 11 by 4 stops at 3, 7 and 11.
+
 **State between frames** comes from `f.state(T, id)`, a value of your type kept as long as the widget is built.
-The knob keeps where a drag began:
+The knob keeps where a drag began and whether it's still held:
 
 ```zig
 const drag = try f.state(Drag, id);
-if (i.pressed) drag.* = .{ .x = i.pressed_at.x, .y = i.pressed_at.y, .from = v };
-if (i.active) if (f.pointer) |p| {
-    const moved = (p.x - drag.x) - (p.y - drag.y);
-    v = drag.from + moved / (200 * f.scale) * (max - min);
-};
+if (i.pressed) drag.* = .{ .x = i.pressed_at.x, .y = i.pressed_at.y, .from = v, .held = true };
+if (drag.held) {
+    if (f.pointer) |p| {
+        const moved = (p.x - drag.x) - (p.y - drag.y);
+        v = stop(drag.from + moved / (200 * f.scale) * (max - min), min, max, step);
+    }
+    if (!i.active) drag.held = false;
+}
 ```
+
+`i.active` is false in the frame that hears the release, and a press, a move and a release can all arrive in one
+frame. Following the drag until the frame that hears the release takes the pointer's last place, where it was let go.
 
 **The wheel** over the widget, with its source and modifiers (so Ctrl+wheel can mean zoom):
 
 ```zig
 for (try f.scrolled(id)) |s| {
-    v -= if (s.steps_y != 0) s.steps_y * step else s.y / (20 * f.scale) * step;
+    v = stop(v - if (s.steps_y != 0) s.steps_y * step else s.y / (20 * f.scale) * step, min, max, step);
 }
 ```
 
@@ -92,11 +110,11 @@ focused one when it came. That keeps two key presses in one frame in order, even
 ```zig
 for (f.events, 0..) |e, n| if (e == .key and e.key.pressed and w.sentTo(f, n, id, i)) {
     v = switch (e.key.sym) {
-        .right, .up => v + step,
-        .left, .down => v - step,
-        .page_up => v + 10 * step,
-        .page_down => v - 10 * step,
-        .home => min,
+        .right, .up => stop(v + step, min, max, step),
+        .left, .down => stop(v - step, min, max, step),
+        .page_up => stop(v + 10 * step, min, max, step),
+        .page_down => stop(v - 10 * step, min, max, step),
+        .home => min, // the ends themselves, a stop or not
         .end => max,
         else => continue,
     };
@@ -108,7 +126,7 @@ These are WAI-ARIA's slider keys. Follow the pattern for the role your widget pl
 **A screen reader** can set a value too:
 
 ```zig
-if (f.requestedValue(id)) |want| v = @floatCast(want);
+if (f.requestedValue(id)) |want| v = stop(@floatCast(want), min, max, step);
 ```
 
 ## 3. A node for screen readers
@@ -252,7 +270,7 @@ ui.custom(@constCast(app), drawKnob).set(.width, .fixed(96)).set(.height, .fixed
 
 ```zig
 fn drawKnob(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
-    _ = try knob(f, @src(), rect, "Volume", &app.volume, 0, 100, 1);
+    _ = try knob(f, @src(), 0, rect, "Volume", &app.volume, 0, 100, 1);
 }
 ```
 
@@ -284,9 +302,10 @@ try testing.expectEqual(51, app.volume);
 ```
 
 It also tests a drag held across frames, the mouse wheel, a pick on the color wheel, and the chart's hover. It checks goldens in dark and light at 1x
-and 2x, and passes [`zui.testing.audit`](/guide/testing#accessibility-audit), which checks that every widget is
-named, large enough, readable against what's drawn under it, and in a sensible Tab order. See
-[Testing](/guide/testing).
+and 2x, and passes [`zui.testing.audit`](/guide/testing#accessibility-audit). The audit checks that interactive
+widgets are named, that enabled controls are at least 24 × 24, that text contrasts with what's drawn under it (given
+the bitmap), and that Tab moves in a sensible order. It doesn't check everything a screen reader user meets: see
+[Testing](/guide/testing#accessibility-audit) for its rules and limits.
 
 ## Sharing widgets as a package
 
