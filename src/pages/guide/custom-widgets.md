@@ -71,7 +71,7 @@ A region missing a sense lets that input pass to what's beneath it.
 frames:
 
 ```zig
-fn at(x: f32, lo: f32, hi: f32, by: f32) f32 {
+fn stop(x: f32, lo: f32, hi: f32, by: f32) f32 {
     return std.math.clamp(lo + @round((x - lo) / by) * by, lo, hi);
 }
 ```
