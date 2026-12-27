@@ -1,5 +1,5 @@
 {{--
-  Every route the site doesn't have. The build writes it as /404 and as 404.html at the root, which Netlify serves,
+  Every route the site doesn't have. The build writes it as /404 and as 404.html at the root, which GitHub Pages serves,
   with a 404 status, for any address it has no file for.
 --}}
 @import docsPage from '~/layouts/docs.tscl'

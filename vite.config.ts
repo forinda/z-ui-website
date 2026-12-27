@@ -6,7 +6,8 @@ import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { schemas } from './src/schemas.ts'
 import { markdownCopies } from './src/markdown-copies.ts'
 
-// Netlify serves the site at the root of zui.forinda.org (netlify.toml); BASE builds it under a path instead.
+// GitHub Pages serves the site at the root of zui.forinda.org (.github/workflows/pages.yml, the repository's custom
+// domain); BASE builds it under a path instead.
 const base = process.env.BASE ?? '/'
 // Where the site is served; the base adds the path.
 const origin = 'https://zui.forinda.org'
