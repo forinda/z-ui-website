@@ -288,6 +288,43 @@ and 2x, and passes [`zui.testing.audit`](/guide/testing#accessibility-audit), wh
 named, large enough, readable against what's drawn under it, and in a sensible Tab order. See
 [Testing](/guide/testing).
 
+## Sharing widgets as a package
+
+A set of widgets can ship as a Zig package of its own, such as a chart pack or a knob pack. Zig has no peer
+dependencies. Instead, the package's module imports `zui` and leaves that import to the app, which passes in its own
+zui. Then the app and the widgets share one copy of zui, and `zui.Ui.Frame` is one type for both.
+
+In the package's `build.zig`, export the module without wiring zui into it:
+
+```zig
+const knobs = b.addModule("knobs", .{ .root_source_file = b.path("src/knobs.zig") });
+_ = knobs; // its `@import("zui")` is the app's to supply
+```
+
+In the app's `build.zig`, give it the app's zui:
+
+```zig
+const zui = b.dependency("z_ui", .{ .target = target, .optimize = optimize }).module("zui");
+const knobs = b.dependency("knobs", .{}).module("knobs");
+knobs.addImport("zui", zui);
+exe.root_module.addImport("zui", zui);
+exe.root_module.addImport("knobs", knobs);
+```
+
+The package can still list zui in its own `build.zig.zon` for its tests, wired into its test module only:
+
+```zig
+const tests = b.addTest(.{ .root_module = b.createModule(.{
+    .root_source_file = b.path("src/knobs.zig"),
+    .target = target,
+    .imports = &.{.{ .name = "zui", .module = b.dependency("z_ui", .{ .target = target }).module("zui") }},
+}) });
+```
+
+Two packages that each depend on zui directly share it only when they pin the same version (the same hash in
+`build.zig.zon`). Two different versions are two copies, and a frame from one won't pass to widgets built on the
+other: the compiler says the types differ.
+
 ## Checklist
 
 - an id from `@src()` and a key;
