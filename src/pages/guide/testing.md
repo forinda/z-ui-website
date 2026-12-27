@@ -137,7 +137,7 @@ try findings.expectAccessible(.{});
 |---|---|---|
 | `name` | 4.1.2 | a button, field, link or other interactive widget with no label |
 | `target_size` | 2.5.8 | an enabled control under 24 × 24 logical pixels (links in text excepted) |
-| `contrast` | 1.4.3 | text under 4.5:1 (3:1 when large) against the pixels drawn behind it; a disabled control's text excepted |
+| `contrast` | 1.4.3 | text under 4.5:1 (3:1 when large) against the pixels drawn behind it; a disabled control's text excepted, and text under an open modal dialog (inactive) |
 | `focus_order` | 2.4.3 | Tab going back up within a column |
 | `hidden_focus` | 2.4.11 | a Tab stop clipped out of view or under a region that blocks it |
 | `relation` | 4.1.2 | `labelled_by`, `described_by` or `controls` naming no widget |

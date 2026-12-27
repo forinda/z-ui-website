@@ -200,6 +200,56 @@ saved.changed(f.time_ms);
   version of the app wrote (`too_new`), makes the state `read_only`: it's never written over, and `save` returns
   `error.ReadOnly`.
 - No file is the first launch: the defaults.
+- **In a folder you opened.** `loadIn(gpa, io, dir, name, opts)` takes a `std.Io.Dir` the app opened and keeps open
+  (zui never closes it): every read, keep-aside rename, temporary file and rename goes through it. An app that keeps
+  state inside a folder it doesn't own (a project's `.zui-studio`) checks the folder isn't a link once, as it opens
+  it, and that check holds for every save after (#1033).
+
+## Task
+
+`zui.Task(T)` runs the app's own work off the frame thread: scanning fonts, reading recent files, opening a project.
+The function reports progress from its thread; frames read it, and the result once it's done. A startup splash:
+
+```zig
+const Startup = struct { dirs: []const []const u8 };
+
+fn scan(s: Startup, p: *const zui.task.Progress) !Catalog {
+    var cat: Catalog = .{};
+    for (s.dirs, 0..) |dir, i| {
+        if (p.cancelled()) return error.Canceled;
+        p.report(@as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(s.dirs.len)), dir);
+        try cat.scan(dir);
+    }
+    return cat;
+}
+
+var startup: zui.Task(Catalog) = .init(&ui); // where it stays, as a State
+defer startup.deinit();
+
+// In a frame:
+if (startup.get(f).status == .idle) try startup.start(f, Startup{ .dirs = dirs }, scan);
+const s = startup.get(f);
+switch (s.status) {
+    .running, .idle => {
+        try w.progress(f, bar, s.fraction, .{ .label = "Loading" });
+        try w.label(f, line, s.text(), .{ .color = f.theme.colors.text_muted });
+    },
+    .done => if (startup.take()) |cat| app.catalog = cat,
+    .failed => try showError(f, s.err.?),
+    .cancelled => {},
+}
+```
+
+- **Where it runs.** On `ui.run`'s `Io` (`f.io`), in a group of the task's own. Outside the loop there's no `Io`:
+  `start` runs the function there and then, on the frame's thread, as zui's other jobs do.
+- **Progress.** `report(fraction, text)` from any thread: a fraction from 0 to 1 (null when it isn't known, for an
+  indeterminate bar) and a line, kept to 160 bytes, cut on a character. Only the windows that read the task
+  (`get`) are built again as it moves.
+- **The end.** `get(f).status` is `done` with the result for `take` (once), `failed` with the function's error in
+  `err`, or `cancelled` after `cancel` (a result made anyway is freed through `T.deinit` when `T` has one).
+- **One at a time.** A second `start` while it runs is `error.Busy`. `deinit` cancels it and waits for the function
+  to return.
+- **Tests.** A headless window's turn waits for running tasks, so a test sees each one land.
 
 ## Pollers
 
