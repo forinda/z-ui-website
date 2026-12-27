@@ -171,7 +171,11 @@ How it works:
 - **Grabs.** Menus, dropdowns and the palette take an explicit grab with the serial of the last press (key or
   button) that opened them: the compositor gives them the keyboard, and a press outside the app sends `popup_done`,
   which closes the popup as a press outside it would. Tooltips take no grab. A popup opened from code, with no press
-  before it, takes none either (the compositor would refuse it).
+  before it, takes none either (the compositor would refuse it). A grab chain has one end: a grabbing popup opens
+  from the newest grabbing popup of the window, even one built beside it rather than inside it (signature help and
+  completion open together), and one that couldn't opens without the grab, since xdg-shell ends the app for a grab
+  that doesn't come from the topmost popup (`not_the_topmost_popup`,
+  [#921](https://github.com/forinda/z-ui/issues/921)).
 - **Submenus** are popups opened from the menu's popup, made once the menu shows, and destroyed before it.
 - **Input** on a popup's surface reaches the window's frame at the popup's place there, so widgets, hover, clicks,
   focus and keys work as before. Crossing from the window onto its popup is a motion, not a leave and an enter: a
