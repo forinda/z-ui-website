@@ -140,6 +140,10 @@ for (f.posts) |p| if (p.kind == search_done) app.matches = p.value;
   can't wake the loop when a child ends, so there the spawn fails. One limit: Zig's
   spawn doesn't reap a child whose program fails to start, so a bare program name not on `PATH` leaves a zombie;
   zui checks a path with a `/` in it before spawning, so it fails without one.
+  `.cwd` starts the child in a folder (a path, or a `std.Io.Dir` the app opened; a relative program with a `/` is
+  checked from there), and `.process_group = true` makes it lead a process group of its own, so `kill` ends what it
+  started too (a shell's children, a build's compilers). Members still running after the leader exited and was
+  reaped aren't killed: by then its id may name another process.
 - **Posts** go into a fixed queue: a worker never allocates and never blocks for long, and `ui.post` wakes the loop.
   A full queue is an error the worker sees (`QueueFull`), not a lost result.
 - The frame that hears any of them is built a second time without them before it is shown, as for input, so what it
