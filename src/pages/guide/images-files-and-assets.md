@@ -223,6 +223,29 @@ are shown through one fixed tone curve, Narkowicz's fit of the ACES filmic curve
 looks the same whatever file it came in; `zui.media.exr.decodeLinear`, `hdr.decodeLinear` and `dds.decodeLinear`
 give the light itself.
 
+## Thumbnails
+
+An asset grid or a project list shows pictures small. `zui.media.thumbnail(gpa, image, max_side)` gives an image
+within a side, its longer side `max_side` and the other in proportion: drawn by the software renderer, so it's the
+same pixels the image shows at that size on screen (every covered pixel averaged in linear light, transparency
+kept). An image that fits already is copied.
+
+A screen is drawn small the same way: build a frame with a `Ui` of its own, draw it into a bitmap of its size, then
+shrink it or save it.
+
+```zig
+var ui: zui.Ui = .init(gpa);
+defer ui.deinit();
+var f = try ui.begin(1280, 800, 1);
+try zui.builder.render(&f, &app, Screen.screen);
+const shot = try ui.toBitmap(&f, gpa); // ends the frame, the theme's background behind
+defer gpa.free(shot.pixels);
+const png = try zui.png.encode(gpa, shot);
+```
+
+Long work (many thumbnails, screens of a whole project) goes on a [`zui.Task`](/guide/app-state#task): a `Ui` builds
+on one thread, so the task makes its own.
+
 ## Budgets and errors
 
 Every file is untrusted: a broken or hostile file is an error, never a crash. The limits are `media.load`'s
