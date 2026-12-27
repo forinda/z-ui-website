@@ -200,6 +200,10 @@ saved.changed(f.time_ms);
   version of the app wrote (`too_new`), makes the state `read_only`: it's never written over, and `save` returns
   `error.ReadOnly`.
 - No file is the first launch: the defaults.
+- **In a folder you opened.** `loadIn(gpa, io, dir, name, opts)` takes a `std.Io.Dir` the app opened and keeps open
+  (zui never closes it): every read, keep-aside rename, temporary file and rename goes through it. An app that keeps
+  state inside a folder it doesn't own (a project's `.zui-studio`) checks the folder isn't a link once, as it opens
+  it, and that check holds for every save after (#1033).
 
 ## Task
 
