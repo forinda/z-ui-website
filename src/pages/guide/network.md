@@ -111,7 +111,9 @@ private, link-local, shared CGNAT, documentation, benchmarking, multicast, reser
 unicast (2000::/3) less Teredo and the documentation ranges; forms that carry an IPv4 address (mapped, NAT64, 6to4)
 are judged by it. The connection is checked again once made, by the address the system connected it to, before a byte
 of the request goes, so a name that answers otherwise the second time (DNS rebinding) gains nothing; such a server
-over HTTPS still sees the TLS handshake's first message, never a request, header or credential. `zui.net.Net.isPublic`
+over HTTPS still sees the TLS handshake's first message, never a request, header or credential. Over HTTPS the
+handshake comes before that check, so a rebound name whose server has no certificate for the host ends as
+`error.Tls`, not `RefusedAddress`. `zui.net.Net.isPublic`
 is the check. On Windows, where the connection's address can't be read yet, every such request is refused.
 
 ## Downloading a file
