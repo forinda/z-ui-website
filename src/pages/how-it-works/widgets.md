@@ -181,6 +181,14 @@ focused widget. An app that binds those keys itself turns this off with `.keys =
 and Alt alone and Alt+letter still reach the bar. With a modal dialog up, none
 of them reach what's beneath it.
 
+A menu bar can be hidden, as an app's "Menu Bar" switch in its View menu does
+([#1043](https://github.com/forinda/z-ui/issues/1043)). With `.hidden = true` it isn't drawn and takes no room: in
+the builder its node is 0 high. F10, Alt alone or Alt+letter still reach it. The bar then shows over what's below it,
+at its place, with the keyboard on its first title or the menu named open. It hides again once the keyboard leaves
+it: after a choice, after Escape on its titles, or after a press outside that closes its menu. Escape inside an open
+menu still goes back to its title first. Screen readers find the bar only while it shows. The widgets example's
+View › Menu Bar toggles it.
+
 ```zig
 if (try w.menuBar(f, @src(), bar, &.{ .{ .label = "&File", .items = &file }, .{ .label = "&Edit", .items = &edit } }, .{})) |c| app.run(c);
 ```
