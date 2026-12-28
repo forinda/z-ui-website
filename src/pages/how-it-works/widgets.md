@@ -701,7 +701,8 @@ switch (try w.shortcutField(f, @src(), rect, &app.save_keys, .{ .label = "Save",
 - **Ending.** Enter keeps what was recorded (`.kept`), Escape puts back what was there (`.cancelled`). With `.literal =
   true` both are recorded like any key, and a second click ends it. Leaving the field cancels.
 - **Keys while it records.** Every key is the field's: the app's shortcuts don't fire (Ctrl+S records rather than
-  saves), the menu bar's F10, Alt and Alt+letter are strokes, and Tab is a stroke rather than a move. A widget of your
+  saves), the menu bar's F10 and Alt+letter are strokes and Alt alone opens nothing (a modifier alone is no
+  stroke), and Tab is a stroke rather than a move. A widget of your
   own can do the same with `f.keepKeys(id)`, asked each frame it holds.
 - **Screen readers.** A read-only text field named by `label`, its value the shortcut spoken ("Control+K, Control+S"),
   changed as each stroke comes, and a description saying what to do ("Press Enter to record a shortcut", then
@@ -1831,7 +1832,7 @@ How it works:
   after the badge replaces the description it added.
 - Expanders and accordions: the app gives the content's height (nothing measures what it holds yet); closing snaps
   the content away rather than sliding it shut, as popups close at once; the header is a button, not inside a heading
-  as the APG suggests (zui has no heading role yet); an accordion's headers are a control high.
+  as the APG suggests; an accordion's headers are a control high.
 - Toolbars are one row, left to right, with text buttons: no vertical toolbars, no icons yet, and the
   overflow is all or nothing past the cut (no item kept in view by priority). A frame that runs an item from the more
   menu still says the button is expanded; `Ui.run` shows the frame built after, closed.

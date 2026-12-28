@@ -95,14 +95,20 @@ fn build(app: *App, f: *zui.Ui.Frame) !void {
   returns an id, and a later frame's `f.launch_tokens` has the answer by that id; put `token.text()` in the child's
   environment under `token.kind.env()`. On Wayland that is an xdg-activation token asked with the latest input's
   serial, the app id and the surface (`XDG_ACTIVATION_TOKEN`); on X11 a startup id at the latest input's time,
-  announced with `_NET_STARTUP_INFO`'s `new:` (`DESKTOP_STARTUP_ID`). Where neither is offered the answer is none.
+  announced with `_NET_STARTUP_INFO`'s `new:` (`DESKTOP_STARTUP_ID`). Where neither is offered the answer is none:
+  start the process anyway, without the variable. At most 8 are asked, sent or waiting at once; past that
+  `launchToken` returns null.
 
   ```zig
-  if (start_new_window) app.asked = f.launchToken();
-  for (f.launch_tokens) |t| if (t.request == app.asked) if (t.token) |tok| {
-      try env.put(tok.kind.env(), tok.text());
-      _ = try f.sources.?.spawn(io, &.{ "swala", "--new-window" }, .{ .environ = &env }); // env: a std.process.Environ.Map
+  // Answers first, so one asked this frame doesn't replace one answered.
+  for (f.launch_tokens) |t| if (app.asked == t.request) {
+      app.asked = null;
+      var env: std.process.Environ.Map = .init(gpa); // the child's environment
+      defer env.deinit();
+      if (t.token) |tok| try env.put(tok.kind.env(), tok.text()); // none: no variable, still started
+      _ = try f.sources.?.spawn(io, &.{ "swala", "--new-window" }, .{ .environ = &env });
   };
+  if (start_new_window and app.asked == null) app.asked = f.launchToken();
   ```
 - **Headless:** windows opened from a headless window share its clock, and its `wait` waits for all of them, so tests
   drive several windows the same way they drive one.
