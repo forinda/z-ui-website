@@ -88,28 +88,28 @@ h1,
 h2,
 h3,
 h4,
-.site-header .brand {
+.td-site-header .td-brand {
   font-family: var(--mono);
   font-weight: 700;
   letter-spacing: -0.025em;
 }
-.content h1 {
+.td-content h1 {
   font-size: clamp(30px, 4.4vw, 40px);
   line-height: 1.1;
   letter-spacing: -0.04em;
 }
-.content h2 {
+.td-content h2 {
   font-size: 24px;
   line-height: 1.25;
   margin-top: 56px;
   padding-top: 20px;
   border-top: 1px solid var(--rule);
 }
-.content h3 {
+.td-content h3 {
   font-size: 18px;
   letter-spacing: -0.015em;
 }
-.content h4 {
+.td-content h4 {
   font-family: var(--sans);
   letter-spacing: 0;
 }
@@ -127,14 +127,14 @@ h4,
 .header-anchor:hover {
   color: var(--accent);
 }
-.content a:not(.header-anchor) {
+.td-content a:not(.header-anchor) {
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
 }
-.content a:not(.header-anchor):hover {
+.td-content a:not(.header-anchor):hover {
   text-decoration-color: currentColor;
 }
-.crumb {
+.td-crumb {
   font-family: var(--mono);
   font-size: 12px;
   letter-spacing: 0;
@@ -144,39 +144,39 @@ h4,
 }
 
 /* Header: the brand in mono, the current section underlined in amber. */
-.site-header {
+.td-site-header {
   background: color-mix(in oklab, var(--bg) 88%, transparent);
   backdrop-filter: saturate(1.4) blur(10px);
 }
-.site-header .brand {
+.td-site-header .td-brand {
   font-size: 19px;
   gap: 9px;
 }
-.site-header .top-nav a {
+.td-site-header .td-top-nav a {
   position: relative;
   font-weight: 500;
 }
-.site-header .top-nav a[aria-current] {
+.td-site-header .td-top-nav a[aria-current] {
   color: var(--fg);
 }
-.site-header .top-nav a[aria-current]::after {
+.td-site-header .td-top-nav a[aria-current]::after {
   content: '';
   position: absolute;
   inset: auto 0 -20px;
   height: 2px;
   background: var(--brand);
 }
-.theme-toggle,
-.search-button {
+.td-theme-toggle,
+.td-search-button {
   border-radius: var(--radius);
 }
 
 /* Sidebar: a quiet list; the page you're on gets the amber edge. */
-.sidebar .group-icon {
+.td-sidebar .td-group-icon {
   background: transparent;
   color: var(--muted);
 }
-.sidebar a[aria-current='page'] {
+.td-sidebar a[aria-current='page'] {
   border-left-color: var(--brand);
 }
 
@@ -196,7 +196,7 @@ pre code {
   font-size: 13.5px;
   line-height: 1.6;
 }
-.copy {
+.td-copy {
   border-radius: var(--radius);
   font-family: var(--mono);
   font-weight: 500;
@@ -205,25 +205,25 @@ pre code {
 /* Callouts. theme-docs colours each kind with fixed hex values in callout.tscl's scoped style (tip green, warning
    amber, danger red, all on the accent tint), so a site can't retint them by token: these rules win on specificity
    instead (theme-docs gap: callout kinds should read --ok, --warn and --bad). */
-aside.callout.callout {
+aside.td-callout.td-callout {
   border: 1px solid var(--rule);
   border-left: 3px solid var(--info);
   border-radius: 0 var(--radius) var(--radius) 0;
   background: color-mix(in oklab, var(--info) 7%, var(--bg));
 }
-aside.callout.callout.tip {
+aside.td-callout.td-callout.tip {
   border-left-color: var(--ok);
   background: color-mix(in oklab, var(--ok) 7%, var(--bg));
 }
-aside.callout.callout.warning {
+aside.td-callout.td-callout.warning {
   border-left-color: var(--brand);
   background: color-mix(in oklab, var(--brand) 10%, var(--bg));
 }
-aside.callout.callout.danger {
+aside.td-callout.td-callout.danger {
   border-left-color: var(--bad);
   background: color-mix(in oklab, var(--bad) 7%, var(--bg));
 }
-aside.callout .callout-title {
+aside.td-callout .callout-title {
   font-family: var(--mono);
   font-size: 14px;
   font-weight: 700;
@@ -231,26 +231,26 @@ aside.callout .callout-title {
 
 /* Tables: a heavier rule under the header row, numbers tabular. (No frame: theme-docs makes tables display: block so
    wide ones scroll, and a frame would then stop where the columns do.) */
-.content table {
+.td-content table {
   font-variant-numeric: tabular-nums;
 }
-.content th {
+.td-content th {
   border-bottom: 2px solid var(--rule);
   font-size: 13px;
   font-weight: 600;
 }
 
 /* Previous / next: the title in mono, the frame turns amber on hover. */
-.pager a {
+.td-pager a {
   border-radius: var(--radius-lg);
   font-family: var(--mono);
   font-size: 15px;
   color: var(--fg);
 }
-.pager a:hover {
+.td-pager a:hover {
   border-color: var(--brand);
 }
-.pager small {
+.td-pager small {
   font-family: var(--sans);
 }
 

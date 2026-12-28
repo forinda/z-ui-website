@@ -1,7 +1,7 @@
 /* The home page (src/layouts/home.tscl). Tokens from docs.css. The one loud thing is the hero's loupe: the product's
    own pixels, magnified on the 8px grid that runs behind the hero; everything else stays quiet. */
 
-.content.home {
+.td-content.td-home {
   max-width: none;
   padding: 0;
 }
@@ -10,7 +10,7 @@
   margin: 0 auto;
   padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
 }
-.content.home h2 {
+.td-content.td-home h2 {
   margin: 0 0 12px;
   padding: 0;
   border: 0;
@@ -19,7 +19,7 @@
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
-.content.home h3 {
+.td-content.td-home h3 {
   margin: 0;
 }
 
@@ -29,7 +29,7 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.content.home .button {
+.td-content.td-home .button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -42,18 +42,18 @@
   font-size: 15px;
   text-decoration: none;
 }
-.content.home .button:hover {
+.td-content.td-home .button:hover {
   border-color: var(--fg);
 }
-.content.home .button.primary {
+.td-content.td-home .button.primary {
   border-color: var(--brand);
   background: var(--brand);
   color: var(--on-brand);
 }
-.content.home .button.primary:hover {
+.td-content.td-home .button.primary:hover {
   background: color-mix(in oklab, var(--brand) 88%, var(--fg));
 }
-.content.home .see-all {
+.td-content.td-home .see-all {
   font-weight: 600;
   font-size: 15px;
 }
@@ -90,7 +90,7 @@
   font-size: 14px;
   color: var(--muted);
 }
-.content.home .release a {
+.td-content.td-home .release a {
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -329,7 +329,7 @@
   margin-bottom: 20px;
   border-radius: 11px;
 }
-.content.home .project h3 {
+.td-content.td-home .project h3 {
   font-size: 24px;
   letter-spacing: -0.03em;
 }
@@ -350,7 +350,7 @@
 .prose {
   max-width: 808px; /* 760 of text plus the padding */
 }
-.content.home .prose h3 {
+.td-content.td-home .prose h3 {
   margin: 40px 0 8px;
 }
 
@@ -486,7 +486,7 @@
     --d: 100%;
     background: var(--surface);
   }
-  .content.home .button {
+  .td-content.td-home .button {
     transition:
       background-color 0.15s,
       border-color 0.15s;
