@@ -2,7 +2,7 @@
 title: "Images, files and assets"
 description: "Pictures in a zui app: the app's own built in with assetSet, a user's file opened, dropped or pasted, a preview pane for any file; the formats zui reads, budgets and errors, loading, where files go, and screen readers."
 group: "Start"
-order: 7
+order: 8
 ---
 
 # Images, files and assets

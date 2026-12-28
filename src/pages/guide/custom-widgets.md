@@ -2,7 +2,7 @@
 title: "Custom widgets"
 description: "Widgets of your own, built from scratch on the pieces zui's widgets use: an id, input, a node for screen readers, drawing in the theme's colors, focus, motion. A rotary knob, a color wheel and a bar chart, tested and audited."
 group: "Start"
-order: 19
+order: 20
 ---
 
 # Custom widgets

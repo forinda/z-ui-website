@@ -2,7 +2,7 @@
 title: "Debugging a running app"
 description: "Turning on a zui app's debug server with ZUI_DEBUG=1 and driving it from the zui command line: its windows, tree, screenshots, logs and events, taps and keys, actions and values."
 group: "Start"
-order: 15
+order: 16
 ---
 
 # Debugging a running app
