@@ -176,8 +176,8 @@ importers:
   .:
     dependencies:
       '@clarusjs/theme-docs':
-        specifier: 0.9.1
-        version: 0.9.1(clarusjs@0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))
+        specifier: 0.18.0
+        version: 0.18.0(clarusjs@0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
@@ -185,15 +185,15 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       clarusjs:
-        specifier: 0.23.0
-        version: 0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
+        specifier: 0.42.0
+        version: 0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
     devDependencies:
       '@clarusjs/content':
-        specifier: 0.10.0
-        version: 0.10.0(clarusjs@0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))
+        specifier: 0.18.0
+        version: 0.18.0(clarusjs@0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))
       '@clarusjs/prettier-plugin':
-        specifier: 0.3.1
-        version: 0.3.1(clarusjs@0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))(prettier@3.10.1)
+        specifier: 0.4.0
+        version: 0.4.0(clarusjs@0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))(prettier@3.10.1)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -209,24 +209,24 @@ importers:
 
 packages:
 
-  '@clarusjs/content@0.10.0':
-    resolution: {integrity: sha512-uNaRiwKMQul1JRZ9kiwMQSmJ+/ig7PCyX4wAiIaNgzjpZKRLPxpLIUDjdY9FdWuki0XO6Wc2N/nrVBzlJl9dAA==}
+  '@clarusjs/content@0.18.0':
+    resolution: {integrity: sha512-MQ8DdD7x1WYxTcjeKKxzG+Fifk6AbwbGUSDVnUEs2UuNF4sEYcq3knEJp0Cu+vjdDsUke6+cExHIDEQ6UZRR/A==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     peerDependencies:
-      clarusjs: ^0.23.0
+      clarusjs: ^0.42.0
 
-  '@clarusjs/prettier-plugin@0.3.1':
-    resolution: {integrity: sha512-o7Xhnpp3dPJNco/kKqP7KtHc0oW2TLT7Op1PDE2SbgV3KW4zpPHl5AOizz+Ipqcr4Cdb0ANnmfOkrMSgXEeX0A==}
+  '@clarusjs/prettier-plugin@0.4.0':
+    resolution: {integrity: sha512-6fXrZbgmXhBWSzf8/WolXT+ETv5Kw2Pho+BGkQO5719wkzlsBY80jNrhuKkTJ6fU4lD5aJEu6/oXKTcSNylAJw==}
     peerDependencies:
-      clarusjs: '>=0.20.0'
+      clarusjs: '>=0.41.0'
       prettier: ^3.6.0
 
-  '@clarusjs/theme-docs@0.9.1':
-    resolution: {integrity: sha512-ediFwP1BXxmRLyMmrB/j1KE8HLVDVnSZDA6mqlvSNze+gsbY06GDwMmTJyjNFEpJHAOv4CKYw7qzhyayWM1Ayg==}
+  '@clarusjs/theme-docs@0.18.0':
+    resolution: {integrity: sha512-L+oYMs/CZN+UqAnsCKCQoXCZbkUCvr6PtEH8e7Q4fUNmXIItKSNNPiP/kph7ly3TQzBXTue6uBJ6zi/Qwz367Q==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
-      clarusjs: ^0.23.0
+      clarusjs: ^0.42.0
       mermaid: '>=11'
     peerDependenciesMeta:
       mermaid:
@@ -345,36 +345,41 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
-  '@shikijs/core@4.6.0':
-    resolution: {integrity: sha512-bfd4OKgvoyXYiYmMRuleA656P4V7M/Du9lcTl38Ngm6KszMj7bq4J1IGZwSYR4c95Tv5UQALtYNWUwaI9UT3xw==}
+  '@shikijs/core@4.8.2':
+    resolution: {integrity: sha512-rMESIYZqufQXLjyBv2L+wZyXLmzS7/GEs0+XMCbiVO9jEBSYWWXZ83HZvCMtJPyrDQ0yQgUafBGQQa2//Hd9Rg==}
     engines: {node: '>=20'}
 
-  '@shikijs/engine-javascript@4.6.0':
-    resolution: {integrity: sha512-K0oqxFoL+kEMdz89mHLFO15Tsbv3kFZ6WR1cXZKMvLSc+oqaM00A6pyga1qSeXB22dP0tTiSApRcGBaKWsEccg==}
+  '@shikijs/engine-javascript@4.8.2':
+    resolution: {integrity: sha512-tcSrfkfTyEhDWTQfELVwN44Mnn0oDsjJ0mPEZlblkw7h+zlwusImgMnPqXHclwtoKBaClXJzgWLJj1BUPHarbQ==}
     engines: {node: '>=20'}
 
-  '@shikijs/engine-oniguruma@4.6.0':
-    resolution: {integrity: sha512-aggd6Q7SuJOXNnsUbfG2XesxBJKBMAw/PDTUo9PyRjMaaJJ2dNrI+q0C+25ARXAK9yLHAlwxc9oRT2u68YKZ7w==}
+  '@shikijs/engine-oniguruma@4.8.2':
+    resolution: {integrity: sha512-gmzIrXk7LHQR7X8OzvLy18KKPNEPMySj9DRuwDWNJCEYCEpzBClj916FJBEPGo82tjWBiAT1LIWIvIsIbRC91Q==}
     engines: {node: '>=20'}
 
-  '@shikijs/langs@4.6.0':
-    resolution: {integrity: sha512-1yMEX3oCVV54LUq/ovfpRkDQoYDkcvjSWFFa/YLUDMiSoRzMi2uxLJYbv41ahT8Lu9lFMaa7hecd3Q39trqUyg==}
+  '@shikijs/langs@4.8.2':
+    resolution: {integrity: sha512-DwvaeTvHw9wx3FpM6rhNWomAHaf2NdaLgip2vQPGPzisNBUdhw0M4Emg1ZxoqRRQ3KxrvEDdGcFiMgSxo6/0ow==}
     engines: {node: '>=20'}
 
-  '@shikijs/primitive@4.6.0':
-    resolution: {integrity: sha512-c54+TQEo9ToqgfL/AU8FpjnV09+GA9Oa7M5ROkkXteZfp5XzpAJGXjjvZQFQioJOwm/w/6Z3lIzQstAkl8coag==}
+  '@shikijs/primitive@4.8.2':
+    resolution: {integrity: sha512-ZN7mPn4grhOTThKby24l8YcztnZ7WRxTTI3SNTGsdLN6htm6RCy4eA2EstpeMdP785lDNQUCN5AUIl/y6PJUrA==}
     engines: {node: '>=20'}
 
-  '@shikijs/themes@4.6.0':
-    resolution: {integrity: sha512-qHAVAs80RiGD+IRuH9G+JPDOEc9A/kHsng4EzCUCwB9bLzW6Z0y9WETh2YyCcADJBmfrIaJ1Jp7KBNP6FHkgtQ==}
+  '@shikijs/themes@4.8.2':
+    resolution: {integrity: sha512-8B2Q36LFX7PoESCpaa72sf/xjLp3rCgji2i6KYLu3rDZqQ9Y3ZZZaahWDxxLp/uT5twpigBWnzY3ld829KrLzQ==}
     engines: {node: '>=20'}
 
-  '@shikijs/transformers@4.6.0':
-    resolution: {integrity: sha512-oZ28gYlPOYspv6AD74lCb14AAJugSY/+nJxRWjH42yDbdLAdftVU/PP36tOhb435Sfop2UGWcRGXY7HLLveKCg==}
+  '@shikijs/transformers@4.8.2':
+    resolution: {integrity: sha512-/r/uv/JAojlDSNktrcm5VyMVrZxulW6dj3v8orvqSoM8f07UBxmD5VYi1uO4C3m380c7Q7b7PnJIwC5Vu8CeFQ==}
     engines: {node: '>=20'}
+    peerDependencies:
+      colorjs.io: ^0.6.0 || ^0.7.0
+    peerDependenciesMeta:
+      colorjs.io:
+        optional: true
 
-  '@shikijs/types@4.6.0':
-    resolution: {integrity: sha512-+ENG1adsKt/X7cRYw1Nl7BEpBmPOjmQ7bR/eGmHuMlT8gtOFf3KEi5l31DJYyAWhW6Y6bjP1plU7FmaxWGENFw==}
+  '@shikijs/types@4.8.2':
+    resolution: {integrity: sha512-j1C8J7ZlbQSzjye9hN28dYqO5NZw4D3ri8MQ8GdAThSqpk7Ib1QEKaV6s9LB3RZJfwFGeH4CGnaIWX8pBG90yA==}
     engines: {node: '>=20'}
 
   '@shikijs/vscode-textmate@10.1.0':
@@ -526,8 +531,8 @@ packages:
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  acorn@8.19.0:
-    resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
+  acorn@8.19.2:
+    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -543,12 +548,15 @@ packages:
   character-entities-legacy@3.0.0:
     resolution: {integrity: sha512-RpPp0asT/6ufRm//AJVwpViZbGM/MkjQFxJccQRHmISF/22NBtsHqAWmL+/pmkPWoIUJdWyeVleTl1wydHATVQ==}
 
-  clarusjs@0.23.0:
-    resolution: {integrity: sha512-63D5ZtZe66upIUjGEjZ0SLnGncCzDSCBH2aXLmgWX/dMX5h2E30m+sm4Jqr7asIg1/TaO5E9JBVaiRBygNupmQ==}
+  clarusjs@0.42.0:
+    resolution: {integrity: sha512-QMAkLDVaSeizDlIK4rXzdeDvxBcICWKKFsYkeObW5nnaPfWyd3mItjjQn+PEHKC0uDrgEJiaoVLN5wpLg7MRvQ==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       vite: ^8.0.0
+    peerDependenciesMeta:
+      vite:
+        optional: true
 
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
@@ -669,11 +677,20 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  linkify-it@6.1.0:
-    resolution: {integrity: sha512-wJ/TwpSDTLepCrQoYWYIExIKg5Zchex2Nn5yk2mFnB+6PtdkHtyLx742md9csRjjOnGkKIS/RrbY7l8D6gT9Vw==}
+  linkify-it@6.1.2:
+    resolution: {integrity: sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==}
 
-  markdown-it@15.0.3:
-    resolution: {integrity: sha512-+Az7Ojz3iRGu8KYMvJ6xVhvrxP3eE+vEtJX75Ow88XBpcQNV/0lGX5ZynIIBftREo4DC2jsveAMDaeltmm8QvQ==}
+  markdown-it-deflist@4.0.0:
+    resolution: {integrity: sha512-06186ZWDwNLg638THD70MxBeFrDMF0+nL7IWU/qwCGHGOcUIm4MTYXbfjpv0ooWnVjkSnAjW8msKaOQmNRfY6Q==}
+
+  markdown-it-footnote@4.1.0:
+    resolution: {integrity: sha512-k8Te+gc5NZgjTJvJQ9P26gGNaGD3YBmFdfJPdvvgLW5S4yoBAOH2FkLUzXkZQRLYi+5A+NnR2fCrv0w4Ozl4kQ==}
+
+  markdown-it-mark@4.0.0:
+    resolution: {integrity: sha512-YLhzaOsU9THO/cal0lUjfMjrqSMPjjyjChYM7oyj4DnyaXEzA8gnW6cVJeyCrCVeyesrY2PlEdUYJSPFYL4Nkg==}
+
+  markdown-it@15.2.1:
+    resolution: {integrity: sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ==}
     hasBin: true
 
   mdast-util-to-hast@13.2.2:
@@ -751,8 +768,8 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
-  shiki@4.6.0:
-    resolution: {integrity: sha512-imjLsVHgPuWhvpU3P+zOekvMYqnel7QmKsFC4Sn0fCuAvaaalBsxwKEsrU8Ko5BdFnZA6Go/8a0RzahS634UgA==}
+  shiki@4.8.2:
+    resolution: {integrity: sha512-2lIsVqVzjo8jWNhjCFl1RHKDtDahUz/NhiTKxbOgGb708zUXQOaZDyYl84ADhYOo8KNnRmhp9rP9dsUNCffIqA==}
     engines: {node: '>=20'}
 
   source-map-js@1.3.0:
@@ -857,22 +874,27 @@ packages:
 
 snapshots:
 
-  '@clarusjs/content@0.10.0(clarusjs@0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))':
+  '@clarusjs/content@0.18.0(clarusjs@0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))':
     dependencies:
-      '@shikijs/transformers': 4.6.0
-      clarusjs: 0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
-      markdown-it: 15.0.3
-      shiki: 4.6.0
+      '@shikijs/transformers': 4.8.2
+      clarusjs: 0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
+      markdown-it: 15.2.1
+      markdown-it-deflist: 4.0.0
+      markdown-it-footnote: 4.1.0
+      markdown-it-mark: 4.0.0
+      shiki: 4.8.2
       yaml: 2.9.1
+    transitivePeerDependencies:
+      - colorjs.io
 
-  '@clarusjs/prettier-plugin@0.3.1(clarusjs@0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))(prettier@3.10.1)':
+  '@clarusjs/prettier-plugin@0.4.0(clarusjs@0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))(prettier@3.10.1)':
     dependencies:
-      clarusjs: 0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
+      clarusjs: 0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
       prettier: 3.10.1
 
-  '@clarusjs/theme-docs@0.9.1(clarusjs@0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))':
+  '@clarusjs/theme-docs@0.18.0(clarusjs@0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)))':
     dependencies:
-      clarusjs: 0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
+      clarusjs: 0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
 
   '@fontsource-variable/inter@5.3.0': {}
 
@@ -932,54 +954,54 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@shikijs/core@4.6.0':
+  '@shikijs/core@4.8.2':
     dependencies:
-      '@shikijs/primitive': 4.6.0
-      '@shikijs/types': 4.6.0
+      '@shikijs/primitive': 4.8.2
+      '@shikijs/types': 4.8.2
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
       hast-util-to-html: 9.0.7
 
-  '@shikijs/engine-javascript@4.6.0':
+  '@shikijs/engine-javascript@4.8.2':
     dependencies:
-      '@shikijs/types': 4.6.0
+      '@shikijs/types': 4.8.2
       '@shikijs/vscode-textmate': 10.1.0
       oniguruma-to-es: 4.3.6
 
-  '@shikijs/engine-oniguruma@4.6.0':
+  '@shikijs/engine-oniguruma@4.8.2':
     dependencies:
-      '@shikijs/types': 4.6.0
+      '@shikijs/types': 4.8.2
       '@shikijs/vscode-textmate': 10.1.0
 
-  '@shikijs/langs@4.6.0':
+  '@shikijs/langs@4.8.2':
     dependencies:
-      '@shikijs/types': 4.6.0
+      '@shikijs/types': 4.8.2
 
-  '@shikijs/primitive@4.6.0':
+  '@shikijs/primitive@4.8.2':
     dependencies:
-      '@shikijs/types': 4.6.0
+      '@shikijs/types': 4.8.2
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
 
-  '@shikijs/themes@4.6.0':
+  '@shikijs/themes@4.8.2':
     dependencies:
-      '@shikijs/types': 4.6.0
+      '@shikijs/types': 4.8.2
 
-  '@shikijs/transformers@4.6.0':
+  '@shikijs/transformers@4.8.2':
     dependencies:
-      '@shikijs/core': 4.6.0
-      '@shikijs/types': 4.6.0
+      '@shikijs/core': 4.8.2
+      '@shikijs/types': 4.8.2
 
-  '@shikijs/types@4.6.0':
+  '@shikijs/types@4.8.2':
     dependencies:
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
 
   '@shikijs/vscode-textmate@10.1.0': {}
 
-  '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.0)':
+  '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.2)':
     dependencies:
-      acorn: 8.19.0
+      acorn: 8.19.2
 
   '@types/hast@3.0.5':
     dependencies:
@@ -1060,7 +1082,7 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  acorn@8.19.0: {}
+  acorn@8.19.2: {}
 
   argparse@3.0.4: {}
 
@@ -1070,11 +1092,12 @@ snapshots:
 
   character-entities-legacy@3.0.0: {}
 
-  clarusjs@0.23.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)):
+  clarusjs@0.42.0(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1)):
     dependencies:
-      '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.0)
-      acorn: 8.19.0
+      '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.2)
+      acorn: 8.19.2
       commander: 15.1.0
+    optionalDependencies:
       vite: 8.4.1(@types/node@26.6.11)(yaml@2.9.1)
 
   comma-separated-tokens@2.0.3: {}
@@ -1167,15 +1190,21 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  linkify-it@6.1.0:
+  linkify-it@6.1.2:
     dependencies:
       uc.micro: 3.0.0
 
-  markdown-it@15.0.3:
+  markdown-it-deflist@4.0.0: {}
+
+  markdown-it-footnote@4.1.0: {}
+
+  markdown-it-mark@4.0.0: {}
+
+  markdown-it@15.2.1:
     dependencies:
       argparse: 3.0.4
       entities: 8.1.0
-      linkify-it: 6.1.0
+      linkify-it: 6.1.2
       mdurl: 2.1.0
       punycode.js: 2.3.1
       uc.micro: 3.0.0
@@ -1272,14 +1301,14 @@ snapshots:
       '@rolldown/binding-win32-arm64-msvc': 1.3.4
       '@rolldown/binding-win32-x64-msvc': 1.3.4
 
-  shiki@4.6.0:
+  shiki@4.8.2:
     dependencies:
-      '@shikijs/core': 4.6.0
-      '@shikijs/engine-javascript': 4.6.0
-      '@shikijs/engine-oniguruma': 4.6.0
-      '@shikijs/langs': 4.6.0
-      '@shikijs/themes': 4.6.0
-      '@shikijs/types': 4.6.0
+      '@shikijs/core': 4.8.2
+      '@shikijs/engine-javascript': 4.8.2
+      '@shikijs/engine-oniguruma': 4.8.2
+      '@shikijs/langs': 4.8.2
+      '@shikijs/themes': 4.8.2
+      '@shikijs/types': 4.8.2
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
 
