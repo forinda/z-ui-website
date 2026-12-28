@@ -1197,6 +1197,19 @@ while (try v.next()) |b| try panel(f, app.panels[b.panel].id, b.rect);
 try v.end();
 ```
 
+A layout to start from is built in code, without text or `parse`: `dock(panel, target, side)` takes a node index,
+`layout.root` or the stack `stackOf(panel)` finds.
+
+```zig
+var lay: w.DockLayout = .init(&.{ 0, 1 });     // one stack: panels 0 and 1 as tabs
+try lay.dock(2, lay.root, .right);             // panel 2 in a new stack right of everything
+try lay.dock(3, lay.stackOf(2).?, .bottom);    // panel 3 below panel 2's stack
+try lay.dock(4, lay.stackOf(2).?, .center);    // panel 4 a tab beside panel 2
+```
+
+`write` and `parse` (below) are for saving what the user made of it ([Several ways to do one
+thing](/guide/several-ways#dock-layouts)).
+
 - **Dragging.** A tab dragged out of its strip shows where it would land, a translucent preview over the window: over
   another stack's tabs or its middle, a tab in that stack; over a stack's outer quarter, a new stack beside it; near
   the layout's own edges (24 px, not over tabs), a split across all of it. Escape cancels; pinned panels
