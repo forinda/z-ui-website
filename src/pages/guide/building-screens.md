@@ -265,13 +265,26 @@ pub fn build(app: *App, f: *zui.Ui.Frame) !void {
 }
 ```
 
-- **Kinds:** `row`, `column`, `grid`, `label`, `button`, `checkbox`, `switch`, `segmented`, `text_field`, `dialog`
-  and `tabs`. The top node is the screen's root: it fills the window, as `ui.root()` does.
-- **Text:** `text` (labels, buttons, checkboxes, switches), `title` (dialogs), `labels` (segmented controls, tabs).
-  A text field's name is its `label` prop.
+- **Kinds:** the top node is the screen's root: it fills the window, as `ui.root()` does. A file holds these, by the
+  names of their makers in snake case:
+  - layout: `row`, `column`, `grid`, `scroll`, `split`, `panel`, `expander`, `view_stack`, `separator`, `status_bar`;
+  - text and pictures: `label`, `icon`, `picture`, `image_view`, `pdf_view`, `preview` (by `.asset` name);
+  - buttons and choices: `button`, `icon_button` (`.icon` by name), `checkbox`, `switch`, `toggle_button`,
+    `segmented`, `radio_group`, `tabs`, `tab_bar`, `dropdown`, `combobox`, `slider`;
+  - fields: `field` (one control under a label), `text_field`, `search_field`, `text_area`, `number_field`,
+    `date_field`, `calendar`, `time_field`, `color_button`, `color_picker`;
+  - status: `progress`, `progress_ring`, `spinner`, `info_bar`;
+  - preferences: `preferences_group` of `action_row`, `switch_row`, `combo_row`, `entry_row`, `spin_row`,
+    `button_row`;
+  - `dialog`, and `slot` for anything else.
+- **Text:** `text` (labels, buttons, checks, rows, fields), `title` (dialogs, panels, expanders, preference groups),
+  `labels` (segmented controls, tabs, tab bars, radio groups, dropdowns, comboboxes, view stacks). A text field's name
+  is its `label` prop.
 - **Messages:** `.on_click`, `.on_change`, `.on_submit` and `.on_close` take a value of `App.Msg`.
-- **Bindings:** `.bind = .autosave` names a field of `App` of the type the kind binds (a `bool`, a `usize`, a
-  `std.ArrayList(u8)`).
+- **Bindings:** `.bind = .autosave` names a field of `App` of the type the kind binds: a `bool` (checks, switches,
+  dialogs, expanders, info bars), a `usize` (segmented controls, tabs, radio groups, dropdowns, view stacks), a
+  `std.ArrayList(u8)` (text fields and areas, search fields, comboboxes, entry rows), an `f32` (sliders, splits), an
+  `f64` (number fields, spin rows), a `?PlainDate`, a `PlainTime`, a `Color`, a `?PdfView` or a `?Preview`.
 - **Children:** containers always write `.children`, `.{}` for none.
 - **Slots:** `.slot = .text` is filled by the function of that name you pass `show`: anything that depends on the app's
   state, such as lists, conditions and formatted text. Name the slots in `App.Slot`.
@@ -304,6 +317,39 @@ else wrong is `ParseZon` with the first 16 errors in `problem`, never a crash. A
 `zui.builder.write(screen, writer)` writes a screen back: fields in a fixed order, those at their defaults left out.
 What it writes loads back to the same screen, and writing that again gives the same bytes.
 
+### Following a file as it's saved
+
+`zui.builder.Live(App)` ([#725](https://github.com/forinda/z-ui/issues/725)) reads a screen file from a path, shows it,
+and reads it again when it changes on disk (its size and modification time looked at twice a second), while you edit
+it in a text editor or a designer saves it:
+
+```zig
+var live: zui.builder.Live(App) = try .init(gpa, "ui/main.zon");
+defer live.deinit();
+// each frame:
+try live.show(f, &app, App.slots);
+```
+
+Widgets keep their state by their node's path, so a field keeps its text and the focus where the nodes around it
+didn't move. A file that doesn't load (a half-done save) leaves the last good screen drawn and says why in an error bar
+over it, with the `path:line:column: error:` of the problem. `zui.LiveStyles` follows a styles file the same way
+([Styles as data](/guide/styles-as-data)).
+
+### An app's own untrusted ZON
+
+`load` and `zui.Styles.load` check a file's tokens before Zig's parser reads it, so a hostile file can't make the
+parser recurse past a bound. An app reading ZON of its own (a project file, saved settings) can run the same check
+first ([#1032](https://github.com/forinda/z-ui/issues/1032)):
+
+```zig
+try zui.builder.shallow(bytes, 32); // bytes: [:0]const u8; error.Malformed (a token ZON lacks), error.TooDeep
+var diagnostics: std.zon.parse.Diagnostics = .{};
+const project = try std.zon.parse.fromSlice(Project, .{ .gpa = gpa, .arena = arena, .source = bytes, .diagnostics = &diagnostics });
+```
+
+It refuses any token ZON lacks, a name not after a period but `true`, `false`, `null`, `inf` and `nan`, a `-` not
+before a number, a number past 64 bytes, and braces nested past the limit.
+
 ## Text and errors
 
 Text is borrowed until `render` returns. String literals and your app's data live long enough. Text you format for
@@ -326,5 +372,4 @@ the frame goes through `ui.fmt`, which writes it into the frame's arena. Chains 
 - A text field's fit width is 200 logical pixels; set `.width` to change it.
 - A node without a key takes its identity from its place. One inserted before its siblings moves their state.
 - Grids have no named areas and no dense packing.
-- Files hold no `custom` nodes, lists, tables, menus or standard dialogs: put those in a slot.
-- Nothing watches a screen file: a tool passes the new bytes to `load`.
+- Files hold no `custom` nodes, lists, tables, menus, docks or standard dialogs: put those in a slot.

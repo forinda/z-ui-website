@@ -681,6 +681,36 @@ show), a `+` between keys, "or" between shortcuts. A screen reader reads it as o
 try w.shortcutLabel(f, rect, &.{ save.shortcut.?, .{ .key = .f3 } }, .{});
 ```
 
+`.chord = true` draws the shortcuts as one chord's strokes, pressed one after another, with ", " between them and read
+"Control+K, Control+S".
+
+In zui v0.20.0 ([#1044](https://github.com/forinda/z-ui/issues/1044)): `w.shortcutField` records a shortcut as it's pressed, for an app's keyboard
+settings, as GNOME Settings' and KDE's editors do. It shows its shortcut as key caps, or "None". A click, Enter or
+Space starts recording, and it says "Press keys…", the modifiers held shown as they're held ("Ctrl+Shift+…"). Each key
+pressed with its modifiers is a stroke; a modifier alone isn't one. A chord's strokes come one after another, up to
+`max_strokes` (1 by default, at most 4).
+
+```zig
+// app.save_keys: w.ShortcutChord = .of(.ctrl(.s))
+switch (try w.shortcutField(f, @src(), rect, &app.save_keys, .{ .label = "Save", .max_strokes = 2 })) {
+    .kept => app.rebind(), // app.save_keys.strokes() holds what was pressed
+    .started, .cancelled, .none => {},
+}
+```
+
+- **Ending.** Enter keeps what was recorded (`.kept`), Escape puts back what was there (`.cancelled`). With `.literal =
+  true` both are recorded like any key, and a second click ends it. Leaving the field cancels.
+- **Keys while it records.** Every key is the field's: the app's shortcuts don't fire (Ctrl+S records rather than
+  saves), the menu bar's F10, Alt and Alt+letter are strokes, and Tab is a stroke rather than a move. A widget of your
+  own can do the same with `f.keepKeys(id)`, asked each frame it holds.
+- **Screen readers.** A read-only text field named by `label`, its value the shortcut spoken ("Control+K, Control+S"),
+  changed as each stroke comes, and a description saying what to do ("Press Enter to record a shortcut", then
+  "Recording: press keys, Enter to keep, Escape to cancel").
+- **Limits.** Actions match one stroke, so a chord is the app's to match. The Menu key and Shift+F10 still open a
+  context menu while it records. It doesn't check whether a shortcut is already taken.
+
+The widgets example's Settings › Count shortcut rebinds its Count action this way.
+
 In [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#682](https://github.com/forinda/z-ui/issues/682)): the app's keys in one place.
 `w.shortcutsDialog` is libadwaita's `AdwShortcutsDialog` made from the actions the app already has: a modal dialog
 listing, by the app's sections, every enabled action with a shortcut, its title and its keys as caps. A search field
