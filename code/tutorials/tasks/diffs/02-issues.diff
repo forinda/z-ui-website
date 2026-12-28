@@ -1,7 +1,7 @@
 diff --git src/main.zig src/main.zig
 --- src/main.zig
 +++ src/main.zig
-@@ -1,24 +1,128 @@
+@@ -1,24 +1,130 @@
  // SPDX-License-Identifier: MIT
  
 -//! Tasks, an issue tracker for one person, on zui: step 1 of the Tasks
@@ -44,6 +44,7 @@ diff --git src/main.zig src/main.zig
 +
 +// ---------------------------------------------------------------------
 +// The data: issues.
++
 +/// One issue.
 +pub const Issue = struct {
 +    number: u32 = 0,
@@ -67,6 +68,7 @@ diff --git src/main.zig src/main.zig
 +    next_number: u32 = 1,
 +    issues: std.ArrayList(Issue) = .empty,
 +};
++
 +/// An undoable change: issue `number` from `before` to `after` (null: not
 +/// there), and the next number with it.
 +const Change = struct {
@@ -135,7 +137,7 @@ diff --git src/main.zig src/main.zig
  /// The app's mark: a checklist on an accent tile.
  fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
      const c = f.theme.colors;
-@@ -27,53 +131,292 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
+@@ -27,54 +133,293 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
      try zui.widgets.icon(f, .{ .x = rect.x + inset, .y = rect.y + inset, .w = rect.w - 2 * inset, .h = rect.h - 2 * inset }, zui.icons.lucide.list_checks, .{ .color = c.on_accent, .size = rect.w - 2 * inset });
  }
  
@@ -223,6 +225,7 @@ diff --git src/main.zig src/main.zig
 +    fn key(_: *const App) []const u8 {
 +        return "ZUI";
 +    }
++
 +    /// Puts a copy of `it` as issue `number`, or takes it out (null), and
 +    /// sets the next number: all or nothing (`History`'s rule).
 +    fn setIssue(app: *App, number: u32, it: ?*const Issue, next: u32) !void {
@@ -313,7 +316,7 @@ diff --git src/main.zig src/main.zig
 +            .new_issue => try app.startNew(f),
          }
      }
-+
+ 
      pub fn build(app: *App, f: *zui.Ui.Frame) !void {
          f.title = "Tasks";
 +        app.now_ms = f.time_ms;
@@ -438,7 +441,7 @@ diff --git src/main.zig src/main.zig
          const w = zui.widgets;
          const L = zui.layout;
          const c = f.theme.colors;
-@@ -87,80 +430,560 @@ pub const App = struct {
+@@ -88,82 +433,565 @@ pub const App = struct {
          const brand = try l.node(col, .{ .width = .grow, .gap = @round(f.theme.spacing.md * s), .cross_align = .center });
          const mark = try l.node(brand, .{ .width = .fixed(@round(32 * s)), .height = .fixed(@round(32 * s)) });
          const app_name = try l.node(brand, .{ .content = try w.labelContent(f, "Tasks", .{ .role = .heading }) });
@@ -465,7 +468,8 @@ diff --git src/main.zig src/main.zig
 -            try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, "Issues", .{});
 +            try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, nav_names[row.index], .{});
 +            if (row.index == 0) try w.label(f, .{ .x = tx, .y = r.y, .w = r.x + r.w - tx - ip, .h = r.h }, try std.fmt.allocPrint(f.arena, "{d}", .{open}), .{ .role = .caption, .@"align" = .end });
-+        }
+         }
+-        _ = try list.end();
 +        _ = try nav_list.end();
 +    }
 +
@@ -484,7 +488,10 @@ diff --git src/main.zig src/main.zig
 +        };
 +        std.sort.pdq(usize, out.items, app.list(), By.newer);
 +        return out.items;
-+    }
+     }
+ 
+-    /// What the page shows with no issues: an icon, a heading, a line.
+-    fn empty(_: void, f: *zui.Ui.Frame, rect: Rect) !void {
 +    /// The issues as cards: key and title, and status.
 +    fn issueList(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
 +        const w = zui.widgets;
@@ -518,15 +525,12 @@ diff --git src/main.zig src/main.zig
 +            const key_w = @round(64 * s);
 +            try w.label(f, .{ .x = lx, .y = top, .w = key_w, .h = line }, try std.fmt.allocPrint(f.arena, "{s}-{d}", .{ app.key(), it.number }), .{ .role = .caption, .color = muted });
 +            try w.label(f, .{ .x = lx + key_w, .y = top, .w = @max(0, lw - key_w), .h = line }, it.title.items, .{ .weight = .semibold });
-         }
--        _ = try list.end();
++        }
 +        const res = try issue_list.end();
 +        if (shown != null or index != 0) app.selected = app.list()[rows[@min(index, rows.len - 1)]].number;
 +        if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(f, app.list()[rows[k]].number);
-     }
- 
--    /// What the page shows with no issues: an icon, a heading, a line.
--    fn empty(_: void, f: *zui.Ui.Frame, rect: Rect) !void {
++    }
++
 +    /// No issues yet.
 +    fn empty(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
          const w = zui.widgets;
@@ -551,6 +555,7 @@ diff --git src/main.zig src/main.zig
 +    }
 +
 +    // -- An issue's form. -----------------------------------------------
++
 +    fn startNew(app: *App, _: *zui.Ui.Frame) !void {
 +        app.draft.title.clearRetainingCapacity();
 +        app.draft.status = .todo;
@@ -681,6 +686,7 @@ diff --git src/main.zig src/main.zig
 +        // Saved once its fields have taken this frame's input.
 +        if (save_pressed or save_now) try app.saveIssue(f);
 +    }
++
 +    /// Whether the draft can be saved: it has a title.
 +    fn canSave(app: *const App) bool {
 +        return std.mem.trim(u8, app.draft.title.items, " ").len > 0;
@@ -733,7 +739,7 @@ diff --git src/main.zig src/main.zig
 +        app.undo_toast = app.toasts.show(std.fmt.bufPrint(&buf, "Deleted {s}-{d}", .{ app.key(), n }) catch "Deleted", .{ .action = "Undo" });
      }
  };
-+
+ 
  pub fn main(init: std.process.Init) !void {
      const gpa = init.gpa;
 +    const io = init.io;
@@ -769,6 +775,9 @@ diff --git src/main.zig src/main.zig
 +// tree as a person (or a screen reader) would.
  
  const testing = std.testing;
++const Headless = zui.headless.Window;
++const Finder = zui.testing.Finder;
+ 
 -test "the window shows its pages, a New Issue button and an empty page" {
 -    var ui = zui.Ui.init(testing.allocator);
 -    defer ui.deinit();
@@ -786,8 +795,6 @@ diff --git src/main.zig src/main.zig
 -    var audit = try zui.testing.audit(testing.allocator, .fromUi(&ui, w.bitmap()));
 -    defer audit.deinit();
 -    try audit.expectAccessible(.{});
-+const Headless = zui.headless.Window;
-+const Finder = zui.testing.Finder;
 +const Harness = struct {
 +    ui: zui.Ui,
 +    sans: zui.fonts.Sans = undefined,
@@ -940,6 +947,7 @@ diff --git src/main.zig src/main.zig
 +    try testing.expectEqualStrings("Write the whole tutorial", it.title.items);
 +    try testing.expectEqual(2, h.app.list().len);
 +}
++
 +test "tasks: a deleted issue comes back with Undo" {
 +    const h = try Harness.create();
 +    defer h.destroy();
