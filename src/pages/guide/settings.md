@@ -128,6 +128,34 @@ How it works:
 The headless window does the same: it records the requests, resizes to `setSize`
 and keeps its resizes within the limits, so this is tested without a screen.
 
+## Recent files
+
+Desktop apps add what they open to the user's recent files, so file choosers and launchers offer them again.
+`zui.recent` keeps the list every desktop reads, freedesktop's `recently-used.xbel`:
+
+```zig
+try zui.recent.add(gpa, io, env, .{
+    .path = "/home/me/notes.txt",
+    .mime = "text/plain",
+    .app_id = "org.example.Notes",
+});
+
+var got = try zui.recent.list(gpa, io, env, "org.example.Notes");
+defer got.deinit();
+for (got.items) |item| {
+    // item.path, item.mime, item.modified: newest first
+}
+```
+
+`add` reads the file, puts the path's bookmark at the end with its modified time now and this app counted once
+more, keeps every other app's entries, holds the list to 1000 (the least recently modified go) and writes it again
+atomically. `list` gives the files that name the app, newest first; other apps' and links that aren't files are left
+out.
+
+The file belongs to every app, so it is read with care: past 4 MiB, not XBEL, or there and unreadable, `add` writes
+nothing and returns why (`TooLarge`, `Malformed`, `Unreadable`), leaving the user's file as it was. Off Linux, `add`
+logs that it does nothing and `list` is empty.
+
 ## Limits
 
 - **XDG everywhere.** Windows (`%APPDATA%`, `%LOCALAPPDATA%`) and macOS (`~/Library/Application Support`,
@@ -143,3 +171,5 @@ and keeps its resizes within the limits, so this is tested without a screen.
 - **One window's state.** The keys are fixed (`window.width`, `window.height`, `window.maximized`); several windows
   come with [#230](https://github.com/forinda/z-ui/issues/230).
 - **Fullscreen on the compositor's output.** `.fullscreen` doesn't pick a monitor.
+- **Recent files: the touched entry is written again.** Its icon, private flag and other apps' metadata in it
+  aren't kept; another app writing at the same moment can lose its change (the last write wins, as with GTK).
