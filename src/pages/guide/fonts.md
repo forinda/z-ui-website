@@ -203,7 +203,11 @@ ui.faces = brand.faces(); // the font, then the app's fallbacks
   brand_bold.face()`), so bold and italic text uses them.
 - **Unloading.** `brand.unload(&ui)` takes it out of the glyph cache and frees it, once no frame still to be drawn uses
   it. A draw list that still names it draws another font's glyphs, never freed memory. The only font registered can't
-  be unloaded (`error.LastFont`).
+  be unloaded (`error.LastFont`), nor one another loaded font holds among its fallbacks (`error.InUse`): unload that
+  one first.
+- **Embedded fonts.** A face on bytes the app keeps (the bundled fonts, embedded and shared by every face set) is
+  never unloaded or dropped (`ui.glyphs.dropFont`): its bytes aren't freed, and dropping moves every font on them to
+  another, a new face set's copy too. Dropping is only for bytes about to be freed.
 
 ## Fallbacks
 
