@@ -2,7 +2,7 @@
 title: "Packaging"
 description: "An app as an AppImage, built by its own build.zig with no tool but the AppImage runtime; and a Flatpak manifest to start from."
 group: "Start"
-order: 20
+order: 21
 ---
 
 # Packaging
