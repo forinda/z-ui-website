@@ -27,6 +27,7 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
     try zui.widgets.icon(f, .{ .x = rect.x + inset, .y = rect.y + inset, .w = rect.w - 2 * inset, .h = rect.h - 2 * inset }, zui.icons.lucide.list_checks, .{ .color = c.on_accent, .size = rect.w - 2 * inset });
 }
 
+// #region app
 /// The app's state; `build` draws a frame from it.
 pub const App = struct {
     /// The sidebar's selected page (only Issues is one).
@@ -40,6 +41,7 @@ pub const App = struct {
             .new_issue => {}, // issues come in step 2
         }
     }
+    // #endregion app
 
     // #region build
     pub fn build(app: *App, f: *zui.Ui.Frame) !void {

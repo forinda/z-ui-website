@@ -23,23 +23,7 @@ diff --git src/main.zig src/main.zig
  //! - An issue's form in a drawer sliding in beside them: title, a long
  //!   description, status, priority and a due date typed as words ("next
  //!   fri") or picked (`widgets.dateField`); rules per field and a check
-@@ -95,6 +97,7 @@ pub const Saved = struct {
- pub const IssuesFile = zui.Persisted(Saved, .{});
- /// The issues' file's largest: far past any one person's issues.
- const max_bytes = 16 << 20;
-+
- /// Who's using it.
- pub const Prefs = struct {
-     name: Text = .empty,
-@@ -128,6 +131,7 @@ const History = zui.History(*App, Change);
- 
- // ---------------------------------------------------------------------
- // The forms: the profile, and an issue being edited.
-+
- /// The person using the app, as the form edits it.
- pub const Profile = struct {
-     name: Text = .empty,
-@@ -186,6 +190,8 @@ fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
+@@ -188,6 +190,8 @@ fn dueAfterCreated(v: *const Draft, issues: *D.Issues) void {
  // ---------------------------------------------------------------------
  // The app.
  
@@ -48,7 +32,7 @@ diff --git src/main.zig src/main.zig
  /// The sidebar's pages: only Issues, so far.
  const nav_names = [_][]const u8{"Issues"};
  const nav_icons = [_]zui.icons.Icon{zui.icons.lucide.list_todo};
-@@ -225,7 +231,7 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
+@@ -227,7 +231,7 @@ fn logo(f: *zui.Ui.Frame, rect: Rect) !void {
      try zui.widgets.icon(f, .{ .x = rect.x + inset, .y = rect.y + inset, .w = rect.w - 2 * inset, .h = rect.h - 2 * inset }, zui.icons.lucide.list_checks, .{ .color = c.on_accent, .size = rect.w - 2 * inset });
  }
  
@@ -57,11 +41,10 @@ diff --git src/main.zig src/main.zig
  const Counts = struct { open: usize = 0, done: usize = 0 };
  
  /// The app's state; `build` draws a frame from it.
-@@ -238,9 +244,15 @@ pub const App = struct {
-     history: History,
+@@ -241,8 +245,15 @@ pub const App = struct {
      /// The frame clock, for the files' saves (`Persisted.changed`).
      now_ms: i64 = 0,
--
+ 
 -    /// The rows' order, kept for each frame.
 +    /// Moved at every change to the issues: what the rows and counts
 +    /// are worked out from, with the filter, the search and the sort.
@@ -75,7 +58,7 @@ diff --git src/main.zig src/main.zig
  
      /// The bar's warning was closed (its text the one `seen`).
      problem_shown: bool = true,
-@@ -256,8 +268,12 @@ pub const App = struct {
+@@ -258,8 +269,12 @@ pub const App = struct {
      /// The issue being edited: none, a new one, or one by its number.
      editing: union(enum) { none, new, issue: u32 } = .none,
  
@@ -89,7 +72,7 @@ diff --git src/main.zig src/main.zig
      /// The sidebar's selected page (only Issues is one).
      nav: usize = 0,
  
-@@ -331,6 +347,7 @@ pub const App = struct {
+@@ -333,6 +348,7 @@ pub const App = struct {
  
      /// Draws with `ui`: its states wake it, its loop saves the files.
      pub fn attach(app: *App, ui: *zui.Ui) !void {
@@ -97,7 +80,7 @@ diff --git src/main.zig src/main.zig
          try app.issues.attach(ui);
          try app.prefs_file.attach(ui);
      }
-@@ -338,10 +355,12 @@ pub const App = struct {
+@@ -340,10 +356,12 @@ pub const App = struct {
      pub fn deinit(app: *App) void {
          app.history.deinit();
          app.rows_buf.deinit(app.gpa);
@@ -110,7 +93,7 @@ diff --git src/main.zig src/main.zig
      }
  
      /// The issues.
-@@ -386,6 +405,7 @@ pub const App = struct {
+@@ -388,6 +406,7 @@ pub const App = struct {
          }
          app.issues.value.next_number = next;
          app.issues.changed(app.now_ms);
@@ -118,7 +101,7 @@ diff --git src/main.zig src/main.zig
      }
  
      /// Does `change` as a step of the history; the delete's Undo is
-@@ -456,12 +476,14 @@ pub const App = struct {
+@@ -458,12 +477,14 @@ pub const App = struct {
      }
  
      const Ui = zui.builder.Ui(App);
@@ -134,7 +117,7 @@ diff --git src/main.zig src/main.zig
          }
      }
  
-@@ -529,7 +551,7 @@ pub const App = struct {
+@@ -531,7 +552,7 @@ pub const App = struct {
              return;
          }
  
@@ -143,7 +126,7 @@ diff --git src/main.zig src/main.zig
          // The issue's form slides in from the right while one is edited.
          const drawer_t: f32 = if (app.editing == .none) 0 else f.animateFrom(f.id(@src(), 0), 0, 1, zui.animate.transition) catch 1;
          const h = zui.widgets.controlHeight(f) / f.scale;
-@@ -546,21 +568,39 @@ pub const App = struct {
+@@ -548,15 +569,25 @@ pub const App = struct {
                              ui.label("Issues").set(.role, .title),
                              ui.label(ui.fmt("{d} open · {d} done", .{ counts.open, counts.done })).set(.role, .caption),
                          }),
@@ -170,9 +153,10 @@ diff --git src/main.zig src/main.zig
          var c: Counts = .{};
          for (app.list()) |it| {
              if (it.status == .done) c.done += 1 else c.open += 1;
-         }
+@@ -564,6 +595,15 @@ pub const App = struct {
          return c;
      }
+ 
 +    /// The filter as underline tabs, over a line across the page.
 +    fn filterTabs(app: *App, f: *zui.Ui.Frame, r: Rect) !void {
 +        const t = @max(1, @round(f.scale));
@@ -181,29 +165,16 @@ diff --git src/main.zig src/main.zig
 +        var k = app.filter.get(f);
 +        if (try zui.widgets.tabs(f, @src(), r, &filter_names, &k, .{ .label = "Show" })) app.filter.set(k);
 +    }
- 
++
      fn drawer(app: *App, f: *zui.Ui.Frame, r: Rect) !void {
          // Laid out at its full width from its left edge, cut to what has
-@@ -587,6 +627,7 @@ pub const App = struct {
-             }
-         }.draw).set(.width, .fixed(size)).set(.height, .fixed(size)).node();
-     }
-+
-     /// The first run: the app's mark, a welcome, and the profile on a
-     /// card, all in the middle of the window.
-     fn welcome(app: *App, ui: *Ui) Ui.Node {
-@@ -675,6 +716,7 @@ pub const App = struct {
-     }
- 
-     // -- The profile. ---------------------------------------------------
-+
-     fn saveProfile(app: *App, f: *zui.Ui.Frame) !void {
-         if (!try app.profile.submit(f)) return;
-         defer app.profile.finish();
-@@ -695,19 +737,55 @@ pub const App = struct {
-     }
+         // slid in.
+@@ -700,18 +740,55 @@ pub const App = struct {
  
      // -- The issues. ----------------------------------------------------
+ 
+-    /// The issues, newest first: indexes into the list.
+-    fn visible(app: *App, _: *zui.Ui.Frame) ![]const usize {
 +    /// The issues the search and filter let through, sorted: indexes
 +    /// into the list, worked out again only when one of them changed.
 +    fn visible(app: *App, f: *zui.Ui.Frame) ![]const usize {
@@ -211,9 +182,7 @@ diff --git src/main.zig src/main.zig
 +        try app.rows_buf.ensureTotalCapacity(app.gpa, app.list().len);
 +        return app.rows.get(f, app, rowsOf);
 +    }
- 
--    /// The issues, newest first: indexes into the list.
--    fn visible(app: *App, _: *zui.Ui.Frame) ![]const usize {
++
 +    fn rowsOf(app: *App, deps: *zui.state.Deps) []const usize {
 +        _ = app.revision.get(deps);
 +        _ = app.searched.get(deps);
@@ -263,7 +232,7 @@ diff --git src/main.zig src/main.zig
          return out.items;
      }
  
-@@ -775,7 +853,7 @@ pub const App = struct {
+@@ -779,7 +856,7 @@ pub const App = struct {
          if (res.pressed orelse res.activated) |k| if (k < rows.len) try app.openIssue(f, app.list()[rows[k]].number);
      }
  
@@ -272,18 +241,10 @@ diff --git src/main.zig src/main.zig
      fn empty(app: *App, f: *zui.Ui.Frame, rect: Rect) !void {
          const w = zui.widgets;
          const L = zui.layout;
-@@ -1205,6 +1283,7 @@ const Harness = struct {
-         try a.expectAccessible(.{});
-     }
- };
-+
- test "tasks: the first run asks for a profile, checks it, and keeps it" {
-     const h = try Harness.create(false);
-     defer h.destroy();
-@@ -1343,6 +1422,36 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
-     try testing.expect(it.updated > made);
+@@ -1349,6 +1426,37 @@ test "tasks: a title too short is refused; an issue edited keeps its number and
      try testing.expectEqual(2, h.app.list().len);
  }
+ 
 +test "tasks: the filter and the search choose the rows, worked out again only when they change" {
 +    const h = try Harness.create(true);
 +    defer h.destroy();
@@ -314,10 +275,11 @@ diff --git src/main.zig src/main.zig
 +    try h.press(.enter, .{});
 +    try testing.expect(h.has(.{ .role = .label, .label = "No issues match." }));
 +}
- 
++
  test "tasks: a deleted issue comes back with Undo, and both are saved" {
      const h = try Harness.create(true);
-@@ -1438,10 +1547,10 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
+     defer h.destroy();
+@@ -1443,10 +1551,10 @@ test "tasks: Ctrl+S and Ctrl+N in one frame save the draft, then start the next"
      try testing.expectEqual(0, h.app.draft.values.title.items.len);
  }
  
@@ -330,7 +292,7 @@ diff --git src/main.zig src/main.zig
      try h.run();
      try h.press(.n, .{ .ctrl = true });
      // Below the drawer's fold: the focus (Tab, a screen reader) brings
-@@ -1451,7 +1560,7 @@ test "tasks: every field of the form is in reach at 800 by 540" {
+@@ -1456,7 +1564,7 @@ test "tasks: every field of the form is in reach at 800 by 540" {
      try h.run();
      const due = try h.one(.{ .role = .text_input, .label = "Due" });
      try testing.expect(!due.state.clipped);
@@ -339,7 +301,7 @@ diff --git src/main.zig src/main.zig
  }
  
  test "tasks: initials are whole characters" {
-@@ -1476,6 +1585,22 @@ test "tasks: preferences that can't be saved say so" {
+@@ -1481,6 +1589,22 @@ test "tasks: preferences that can't be saved say so" {
      try testing.expect(h.has(.{ .role = .alert, .label_contains = "preferences couldn't be saved" }));
  }
  

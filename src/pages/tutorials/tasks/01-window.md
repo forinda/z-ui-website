@@ -67,6 +67,14 @@ what changed. There's no tree of widget objects to keep in step with your data. 
 `render`, a click coming back to `update` as a message. Widgets' state (focus, hover, a text field's caret) is kept
 by zui under an id taken from each node's place in the tree.
 
+Everything starts from `App`, a plain struct holding the app's state. With it go the builder's `Ui` for this app,
+`Msg`, the messages its widgets send, and `update`, which hears them. Step 1 has one message, the New Issue button's,
+and nothing to do with it yet:
+
+<<< @/code/tutorials/tasks/steps/01-window/src/main.zig#app
+
+`build`, also in `App`, draws each frame from that state. Its `screen` lays the window out as nodes:
+
 <<< @/code/tutorials/tasks/steps/01-window/src/main.zig#build
 
 The tree is a small flexbox: a row of a sidebar 232 pixels wide and the page, a column of a header and the body

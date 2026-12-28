@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 export const TUTORIALS = fileURLToPath(new URL('../code/tutorials/', import.meta.url))
 /** What a step is made of; nothing else (a local .zig-cache, zig-pkg) is compared. */
 const FILES = ['build.zig', 'build.zig.zon', 'src']
-const marker = /^\s*\/\/ #(end)?region\b.*\n/gm
+const marker = /^[ \t]*\/\/ #(end)?region\b.*\n/gm
 
 const dirs = (path: string) =>
   existsSync(path)
