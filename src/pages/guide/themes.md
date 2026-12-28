@@ -196,6 +196,10 @@ Preferences groups' titles are headings, their descriptions captions; the about 
 
 The colours are pairs the audit already checks, so a type scale adds no pair to a theme pack.
 
+To a screen reader a title is a heading of level 1 and a heading one of level 2 (`.level` sets another): it can walk
+the window by them ([Screen readers](/how-it-works/screen-readers#headings), [#1046](https://github.com/forinda/z-ui/issues/1046)). Text that only
+looks big, a counter or a price, is better a body label with its own `size`.
+
 The theme sets sizes and weights; the faces they're drawn in are `ui.faces` ([Fonts](/guide/fonts)).
 
 ## Following the desktop

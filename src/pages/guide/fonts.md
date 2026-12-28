@@ -182,6 +182,29 @@ defer fonts.deinit(init.gpa);
 - Malformed or unreadable fonts are skipped, never fatal. A setting of only paths and generic names needs no scan
   (`discovery.wantsCatalog`).
 
+## Fonts loaded while the app runs
+
+In zui v0.20.0 ([#1026](https://github.com/forinda/z-ui/issues/1026)). A font the app only meets at run time (one the user imports, a design project's
+fonts) loads from bytes or a file:
+
+```zig
+const brand = try zui.fonts.loadFile(&ui, gpa, io, "Brand-Regular.ttf", .{ .fallbacks = ui.faces });
+std.log.info("{s} {s}", .{ brand.family(), brand.style() }); // "Brand Sans Regular"
+ui.faces = brand.faces(); // the font, then the app's fallbacks
+```
+
+- **From bytes or a file.** `zui.fonts.load(&ui, gpa, bytes, opts)` copies the bytes; `loadFile` reads a regular file
+  (at most 32 MiB). A TrueType or OpenType font, or one face of a collection (`.index`).
+- **Untrusted.** The bytes go through the same parser as every font: a truncated file or one whose tables lie is an
+  error (`InvalidFont`), never a crash.
+- **Names.** `family()` and `style()` from its `name` table, for a font list.
+- **Faces.** `face()` is the font alone; `faces()` is it followed by `.fallbacks` (up to 8), what `ui.faces` or
+  `f.faces` takes. A family's other files load the same way and go in `styles` (`brand.styles.bold =
+  brand_bold.face()`), so bold and italic text uses them.
+- **Unloading.** `brand.unload(&ui)` takes it out of the glyph cache and frees it, once no frame still to be drawn uses
+  it. A draw list that still names it draws another font's glyphs, never freed memory. The only font registered can't
+  be unloaded (`error.LastFont`).
+
 ## Fallbacks
 
 `ui.faces` is a fallback chain. Each character is drawn by the first face that has it, so a list of a Latin font,

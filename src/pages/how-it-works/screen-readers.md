@@ -129,6 +129,7 @@ zui's roles follow WAI-ARIA, so each maps to AT-SPI as GTK 4 maps the ARIA role 
 | `tooltip` | tool tip |
 | `radio_group`, `toggle_button` | grouping, toggle button (pressed while on) |
 | `scroll_view` (no ARIA role) | scroll pane |
+| `heading` | heading, its `level` (1 to 6) in the attributes, as GTK gives aria-level |
 
 States come from the node's own (checked, selected, checkable, expanded, expandable, has popup, busy, invalid,
 read-only...) and from its role (focusable, editable, selectable). A tab shown and a row selected say selected; a
@@ -136,6 +137,30 @@ menu item that can show a check says checkable whether it's checked or not; a su
 dropdown say they have a popup. A combobox typed in (one with a caret: `w.combobox`) is also editable single-line
 text with AT-SPI's Text interface, as Firefox and Chromium give an editable combobox; its active option takes the
 focus state, since AT-SPI has no active descendant.
+
+## Headings
+
+In zui v0.20.0 ([#1046](https://github.com/forinda/z-ui/issues/1046)). Screen readers walk a window by its headings: Orca's H goes to the next one,
+1 to 6 to the next of that level. A node of role `heading` carries a `level` from 1 to 6 (0 or past 6 is read as 2, the
+usual section's); over AT-SPI it is `ROLE_HEADING` with `level` in `GetAttributes`, and its text is its label, as a
+label's.
+
+Every label drawn with a title or heading role is one already, so an app gets this without code of its own:
+
+- `.role = .title` is a heading of level 1: a page's title, a dialog's, the about dialog's name.
+- `.role = .heading` is level 2: a section's heading, a preferences group's title, an empty state's.
+- `.level = 3` on the label sets another (a sub-section).
+- `.body` and `.caption` stay labels.
+
+```zig
+try w.label(f, rect, "Network", .{ .role = .heading, .level = 3 });
+_ = try w.richLabel(f, @src(), rect, "Install zui", spans, .{ .heading = 2 }); // a Markdown heading, its links under it
+ui.label("Account").set(.role, .heading), // the builder: a level-2 heading
+```
+
+The audit (`zui.testing.audit`) reports a heading with no words, which says nothing a screen reader can read (WCAG
+2.4.6). The test finders take a level: `.{ .role = .heading, .level = 1 }`. The tree dump writes it `heading[2]
+"Account"`. Levels skipping (a 3 under a 1) aren't checked.
 
 ## Relations
 
