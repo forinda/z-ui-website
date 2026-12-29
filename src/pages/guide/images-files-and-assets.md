@@ -179,8 +179,8 @@ pub fn main(init: std.process.Init) !void {
 }
 ```
 
-- **The file dialog** is the desktop's, through the FileChooser portal, so it needs `ui.connectDesktop`. Without a
-  portal, `openMedia` returns `error.NoPortal`.
+- **The file dialog** is the desktop's: on Linux through the FileChooser portal, on Windows Windows' own. Either way
+  it needs `ui.connectDesktop`; without it (or, on Linux, without a portal), `openMedia` returns `error.NoPortal`.
 - **A dropped file** is read from its path. A picture dragged from another app (PNG or JPEG data, no file) is copied.
   A drop of nothing zui can use adds nothing.
 - **A paste** of a file manager's copied file reads the file; a copied image is copied. While another app's data is

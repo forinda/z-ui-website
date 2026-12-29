@@ -683,8 +683,10 @@ f.zone_changed;        // the zone or the clock changed since this window's last
 The environment is untrusted: a name with `..`, a NUL or over 255 bytes is refused before any file is opened. Only a
 regular file is read: a device, a FIFO or a directory is never opened (`TZ=/dev/tty1` is UTC), and the file is checked
 again once open, then read up to 256 KiB and checked as any TZif file. A zone that
-can't be read (a dangling link, a directory, not TZif) gives UTC, logged at info, and so do Windows and macOS until
-[#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585).
+can't be read (a dangling link, a directory, not TZif) gives UTC, logged at info. On Windows the zone is the
+registry's, named by its IANA name (`W. Europe Standard Time` is `Europe/Berlin`), read once when `run` starts
+([#584](https://github.com/forinda/z-ui/issues/584)); macOS gives UTC until
+[#585](https://github.com/forinda/z-ui/issues/585).
 
 `nextLocalMidnight` is the first instant of the day after `today`: 00:00, or where the clocks skip midnight (a zone
 whose daylight time starts at 00:00 or 23:30) the end of the gap, Temporal's `startOfDay`; `Instant.max` at the end of
@@ -828,8 +830,9 @@ nanoseconds. Its `hour12` is null by default: the desktop's clock, else the lang
 
 - **The ISO calendar only, in English.** No other calendars; names of months and days in other languages come with
   locales ([E31](https://github.com/forinda/z-ui/issues/439)).
-- **The system's zone and clock on Linux only.** Windows and macOS give UTC, followed by nothing, until
-  [#584](https://github.com/forinda/z-ui/issues/584) and [#585](https://github.com/forinda/z-ui/issues/585). A change
+- **The system's zone followed on Linux only.** Windows reads the registry's zone once at start, its rules this
+  year's for every year, and doesn't follow a change while the app runs; macOS gives UTC until
+  [#585](https://github.com/forinda/z-ui/issues/585). A change
   timedated doesn't announce is seen up to 5 minutes late (the frame clock's minutes: not while asleep).
   Connecting to the system bus may hold the first frame back up to half a second when the bus is slow; after that
   nothing waits on it. The zone isn't followed in a headless window or when `TZ` is set, nor a clock set while no
@@ -837,8 +840,8 @@ nanoseconds. Its `hour12` is null by default: the desktop's clock, else the lang
   system's tz database, on Linux only.
 - **Zones are Temporal's, in part.** Only the offset option `reject` when parsing; no rounding in `until`; a wall time with two transitions within two days of it sees
   only the offsets a day either side; a zone made from a POSIX TZ string writes the string as its annotation,
-  which RFC 9557 text can't read back; leap seconds ignored. Windows and macOS zones come with those systems
-  ([#584](https://github.com/forinda/z-ui/issues/584), [#585](https://github.com/forinda/z-ui/issues/585)).
+  which RFC 9557 text can't read back; leap seconds ignored. macOS zones come with its system
+  ([#585](https://github.com/forinda/z-ui/issues/585)).
 - **Durations aren't balanced, rounded or totalled.** P1M stays a month, 90 minutes stay 90 minutes; there is no
   Temporal `round`, `total` or `relativeTo`, so two durations can't be compared.
 - **No `PlainYearMonth` or `PlainMonthDay`**, no `PlainTime.until`, and no checked `PlainTime.from` (a struct
