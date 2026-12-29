@@ -158,9 +158,10 @@ logs that it does nothing and `list` is empty.
 
 ## Limits
 
-- **XDG everywhere.** Windows (`%APPDATA%`, `%LOCALAPPDATA%`) and macOS (`~/Library/Application Support`,
-  `~/Library/Caches`) get their own directories with their backends (zui v1.0); until then the XDG layout under
-  `$HOME` is used on every system.
+- **macOS uses XDG's layout.** On Windows config and data go under `%APPDATA%` and cache and state under
+  `%LOCALAPPDATA%`, in folders only the user can open ([Windows](/how-it-works/windows#the-apps-folders)). macOS
+  (`~/Library/Application Support`, `~/Library/Caches`) gets its own with its backend (zui v1.0); until then it uses
+  the XDG layout under `$HOME`.
 - **Scalars only.** No lists or tables; keys with dots (`window.width`) group related values.
 - **Comments aren't kept.** Saving writes the store's values; comments and layout in a hand-edited file are lost.
 - **The directory isn't synced after the rename,** so a power cut right after saving may bring back the old file
