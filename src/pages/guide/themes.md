@@ -2,7 +2,7 @@
 title: "Themes"
 description: "zui's themes and how to make a theme pack: the colour pairs every widget draws, the WCAG contrast each must meet, and the audit that checks them in tests, at compile time and at run time."
 group: "Start"
-order: 5
+order: 6
 ---
 
 # Themes

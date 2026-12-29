@@ -2,7 +2,7 @@
 title: "App state"
 description: "Values that rebuild only the windows reading them (State, Derived), data loaded from a server by key (Resource), the app's state saved to a file that survives new versions (Persisted), and pollers the frame loop runs."
 group: "Start"
-order: 18
+order: 19
 ---
 
 # App state
