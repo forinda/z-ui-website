@@ -126,8 +126,9 @@ just made is removed again and the call fails with `AccessDenied`. `zui.Settings
 (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`), then runs, so `kill` ends it and everything it started. Its stdout and
 stderr are read by overlapped reads that never block the frame (`zui.Sources.read` reads a pipe on either system),
 stdin is written without blocking (`WouldBlock` when the pipe is full), and its exit is heard once in `f.exits`.
-`watchFd` takes a waitable handle on Windows (an event, a process), heard readable once it's signalled. The window
-waits on all of them beside its messages: at most 63 handles, Windows' limit.
+`watchFd` takes a waitable handle on Windows (an event, a process), heard readable once it's signalled: at most 16
+watches (`zui.Sources.max_fds`, a seventeenth is `TooManyFds`), as on Linux; a child's pipes don't count against
+them. The window waits on all its handles beside its messages, at most 63 in all, Windows' limit.
 
 ## Waking the loop
 
