@@ -58,4 +58,4 @@ Lines starting with `+` were added, `-` removed. For comparing only: copy the fi
 
 </details>
 
-Next: [preferences](/tutorials/tasks/08-preferences).
+Next: [preferences](/guide/tutorials/tasks/08-preferences).

@@ -30,5 +30,5 @@ Tools:
 - [Debug server](/how-it-works/debug-server): drive a running app over a socket, from the `zui` command line, or from an agent over MCP.
 
 These pages give the highlights. For the API, see the [zui reference](https://forinda.github.io/z-ui/), generated
-from the code. Decisions and their reasons are in [Design](/design); what comes next is in
-[Roadmap](/design/roadmap).
+from the code. Decisions and their reasons are in [Design](/guide/design); what comes next is in
+[Roadmap](/guide/design/roadmap).

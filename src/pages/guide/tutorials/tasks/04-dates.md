@@ -65,4 +65,4 @@ Lines starting with `+` were added, `-` removed. For comparing only: copy the fi
 
 </details>
 
-Next: [saving to a file](/tutorials/tasks/05-saving).
+Next: [saving to a file](/guide/tutorials/tasks/05-saving).

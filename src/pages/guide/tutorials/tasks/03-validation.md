@@ -65,4 +65,4 @@ Lines starting with `+` were added, `-` removed. For comparing only: copy the fi
 
 </details>
 
-Next: [due dates and times](/tutorials/tasks/04-dates).
+Next: [due dates and times](/guide/tutorials/tasks/04-dates).

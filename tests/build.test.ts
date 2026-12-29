@@ -24,7 +24,7 @@ before(() => {
   })
 })
 
-/** A page's route: src/pages/design/features.md → design/features, index.md → its folder. */
+/** A page's route: src/pages/guide/design/features.md → guide/design/features, index.md → its folder. */
 const routeOf = (file: string) =>
   relative(PAGES, file)
     .replace(/\.md$/, '')
@@ -45,7 +45,7 @@ test('the build writes a sitemap with every page under the base, and robots.txt 
 })
 
 const SITE_MD = SITE.replace(/\/$/, '')
-/** A page's copy: src/pages/design/features.md → design/features.md, a folder's index.md stays index.md. */
+/** A page's copy: src/pages/guide/design/features.md → guide/design/features.md, a folder's index.md stays index.md. */
 const copyOf = (file: string) => relative(PAGES, file)
 
 test('the build writes 404.html at the root for addresses the site has no page for, and lists it nowhere', () => {
@@ -74,8 +74,8 @@ test('the build writes each page as markdown, pages.json listing them, and llms.
   }
 
   // Links made absolute under the base.
-  const features = readFileSync(join(CLIENT, 'design/features.md'), 'utf8')
-  assert.match(features, /\]\(https:\/\/zui\.forinda\.org\/design\/roadmap\)/)
+  const features = readFileSync(join(CLIENT, 'guide/design/features.md'), 'utf8')
+  assert.match(features, /\]\(https:\/\/zui\.forinda\.org\/guide\/design\/roadmap\)/)
   assert.doesNotMatch(features, /\]\(\/(?!\/)/)
 
   const pages = JSON.parse(readFileSync(join(CLIENT, 'pages.json'), 'utf8')) as {
@@ -95,13 +95,13 @@ test('the build writes each page as markdown, pages.json listing them, and llms.
     assert.equal(entry.group, fm.group ?? null)
   }
   assert.deepEqual(
-    pages.find((p) => p.path === '/design/features'),
+    pages.find((p) => p.path === '/guide/design/features'),
     {
-      path: '/design/features',
+      path: '/guide/design/features',
       title: 'Features',
-      description: frontmatter(readFileSync(join(PAGES, 'design/features.md'), 'utf8')).description,
+      description: frontmatter(readFileSync(join(PAGES, 'guide/design/features.md'), 'utf8')).description,
       group: 'Decisions and plan',
-      markdown: `${SITE_MD}/design/features.md`,
+      markdown: `${SITE_MD}/guide/design/features.md`,
     },
   )
 

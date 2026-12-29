@@ -94,7 +94,7 @@ zig build tasks
 An issue tracker for one person: a first-run splash asking who you are, a sidebar beside the issues (status pills,
 priority, due dates, when each was updated), filtered by tabs, searched and sorted, an issue's form in a drawer
 sliding in beside them with rules and a check across fields, due dates typed in words, and preferences for the style.
-The [Tasks tutorial](/tutorials/tasks/01-window) builds it step by step. It shows:
+The [Tasks tutorial](/guide/tutorials/tasks/01-window) builds it step by step. It shows:
 
 - [saved app state](/guide/app-state#persisted): the issues and the preferences each a `zui.Persisted` JSON file,
   saved a second after a change off the frame's thread, a file that doesn't read kept aside and said in an info bar,

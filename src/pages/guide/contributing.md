@@ -10,7 +10,7 @@ order: 1
 Thanks for helping. z-ui is a young project built from scratch on purpose: the point is to understand every layer,
 from the Wayland socket to the font rasterizer. The most useful contributions right now are stories from the
 [milestones](https://github.com/forinda/z-ui/milestones), bug reports with a small reproduction, and feedback on the
-design in [Design](/design).
+design in [Design](/guide/design).
 
 ## Before you start
 
@@ -43,7 +43,7 @@ zig fmt src tools examples test build.zig
 | `src/ui/core/` | frame loop: per-frame arena, draw list, render, present |
 | `tools/` | generators for Unicode tables |
 | `examples/` | small apps on zui, built and tested with everything else |
-| [z-ui-website](https://github.com/forinda/z-ui-website) | the docs, on this site: [Design](/design) (decisions, why, background and references), [Roadmap](/design/roadmap) (epics and milestones), [How it works](/how-it-works) (one note per layer); see [Writing docs](/guide/writing-docs) |
+| [z-ui-website](https://github.com/forinda/z-ui-website) | the docs, on this site: [Design](/guide/design) (decisions, why, background and references), [Roadmap](/guide/design/roadmap) (epics and milestones), [How it works](/how-it-works) (one note per layer); see [Writing docs](/guide/writing-docs) |
 
 [AGENTS.md](https://github.com/forinda/z-ui/blob/main/AGENTS.md) has the full layout and the rules the code follows. They apply to people as much as to AI tools.
 
@@ -79,7 +79,7 @@ what `zig fmt` can't check.
 - [ ] Tests added or updated, and `zig build test` passes
 - [ ] `zig fmt --check src tools examples test build.zig` is clean
 - [ ] Public declarations have `///` doc comments; new files have a `//!` header and the license header
-- [ ] Docs updated if a design decision changed ([Design](/design), README), with a matching pull request on the
+- [ ] Docs updated if a design decision changed ([Design](/guide/design), README), with a matching pull request on the
   [website](https://github.com/forinda/z-ui-website) if behaviour changed (see [Writing docs](/guide/writing-docs))
 - [ ] The title reads as a changelog line; `!` and a change file in `.changes/` if it breaks apps
 
