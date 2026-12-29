@@ -85,6 +85,9 @@ the click.
 | `events` | `kinds`, `window`, `last`, `follow` | what the app heard and did; see [Events](#events) |
 | `actions`, `fire` | `name` for `fire` | the app's actions, and one run; see [Console](#console) |
 | `values`, `get`, `set` | `name`, `value` for `set` | the app's values; see [Console](#console) |
+| `methods` | | the app's own methods: `[{name, description, params, writes}]`; see [App methods](#app-methods) |
+| `app.<name>` | the method's own | one of them; its result as the app wrote it |
+| `hello` | `name` | tells the app who is connected: `{read_only}`; see [Who is connected](#who-is-connected) |
 
 **Several windows.** `screenshot`, `tree`, `click`, `type`, `key`, `scroll`, `audit`, `events`, `actions` and `fire`
 take `window`, an id from `windows`; left out, the main window, so clients written for one window keep working. A
@@ -151,6 +154,7 @@ same `last`, `follow` (`event` notifications) and `dropped` (`{stream: "events",
 | `action` | an action fired |
 | `message` | a [screen builder](/guide/building-screens) message, by its tag |
 | `portal` | a portal's answer: what and how it went, never the paths or secrets |
+| `app` | the app's own: `name` and `data`, the JSON it gave (`f.debugEvent`) |
 
 `kinds` picks some; left out, all but `text`. `window` keeps one window's.
 
@@ -195,6 +199,74 @@ try app.count.expose("count"); // zui set count 7
 
 Nothing else of the app is reachable: no memory, no code, only what it registered.
 
+### App methods
+
+An app with data of its own, a designer's document or an editor's buffers, registers methods that read or change it,
+each named `app.<name>` with a description and a [JSON Schema](https://json-schema.org/) for its params:
+
+```zig
+try ui.methods.add(.{
+    .name = "app.document",
+    .description = "The open document as JSON.",
+    .params = "{\"type\":\"object\",\"properties\":{}}",
+}, app, App.documentJson);
+
+try ui.methods.add(.{
+    .name = "app.rename_node",
+    .description = "Renames a node.",
+    .params = "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"]}",
+    .writes = true,
+}, app, App.renameNode);
+
+fn renameNode(app: *App, call: *zui.debug.Methods.Call) !void {
+    const id = call.params.get("id") orelse {
+        call.why = "give an \"id\"";
+        return error.InvalidParams;
+    };
+    // ... change the document ...
+    try std.json.Stringify.value(.{ .renamed = true }, .{}, call.out);
+}
+```
+
+A handler runs on the frame thread between frames, so it may read and change the app's state; one marked `writes`
+has a frame built after it. What it writes to `call.out` is its result (nothing is `null`); an error it returns goes
+back to the client with `call.why` as its message, else the error's name.
+
+What a client sends is checked before a handler sees it: params must be an object nested at most 32 deep. A result
+past 1 MiB or not JSON is refused. The schema is the app's, checked to be a JSON object when added; params aren't
+validated against it, so a handler checks what it reads. Names are `app.` then letters, digits, `_`, `-` and `.`, at
+most 64 bytes; a handler may add or remove methods, its own too, while it runs.
+
+### App events
+
+`f.debugEvent(name, json)` tells clients following `events` something of the app's own, as kind `app`:
+
+```zig
+try f.debugEvent("node.changed", "{\"id\":7}");
+```
+
+The name is 1 to 64 of letters, digits, `_`, `-` and `.`; the JSON one value of at most 768 bytes, else
+`error.InvalidEvent`. Nothing is allocated past the server's ring, and nothing is told without a debug server or in
+a frame built again. An agent follows `events {kinds: ["app"]}` instead of polling.
+
+### Who is connected
+
+An app open to agents can say one is there and let its user refuse changes. A client may name itself:
+`hello {name}` (1 to 64 printable ASCII). The app lists the clients connected now:
+
+```zig
+var buf: [zui.debug.Server.max_clients]zui.debug.Server.ClientInfo = undefined;
+if (ui.debug) |d| for (d.clientList(&buf)) |c| {
+    // c.pid (0 unknown), c.name (empty until its hello), c.last_write_ms (0 never)
+};
+```
+
+`ui.debug_read_only = true` refuses `click`, `type`, `key`, `scroll`, `fire`, `set` and app methods marked `writes`,
+each answered "the app is read-only to debug clients". Other requests are answered as before, app methods not marked
+`writes` included: the server runs their handlers whatever they do. Mark every method that changes the app with
+`writes`. An action a client fired just before is dropped, not run; a click, key or text it sent before is already the
+window's input, like the user's own, and is heard.
+
 ## Good to know
 
 - Requests are input like any other: an injected click is indistinguishable from a real mouse.
@@ -206,8 +278,11 @@ Nothing else of the app is reachable: no memory, no code, only what it registere
 
 `zui-mcp` is an [MCP](https://modelcontextprotocol.io/specification) server on stdio that exposes the methods above
 as tools: `screenshot`, `tree`, `click`, `type`, `key`, `scroll`, `stats`, `wait_idle`, `audit`, `windows`, `logs`,
-`events`, `about`, `actions`, `fire`, `values`, `get` and `set`. Each tool call becomes a debug request of the same
-name, its arguments the params. `logs` and `events` don't follow (a tool answers once), and `events` offers no
+`events`, `about`, `actions`, `fire`, `values`, `get` and `set`, then the app's own methods, each a tool named with
+`-` for `.` (`app.rename_node` is `app-rename_node`) whose `inputSchema` is the schema it registered. That way no two
+methods share a tool name, and a name never passes to another method as methods come and go; a method whose name has
+a `-` of its own isn't listed. Each tool call
+becomes a debug request of the same name, its arguments the params. `logs` and `events` don't follow (a tool answers once), and `events` offers no
 `text`. Screenshots come back as image content, the rest as the debug server's JSON in text; a debug server error,
 or no app listening, is a tool result with `isError`.
 
