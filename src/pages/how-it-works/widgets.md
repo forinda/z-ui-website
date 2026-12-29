@@ -707,8 +707,20 @@ switch (try w.shortcutField(f, @src(), rect, &app.save_keys, .{ .label = "Save",
 - **Screen readers.** A read-only text field named by `label`, its value the shortcut spoken ("Control+K, Control+S"),
   changed as each stroke comes, and a description saying what to do ("Press Enter to record a shortcut", then
   "Recording: press keys, Enter to keep, Escape to cancel").
+- **From code.** In zui v0.17.1 ([#1049](https://github.com/forinda/z-ui/issues/1049)): `.start = true`, set for one frame, starts it recording
+  and focused, as a click would (a "Change Keys…" button); keys sent to it in that frame are its first strokes. It does
+  nothing while disabled or already recording. `.pending = &chord` is filled each frame with the strokes so far while it
+  records, and is empty otherwise, so the app can warn as they come:
+
+  ```zig
+  var so_far: w.ShortcutChord = .{};
+  _ = try w.shortcutField(f, @src(), rect, &app.save_keys, .{ .label = "Save", .max_strokes = 2, .start = app.change_asked, .pending = &so_far });
+  app.change_asked = false;
+  if (so_far.len > 0) if (app.takenBy(so_far.strokes())) |name| try w.label(f, below, name, .{ .role = .caption });
+  ```
 - **Limits.** Actions match one stroke, so a chord is the app's to match. The Menu key and Shift+F10 still open a
-  context menu while it records. It doesn't check whether a shortcut is already taken.
+  context menu while it records. It doesn't check whether a shortcut is already taken: `pending` is there for the app
+  to.
 
 The widgets example's Settings › Count shortcut rebinds its Count action this way.
 
