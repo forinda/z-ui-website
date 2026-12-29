@@ -5,10 +5,17 @@
   max-width: none;
   padding: 0;
 }
+/* As wide as the header's content, and as far in: the page width, 16px in (12px on phones, in docs.css). */
 .wrap {
-  max-width: 1200px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+}
+@media (max-width: 699px) {
+  .wrap {
+    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+  }
 }
 .td-content.td-home h2 {
   margin: 0 0 12px;
