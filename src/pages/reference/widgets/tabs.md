@@ -42,13 +42,13 @@ A [view stack](/how-it-works/widgets) shows the chosen page, and `viewSwitcher` 
 layouts use `tabBar` for each stack of panels.
 
 A tab dragged out of its strip carries what tab it is, so the app's own drop target can take it: another strip, a
-side of an editor area to split it, a panel. Give `w.tab_drag_kind` to `f.dropTarget`, then read the drop with
-`w.tabDragOf`: its `strip` (`Result.strip`), its `tab` index and its `tag` (the tab's `tags` entry, `w.no_tag`
+side of an editor area to split it, a panel. Give `zui.widgets.tab_drag_kind` to `f.dropTarget`, then read the drop with
+`zui.widgets.tabDragOf`: its `strip` (`Result.strip`), its `tab` index and its `tag` (the tab's `tags` entry, `zui.widgets.no_tag`
 without one).
 
 ```zig
-if (f.dropTarget(area, &.{w.tab_drag_kind})) |d| if (d.dropped) {
-    if (w.tabDragOf(d.payload)) |t| try app.moveTab(t.strip, t.tab, area);
+if (f.dropTarget(area, &.{zui.widgets.tab_drag_kind})) |d| if (d.dropped) {
+    if (zui.widgets.tabDragOf(d.payload)) |t| try app.moveTab(t.strip, t.tab, area);
 };
 ```
 
