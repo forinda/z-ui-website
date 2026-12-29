@@ -7,6 +7,7 @@
 --}}
 @import docsTheme from '@clarusjs/theme-docs/layout.tscl'
 @import { theme } from '~/nav.ts'
+@import { zuiVersion } from '~/zui-version.ts'
 @import '~/styles/docs.css'
 @import '~/styles/home.css'
 @input title: string
@@ -21,8 +22,8 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="release">
-          <a href="https://github.com/forinda/z-ui/releases">zui v0.6.0</a>
-          <span>Linux (Wayland) today. Windows and macOS with v1.0.</span>
+          <a href="https://github.com/forinda/z-ui/releases">zui {{ zuiVersion }}</a>
+          <span>Linux today, Windows next, macOS with v1.0.</span>
         </p>
         <h1 id="hero-title">Native desktop UI, from the window down to the glyph.</h1>
         <p class="lede">
@@ -155,8 +156,8 @@
         <li>
           <a href="/how-it-works/wayland"><span class="layer">Platform</span></a>
           <p>
-            The Wayland wire protocol over a Unix socket, with no libwayland, and its own D-Bus client for the desktop's
-            services.
+            The Wayland and X11 wire protocols spoken over their sockets, with no libwayland or Xlib, Win32 on Windows,
+            and its own D-Bus client for the desktop's services.
           </p>
         </li>
       </ol>

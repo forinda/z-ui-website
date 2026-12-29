@@ -5,6 +5,7 @@ import markdown from '@clarusjs/content'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { schemas } from './src/schemas.ts'
 import { markdownCopies } from './src/markdown-copies.ts'
+import { versionInPages } from './src/zui-version.ts'
 
 // GitHub Pages serves the site at the root of zui.forinda.org (.github/workflows/pages.yml, the repository's custom
 // domain); BASE builds it under a path instead.
@@ -65,6 +66,8 @@ export default defineConfig({
           codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' },
           // Every page's frontmatter is checked (src/schemas.ts).
           schema: schemas,
+          // `{zui-version}`: the latest zui release (src/zui-version.ts).
+          use: [versionInPages],
         }),
       ],
     }),

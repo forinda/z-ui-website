@@ -18,6 +18,11 @@
   --mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --radius: 6px; /* controls, inline code, callouts: crisp, like a desktop toolkit */
   --radius-lg: 10px; /* code blocks, tables, windows */
+  /* The content column fills the room between the sidebar and the contents (the theme's 760 px left it narrow in the
+     middle of a wide screen); text lines kept to 80 characters, code and tables the column's width. */
+  --page-width: 1600px;
+  --td-content-width: 1040px;
+  --content-measure: 80ch;
 
   --bg: oklch(0.99 0.003 255); /* #fafcfe */
   --surface: oklch(0.968 0.006 255); /* #f2f5f8 */
@@ -296,10 +301,19 @@ aside.td-callout .callout-title {
   padding-top: 48px;
   background: var(--surface);
 }
+/* The footer's content lines up with the header's: the page width, 16px in (12px on phones). */
 .zfoot-grid,
 .zfoot-legal {
-  max-width: 1200px;
+  max-width: var(--page-width);
   margin: 0 auto;
+  box-sizing: border-box;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+}
+@media (max-width: 699px) {
+  .zfoot-grid,
+  .zfoot-legal {
+    padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+  }
 }
 .zfoot-grid {
   display: grid;

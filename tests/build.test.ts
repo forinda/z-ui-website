@@ -18,7 +18,8 @@ const CLIENT = join(ROOT, 'dist/client')
 before(() => {
   execFileSync(join(ROOT, 'node_modules/.bin/vite'), ['build', '--logLevel', 'error'], {
     cwd: ROOT,
-    env: { ...process.env, BASE: '/' },
+    // A version of its own, so the test sees the pages take it (src/zui-version.ts).
+    env: { ...process.env, BASE: '/', ZUI_VERSION: 'v9.9.9' },
     stdio: ['ignore', 'ignore', 'inherit'],
   })
 })
@@ -121,4 +122,16 @@ test('a copy leaves links inside code alone and makes reference links absolute',
     copyOf(page, 'https://x.test/base'),
     '# T\n\nD\n\nSee [a](https://x.test/base/a) and [b][b].\n\n```md\n[c](/c)\n```\n\n[b]: https://x.test/base/b\n',
   )
+})
+
+test("the pages name zui's latest release from ZUI_VERSION: the HTML, the markdown copies and llms-full.txt; no placeholder left", () => {
+  const html = readFileSync(join(CLIENT, 'guide/getting-started.html'), 'utf8')
+  assert.match(html, /z-ui#v9\.9\.9/)
+  assert.match(readFileSync(join(CLIENT, 'guide/getting-started.md'), 'utf8'), /z-ui#v9\.9\.9/)
+  assert.match(readFileSync(join(CLIENT, 'index.md'), 'utf8'), /z-ui#v9\.9\.9/)
+  assert.match(readFileSync(join(CLIENT, 'index.html'), 'utf8'), />zui v9\.9\.9</)
+  for (const name of ['llms.txt', 'llms-full.txt', 'index.html', 'guide/getting-started.md']) {
+    const path = join(CLIENT, name)
+    if (existsSync(path)) assert.doesNotMatch(readFileSync(path, 'utf8'), /\{zui-version\}/, name)
+  }
 })

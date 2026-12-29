@@ -108,6 +108,11 @@ layer), but don't make a group for every page.
 
 Code blocks name their language: `zig`, `sh` for commands, `json`, `ts`. Every block gets a copy button.
 
+Name zui's latest release by its placeholder, never by a number: the word `zui-version` in curly braces, in text and in
+code blocks alike (`zig fetch --save git+https://github.com/forinda/z-ui#` then the placeholder). The build puts the
+latest release in its place (`src/zui-version.ts`), and the site is built again every day, so a new release shows
+without a change here.
+
 Diagrams are drawn in text, in a `text` block, so they read the same in the page, in the Markdown source and in a
 terminal:
 

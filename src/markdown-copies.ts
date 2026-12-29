@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import type { Plugin } from 'vite'
+import { withVersion } from './zui-version.ts'
 
 /** One entry of pages.json. */
 export type PageEntry = {
@@ -66,7 +67,7 @@ export function markdownCopies(pages: string, site: string): Plugin {
         const byUrl = new Map<string, string>()
         for (const file of mdUnder(pages).sort()) {
           const name = relative(pages, file).replaceAll('\\', '/')
-          const text = readFileSync(file, 'utf8')
+          const text = withVersion(readFileSync(file, 'utf8'))
           const fm = frontmatter(text)
           const target = join(out, name)
           mkdirSync(dirname(target), { recursive: true })
@@ -83,6 +84,9 @@ export function markdownCopies(pages: string, site: string): Plugin {
           return md ? `](${md})` : m
         })
         writeFileSync(llms, txt)
+        // The theme's llms-full.txt holds every page as written: the release put in there too.
+        const full = join(out, 'llms-full.txt')
+        writeFileSync(full, withVersion(readFileSync(full, 'utf8')))
       },
     },
   }
