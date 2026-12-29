@@ -84,7 +84,9 @@ Only the portal that answered the call counts, on that path. `openFile` and `ope
 `O_PATH` and pass the fd (`OpenFile`, `OpenDirectory`): the portal sees which file, never a path it might read
 differently. An error reply, or the bus going away, makes the open `failed`.
 
-Without `connectDesktop` or a session bus, and off Linux, the calls return `error.NoPortal`. With a bus but no portal
+Without `connectDesktop` or a session bus, and on macOS, the calls return `error.NoPortal`. On Windows they don't go
+over D-Bus: `connectDesktop` makes a Windows desktop and the same calls open through the shell
+([Windows](/how-it-works/windows#file-dialogs-and-opening-things)). With a bus but no portal
 on it, the call is sent and the bus's error reply comes later as `failed` in `f.opened`: handle both. A file that
 can't be opened here is `error.CantOpenFile`.
 
@@ -467,7 +469,8 @@ again. Without `connectDesktop`, the portal (GNOME before 48) or off Linux, noth
   escaped as markup for every server, so one without `body-markup` may show `&amp;`. At most 32 live notifications
   have their actions heard (the oldest is forgotten past that), and 32 actions wait between frames. A Snap talks to
   the notification server, like a host app.
-- Single instance: Linux only. URL schemes in reverse DNS form only; a first launch's own URL is the app's to read
+- Single instance: over the session bus on Linux; Windows uses a user-only named pipe instead
+  ([Windows](/how-it-works/windows#one-instance)), macOS none yet. URL schemes in reverse DNS form only; a first launch's own URL is the app's to read
   from its argv (`isAppUri`), not put in `f.activations`. The activation token is only the launcher's (`XDG_ACTIVATION_TOKEN`); a second launch
   from a terminal has none, so the running window may not come to the front.
   An action's parameter is kept only when it is one string. A running instance that hangs makes a second launch
