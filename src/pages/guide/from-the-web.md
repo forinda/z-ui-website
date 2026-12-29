@@ -171,6 +171,56 @@ greyed out in menus, toolbars and the palette, and its shortcut sends nothing. A
 message with `.on` is your own control: zui doesn't know it stands for the action, so disable it from the action's
 `enabled`, as above.
 
+## A big app: one message per part
+
+A big app doesn't put every message in one long list. It splits the app into parts, the way you'd split a web app
+into components: a sidebar, an editor, a settings page. Each part has its own data, its own `Msg` and its own
+`update`, in its own file. The app's `Msg` only says which part a message is for:
+
+```zig
+// sidebar.zig: one part, on its own.
+pub const State = struct { open: bool = true, filter: usize = 0 };
+pub const Msg = union(enum) { toggle, filter: usize };
+
+pub fn update(s: *State, msg: Msg) void {
+    switch (msg) {
+        .toggle => s.open = !s.open,
+        .filter => |i| s.filter = i,
+    }
+}
+```
+
+```zig
+// main.zig: the app holds its parts and hands each message on.
+const sidebar = @import("sidebar.zig");
+const editor = @import("editor.zig");
+
+pub const App = struct {
+    sidebar: sidebar.State = .{},
+    editor: editor.State = .{},
+
+    pub const Msg = union(enum) { sidebar: sidebar.Msg, editor: editor.Msg };
+
+    pub fn update(app: *App, msg: Msg) void {
+        switch (msg) {
+            .sidebar => |m| sidebar.update(&app.sidebar, m),
+            .editor => |m| editor.update(&app.editor, m),
+        }
+    }
+};
+
+// A button in the sidebar's screen sends a message for the sidebar:
+ui.button("Hide").on(.click, .{ .sidebar = .toggle }),
+```
+
+The top-level `update` stays a few lines however big the app gets, and each part's `update` holds only its own
+cases. A part can split again the same way. Adding a part is adding one line to `Msg` and one to `update`, and the
+compiler points at any `switch` that misses it.
+
+So you don't write one enum with every state in the app. You write a small `Msg` per part, and data that only a
+widget holds (a field's text, a checkbox) needs no message at all: bind it. Commands used from menus and shortcuts are
+actions, which arrive as one `.action` message by name.
+
 ## Without the builder
 
 Underneath the builder, a widget is a plain function. It draws itself and returns `true` when it was clicked. With
