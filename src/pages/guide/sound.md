@@ -8,9 +8,12 @@ order: 24
 # Sound
 
 `zui.Audio` plays sounds through the desktop's sound server: PipeWire (through pipewire-pulse) or PulseAudio, over
-the PulseAudio protocol that both speak. zui writes that protocol itself, with no libpulse. It mixes every sound into
-one stream at 48 kHz stereo, on an audio thread of its own. The frame thread only asks for things (play, pause,
-stop, set a volume) and never waits on the server, so a frame never stalls on sound.
+PulseAudio's [native protocol](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/src/pulsecore/native-common.h)
+that both speak (it has no written spec: its source is the reference). zui writes that protocol itself, with no
+libpulse. It mixes every sound into one stream at 48 kHz stereo, on an audio thread of its own. Everything that waits
+on the server happens there: the frame thread only asks for things (play, pause, stop, set a volume), each taking
+the mixer's lock for a moment. The audio thread holds that lock while it mixes, so keep a stream's callback short
+(see [Streams](#streams)): a slow one makes those calls wait too.
 
 The focus example (`zig build focus`) uses everything on this page: rain loops while a session runs, pauses and stops
 with it, and a chime plays at the end of each part.
@@ -64,7 +67,9 @@ _ = try audio.play(chime, .{}); // once
 const rain_voice = try audio.play(rain, .{ .loop = true, .volume = 0.6 });
 ```
 
-`zui.media.wav` reads WAV files: PCM at 8, 16, 24 and 32 bits, 32- and 64-bit floats, any rate up to 384 kHz and up
+`zui.media.wav` reads WAV files ([RIFF WAVE](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-),
+with [`WAVEFORMATEXTENSIBLE`](https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatextensible)
+headers): PCM at 8, 16, 24 and 32 bits, 32- and 64-bit floats, any rate up to 384 kHz and up
 to 8 channels. A file cut short keeps its whole frames. A WAV in an `assetSet` folder is checked when the app
 builds, like a picture, and `zui.media.load` gives it as `.sound`. `load` keeps its own copy of the samples, so the
 app can free or reload its copy straight away. `unload` stops the sound's voices and frees it.
@@ -73,13 +78,15 @@ Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
 - `audio.stop(v)` ends it.
-
-A sound that ends by itself plays out to its last sample. One you pause or stop goes quiet at once: what the server
-still holds of it is dropped.
 - `audio.setVolume(v, 0.5)` sets its volume, from 0 to 2 (1 as recorded).
 - `audio.setMasterVolume(x)` scales every voice.
 - `audio.playing(v)` is false once the voice has ended or been stopped. After that the voice is stale: calls with it
   do nothing, even when another sound has taken its place.
+
+A sound that ends by itself plays out to its last sample. When you pause or stop the last voice playing, it goes
+quiet at once: what the server still holds is dropped. While another voice still plays, the server's buffer can't
+be cut for one alone, so the paused or stopped voice is heard for up to the latency (`latency_ms`, 100 ms) before it
+stops.
 
 Up to 32 voices play at once and 64 sounds can be loaded. A sound at another rate than 48 kHz is resampled
 linearly. That is fine for chimes and ambience, but can be heard on music far from 48 kHz.
@@ -100,11 +107,17 @@ const Tone = struct {
             out[i] = x;
             out[i + 1] = x;
             t.phase += 2 * std.math.pi * 440 / @as(f32, zui.audio.rate);
+            // Kept within one cycle: a phase that grows loses precision, and the pitch drifts.
+            if (t.phase >= 2 * std.math.pi) t.phase -= 2 * std.math.pi;
         }
         return out.len / 2; // fewer frames than asked: it has ended
     }
 };
-_ = try audio.stream(.{ .ctx = &tone, .fill = Tone.fill }, .{});
+
+// The mixer keeps `&tone` and calls it until the stream ends: `tone` must live that long (an app's field, not a
+// local of a frame). Keep the voice to stop it.
+app.tone = .{};
+app.tone_voice = try audio.stream(.{ .ctx = &app.tone, .fill = Tone.fill }, .{});
 ```
 
 The callback runs on the audio thread, with the `Audio`'s lock held. It must not call that `Audio`'s methods
