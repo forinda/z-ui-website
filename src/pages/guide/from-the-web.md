@@ -97,19 +97,26 @@ It looks like more typing at first. It pays back quickly:
 
 ## Messages can carry data
 
-A row in a list needs to say which row. Make `Msg` a tagged union, and put the index in it:
+A row in a list needs to say which row. Make `Msg` a tagged union, and put the row's id in it:
 
 ```zig
-pub const Msg = union(enum) { add, remove: usize };
+pub const Msg = union(enum) { add, remove: u64 };
 
 // in screen, for each item:
-ui.button("Remove").on(.click, .{ .remove = i }),
+ui.button("Remove").on(.click, .{ .remove = item.id }),
 
-// in update:
-.remove => |i| _ = app.items.orderedRemove(i),
+// in update: find the row by its id, then remove it.
+.remove => |id| for (app.items.items, 0..) |it, i| {
+    if (it.id == id) {
+        _ = app.items.orderedRemove(i);
+        break;
+    }
+},
 ```
 
-This is like `onclick = () => remove(i)` on the web, but the `i` travels inside the message.
+This is like `onclick = () => remove(item.id)` on the web, but the id travels inside the message. Send an id rather
+than the row's index: two clicks can reach `update` before the screen is drawn again, and after the first removal
+the second index would point at a different row.
 
 ## Fields that edit themselves: bindings
 
@@ -135,11 +142,12 @@ pub const Msg = union(enum) { action: []const u8 };
 
 const theme_action: zui.Action = .{ .name = "change_theme", .label = "Change Theme", .shortcut = .ctrl(.t) };
 
-fn screen(app: *const App, ui: *Ui) void {
+fn screen(_: *const App, ui: *Ui) void {
     ui.actions(&.{theme_action}); // listen for it: its shortcut, and wherever it's shown
     _ = ui.root().mount(.{
         ui.menuBar(&.{.{ .label = "View", .items = &.{.{ .action = &theme_action }} }}),
-        ui.button("Change theme").on(.click, .{ .action = "change_theme" }),
+        // A button of your own sends the action's message itself: give it the action's state too.
+        ui.button("Change theme").set(.disabled, !theme_action.enabled).on(.click, .{ .action = "change_theme" }),
     });
 }
 
@@ -159,7 +167,9 @@ way it's chosen (the menu, the shortcut, a toolbar, the command palette), your `
 
 So when you see an action in an example, that's where it comes from: the app's own list, given to `ui.actions`.
 zui listens for each action's shortcut and for each place it's shown. A disabled action (`.enabled = false`) is
-greyed out everywhere and never sent.
+greyed out in menus, toolbars and the palette, and its shortcut sends nothing. A button that sends the action's
+message with `.on` is your own control: zui doesn't know it stands for the action, so disable it from the action's
+`enabled`, as above.
 
 ## Without the builder
 
@@ -190,3 +200,12 @@ them in [custom widgets](/guide/custom-widgets) and in the parts of the examples
 
 Next: [Building screens](/guide/building-screens) covers every part of the builder; the
 [examples](/guide/examples) show these ideas in whole apps.
+
+## Limits
+
+- What isn't built isn't kept: a widget's own state (a field's caret, a list's scroll) goes when it leaves the screen,
+  as in a tab or panel not shown. Keep what must last in `App`. [Building screens](/guide/building-screens#limits)
+  lists the builder's other limits.
+- Messages are heard after the whole screen is built, so a frame's `update` can't change what that frame already
+  drew; zui draws a frame that took input again before showing it, so you see the change at once.
+- A button sending an action's message doesn't follow the action's `enabled` or `checked` by itself.
