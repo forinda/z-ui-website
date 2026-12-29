@@ -129,6 +129,7 @@ test("the pages name zui's latest release from ZUI_VERSION: the HTML, the markdo
   assert.match(html, /z-ui#v9\.9\.9/)
   assert.match(readFileSync(join(CLIENT, 'guide/getting-started.md'), 'utf8'), /z-ui#v9\.9\.9/)
   assert.match(readFileSync(join(CLIENT, 'index.md'), 'utf8'), /z-ui#v9\.9\.9/)
+  assert.match(readFileSync(join(CLIENT, 'index.html'), 'utf8'), />zui v9\.9\.9</)
   for (const name of ['llms.txt', 'llms-full.txt', 'index.html', 'guide/getting-started.md']) {
     const path = join(CLIENT, name)
     if (existsSync(path)) assert.doesNotMatch(readFileSync(path, 'utf8'), /\{zui-version\}/, name)
