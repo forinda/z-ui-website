@@ -1,6 +1,6 @@
 ---
 title: "Examples"
-description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, an issue tracker, a look made of styles, and a tour of every widget. What each shows and how to run it."
+description: "Small apps on zui, each one file in the examples folder: hello, a to-do list, a form on a layout grid, a sign-up in steps, an issue tracker, a look made of styles, a focus timer with sound, and a tour of every widget. What each shows and how to run it."
 group: "Start"
 order: 5
 ---
@@ -131,6 +131,23 @@ runs, the window follows. Other builds keep the styles they were built with unti
 - [cards](/how-it-works/reference/styling#cards), a [tilted button](/how-it-works/reference/styling#transforms) still clicked where it's drawn,
   and [frosted glass](/how-it-works/reference/styling#frosted-glass) whose text has a [line height](/how-it-works/reference/styling#line-height)
   of 1.6.
+
+## focus
+
+```sh
+zig build focus
+```
+
+A focus timer with sound: a Pomodoro (25 minutes of focus, then a 5-minute break, round again) or a yoga session (six
+poses, a minute each, then it ends). Soft rain loops while it runs, pauses and stops with it, and a chime marks the
+end of each part. It shows:
+
+- `zui.Audio` playing sounds through the desktop's sound server ([Sound](/guide/sound)): a looping voice paused,
+  resumed and stopped, its volume set from a slider, and a one-shot chime;
+- WAV files built into the binary with `assetSet` (`examples/sounds/`, made by a script in `tools/sounds/`);
+- what happens with no sound server: the session still runs, and the Sound switch and Volume slider are disabled,
+  with a caption saying why;
+- a test that plays the sessions headless and checks the mix itself, through the manual backend.
 
 ## widgets
 
