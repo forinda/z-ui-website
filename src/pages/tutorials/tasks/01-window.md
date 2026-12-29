@@ -32,7 +32,7 @@ A zui app is an ordinary Zig package with zui as a dependency. Start one and fet
 ```sh
 mkdir tasks && cd tasks
 zig init --minimal
-zig fetch --save git+https://github.com/forinda/z-ui?ref=v0.15.0
+zig fetch --save git+https://github.com/forinda/z-ui?ref={zui-version}
 ```
 
 `zig fetch --save` downloads the release, checks it, and writes its URL and hash into `build.zig.zon`:
