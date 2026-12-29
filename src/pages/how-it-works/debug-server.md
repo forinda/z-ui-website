@@ -261,9 +261,10 @@ if (ui.debug) |d| for (d.clientList(&buf)) |c| {
 };
 ```
 
-`ui.debug_read_only = true` refuses every request that changes the app: `click`, `type`, `key`, `scroll`, `fire`,
-`set` and app methods marked `writes`, each answered "the app is read-only to debug clients". Reads are answered as
-before. An action a client fired just before is dropped, not run; a click, key or text it sent before is already the
+`ui.debug_read_only = true` refuses `click`, `type`, `key`, `scroll`, `fire`, `set` and app methods marked `writes`,
+each answered "the app is read-only to debug clients". Other requests are answered as before, app methods not marked
+`writes` included: the server runs their handlers whatever they do. Mark every method that changes the app with
+`writes`. An action a client fired just before is dropped, not run; a click, key or text it sent before is already the
 window's input, like the user's own, and is heard.
 
 ## Good to know
