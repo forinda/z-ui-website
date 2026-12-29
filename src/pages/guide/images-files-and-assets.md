@@ -310,5 +310,5 @@ try ui.assets.addFile("avatar", avatar);
 ## Limits
 
 - No video or audio.
-- A file dialog needs the desktop's portal; on Windows and macOS, not yet.
+- A file dialog needs the desktop's portal on Linux; Windows has its own; macOS not yet.
 - A preview can't show a file zui doesn't read (a ZIP, an office document); it shows its empty state.

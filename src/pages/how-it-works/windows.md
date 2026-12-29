@@ -153,17 +153,57 @@ defer server.deinit();
 ui.debug = &server;
 ```
 
+## File dialogs and opening things
+
+`f.chooseFile`, `f.openUri`, `f.openFile` and `f.openDirectory` work on Windows, with the same answers in a later
+frame's `f.chosen` and `f.opened` as on Linux. Each runs on a thread of its own, so the frame never waits.
+
+- **File dialogs:** Windows' own (`IFileOpenDialog`, `IFileSaveDialog`, a folder picker), owned by the window the
+  frame is for. Filters by glob (MIME-only filters are left out), a starting folder, a save's file name, several
+  files when asked.
+- **Links:** `http`, `https` and `mailto` open with the user's default app. A `file:` link opens only when it names a
+  local drive's file: a share (`file:////server/share`, however escaped) is refused, as Windows would reach it over
+  the network and send the user's credentials.
+- **Files:** the path Windows will open (made absolute, short `8.3` names expanded) is the one checked. A type
+  Windows calls dangerous to open (programs, scripts, shortcuts) is shown in its folder, never run.
+- **Folders:** `openDirectory` opens Explorer with the file selected.
+
+## Drag and drop
+
+Each window is an OLE drop target. A drag from another app comes as `drag_enter`, `drag_motion` and `drag_leave`,
+offering files (`CF_HDROP`, read as a URI list of the drive's files), text and PNG. A drop is read as the kind the
+app's drop target took; anything else, or what doesn't read, is a `drag_leave`. Another app's data is held to 64 MiB.
+
+A drag out (`f.dragSource` leaving the window) goes as an `IDataObject` of its formats: text, HTML, PNG, an app's own
+kinds, and a URI list's files also as `CF_HDROP`, so Explorer takes them. `DoDragDrop` is modal: frames stop while
+the drag is out and go on once it's dropped, how it ended (copy, move, cancelled) heard as on Linux. A drag between
+the app's own windows is its own, its payload kept, as on Wayland and X11.
+
+## One instance
+
+`ui.singleInstance` works on Windows. The first launch makes a named pipe for the app id that only the current user
+can open, one per integrity level (an elevated instance and a normal one stay apart). A second launch finds it taken,
+checks the first runs as the same user at no lower integrity level, lets it come to the front, and hands it its files
+(made absolute from its folder) and links, then exits. The first hears them in `f.activations` and its window comes
+forward. Anything failing on the way, the second runs as its own.
+
+## The local time zone
+
+The zone comes from the registry (`GetDynamicTimeZoneInformation`), named by its IANA name through CLDR's table
+(`W. Europe Standard Time` is `Europe/Berlin`), its rules this year's daylight saving dates. Abbreviations are the
+offsets (`+01`), as tz writes zones with no name of their own.
+
 ## Not yet
 
-- **Drag and drop** ([#1057](https://github.com/forinda/z-ui/issues/1057)), file dialogs and opening links
-  ([#1058](https://github.com/forinda/z-ui/issues/1058)).
+- **A drag picture** (`IDragSourceHelper`): the cursor shows a drag out. Frames stop while it's out.
+- **The registry's other years:** a zone's rules are this year's for every year; CLDR's world zone, not the
+  user's region's.
 - **TSF** (the Text Services Framework) for input methods: no reconversion, surrounding text or highlighting of the
   clause being converted with IMM32.
 - **Copying an image for apps that read only bitmaps** (`CF_DIB`, such as Paint): copies go as PNG alone.
 - **A mouse hook for menus:** a press on the desktop that takes no focus leaves a menu open.
 - **Snap's tiled state** isn't read, so zui's rounded corners stay on a snapped window.
-- **Screen readers** (UI Automation, [#331](https://github.com/forinda/z-ui/issues/331)) and a local time zone from
-  the registry ([#584](https://github.com/forinda/z-ui/issues/584)): the zone is UTC meanwhile.
+- **Screen readers** (UI Automation, [#331](https://github.com/forinda/z-ui/issues/331)).
 - **`ZUI_DEBUG=1`** starting the debug server, and the `zui` command line and `zui-mcp` on Windows.
 - **Frames synced to the refresh** (`DwmFlush` or a swap chain).
 - **Fonts the registry names outside the two folders.**
