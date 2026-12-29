@@ -2,7 +2,7 @@
 title: "Sound"
 description: "Playing sounds and app-filled streams through the desktop's sound server with zui.Audio: WAV files, loops, volume, pause and stop, and what happens with no sound server."
 group: "Start"
-order: 23
+order: 24
 ---
 
 # Sound
@@ -99,7 +99,7 @@ const Tone = struct {
             const x = 0.2 * @sin(t.phase);
             out[i] = x;
             out[i + 1] = x;
-            t.phase += 2 * std.math.pi * 440 / zui.audio.rate;
+            t.phase += 2 * std.math.pi * 440 / @as(f32, zui.audio.rate);
         }
         return out.len / 2; // fewer frames than asked: it has ended
     }
