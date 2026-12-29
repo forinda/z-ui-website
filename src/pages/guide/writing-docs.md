@@ -23,16 +23,15 @@ needs no website pull request.
 
 ## Where a page goes
 
-The site has three sections, each a folder under `src/pages/`:
+The site has two sections, each a folder under `src/pages/`:
 
 | Section | Folder | Holds |
 |---|---|---|
-| Guide | `src/pages/guide/` | getting started and the guides; the tutorials (`guide/tutorials/`); the design, the roadmap and the features tracker (`guide/design/`); contributing, code style, this page |
-| Reference | `src/pages/reference/` | one page per concept and per family of widgets |
-| How it works | `src/pages/how-it-works/` | one page of highlights per layer, bottom up, plus swala and the tools |
+| Guide | `src/pages/guide/` | getting started and the guides; the tutorials (`guide/tutorials/`); contributing, code style, this page |
+| How it works | `src/pages/how-it-works/` | one page of highlights per layer, bottom up, plus the tools; the reference, one page per concept and per family of widgets (`how-it-works/reference/`); the design, the roadmap and the features tracker (`how-it-works/design/`) |
 
 A page's route is its path under `src/pages/` without `.md`: `src/pages/how-it-works/renderer.md` is
-`/how-it-works/renderer`. An `index.md` is its folder's route: `src/pages/guide/design/index.md` is `/guide/design`. The home
+`/how-it-works/renderer`. An `index.md` is its folder's route: `src/pages/how-it-works/design/index.md` is `/how-it-works/design`. The home
 page is `src/pages/index.md`; it is in no section.
 
 A new layer gets a new page in `src/pages/how-it-works/`. A layer that grows too big for one page (the widgets, say)
@@ -67,7 +66,6 @@ The sections and their groups are in `src/groups.ts`, in the order the header an
 ```ts
 export const sections = {
   guide: 'Guide',
-  reference: 'Reference',
   'how-it-works': 'How it works',
 } as const
 
@@ -75,7 +73,6 @@ export const groups = {
   guide: [
     { title: 'Start', icon: 'rocket' },
     { title: 'Tasks: an issue tracker', icon: 'form' },
-    { title: 'Decisions and plan', icon: 'book' },
     { title: 'Contributing', icon: 'wrench' },
   ],
   // …
@@ -149,7 +146,7 @@ miss.
 
 ## The Features page
 
-[Features](/guide/design/features) (`src/pages/design/features.md`) is the tracker of what zui has and what it still
+[Features](/how-it-works/design/features) (`src/pages/design/features.md`) is the tracker of what zui has and what it still
 needs. Update it in the same pull request as the change it records:
 
 - **One table per area** (Platform, Rendering, Fonts and text, Input, UI core, Widgets, Accessibility, App plumbing,
@@ -205,7 +202,7 @@ Run `pnpm test`, `pnpm format:check`, `pnpm check` and `pnpm build` before you o
 ## For AI tools
 
 The build also writes every page as markdown beside its HTML, as [llmstxt.org](https://llmstxt.org) proposes:
-`/guide/design/features.md`, `/guide/getting-started.md`, `/guide/design/index.md` for a folder's index. Each starts with its
+`/how-it-works/design/features.md`, `/guide/getting-started.md`, `/how-it-works/design/index.md` for a folder's index. Each starts with its
 title and description, then the page as written, its links absolute. `llms.txt` links these copies, `llms-full.txt`
 has every page in one file, and `pages.json` lists each page's path, title, description, group and copy. So write
 pages that read well as plain markdown: a callout or a diagram stays as its source there.

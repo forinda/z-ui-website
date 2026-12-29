@@ -116,7 +116,7 @@ ui.button("Save").set(.style_name, "primary")   // or f.style("primary") for a w
 `zui.LiveStyles` follows the file as it's saved, in a Debug build.
 
 **Which to use.** Code for a look that is part of the app's logic (red for a destructive button). A file for a look
-someone else designs or that changes without a rebuild. See [Styling](/reference/styling) and
+someone else designs or that changes without a rebuild. See [Styling](/how-it-works/reference/styling) and
 [Styles as data](/guide/styles-as-data).
 
 ## Text

@@ -12,7 +12,7 @@ The docs and home of [z-ui](https://github.com/forinda/z-ui): zui, a desktop UI 
 [**Open the site**](https://zui.forinda.org/) &nbsp;·&nbsp;
 [Getting started](https://zui.forinda.org/guide/getting-started) &nbsp;·&nbsp;
 [How it works](https://zui.forinda.org/how-it-works) &nbsp;·&nbsp;
-[Features](https://zui.forinda.org/guide/design/features) &nbsp;·&nbsp;
+[Features](https://zui.forinda.org/how-it-works/design/features) &nbsp;·&nbsp;
 [API reference](https://forinda.github.io/z-ui/)
 
 [![CI](https://github.com/forinda/z-ui-website/actions/workflows/ci.yml/badge.svg)](https://github.com/forinda/z-ui-website/actions/workflows/ci.yml)
@@ -32,7 +32,7 @@ don't describe what isn't built as if it were.
 
 - **[Guide](https://zui.forinda.org/guide/getting-started):** a first app, the examples, themes, forms
   and validation, and how to contribute to z-ui and to these docs.
-- **[Design](https://zui.forinda.org/guide/design):** what z-ui is for, the decisions and why, the roadmap,
+- **[Design](https://zui.forinda.org/how-it-works/design):** what z-ui is for, the decisions and why, the roadmap,
   and the Features page: where each area stands.
 - **[How it works](https://zui.forinda.org/how-it-works):** one page per layer, bottom up: Wayland,
   D-Bus, the renderer, the font engine, text and frames, widgets, then the tools that drive a running

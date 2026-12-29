@@ -6,9 +6,11 @@
 
 <docsPage title="Page not found" path="/404" description="This page doesn't exist on the z-ui site.">
   <script inline>
-    // The Design and Tutorials sections moved into the Guide: send their old addresses on.
-    if (/^\/(design|tutorials)(\/|$)/.test(location.pathname))
-      location.replace('/guide' + location.pathname + location.hash)
+    // Design and Reference moved into How it works, Tutorials into the Guide: send their old addresses on
+    // (/guide/design, where Design was for a day, too).
+    const path = location.pathname.replace(/^\/guide\/design(\/|$)/, '/design$1')
+    const moved = /^\/(design|reference|tutorials)(\/|$)/.exec(path)
+    if (moved) location.replace((moved[1] === 'tutorials' ? '/guide' : '/how-it-works') + path + location.hash)
   </script>
   <h1>Page not found</h1>
   <p>There's no page at this address. It may have moved, or the link may be mistyped.</p>
@@ -16,7 +18,7 @@
     <li><a href="/">The home page</a></li>
     <li><a href="/guide/getting-started">Getting started</a></li>
     <li><a href="/how-it-works">How it works</a></li>
-    <li><a href="/guide/design/features">Features</a></li>
+    <li><a href="/how-it-works/design/features">Features</a></li>
     <li>swala, the editor, has its own site: <a href="https://swala.forinda.org/">swala.forinda.org</a></li>
   </ul>
 </docsPage>

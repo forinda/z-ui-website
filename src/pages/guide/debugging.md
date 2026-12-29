@@ -71,7 +71,7 @@ zui -a 12345 shot notes.png
 | `key [-w id] <ctrl+shift+s>` | a key with its modifiers, typing nothing |
 | `logs [-l level] [-s scope,...]` | its log, then each new line as it comes |
 | `events [--kinds k,...] [-w id]` | what it heard and did, then each new event as it comes |
-| `action [-w id] <name>` | fires one of its [actions](/reference/actions) |
+| `action [-w id] <name>` | fires one of its [actions](/how-it-works/reference/actions) |
 | `get <name>`, `set <name> <value>` | its [console values](/how-it-works/debug-server#console) |
 | `methods` | its [own methods](/how-it-works/debug-server#app-methods): name, whether it writes, what it does |
 | `call <app.name> [json]` | one of them, its params a JSON object (`{}` when left out); prints its result |

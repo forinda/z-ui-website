@@ -166,7 +166,7 @@ follows it, and never in a reply's backlog. Shortcuts and keys that type nothing
 
 A console of the app: its actions to run and the values it chooses to show.
 
-- `actions` → `[{name, label, shortcut, enabled, checked}]`, the app's [actions](/reference/actions) as the window's
+- `actions` → `[{name, label, shortcut, enabled, checked}]`, the app's [actions](/how-it-works/reference/actions) as the window's
   last frame dispatched them. Names over 1024 bytes or not UTF-8 aren't listed.
 - `fire {name}` runs one in the window's next frame, as a menu item would. An unknown or disabled one is refused.
   It is checked against the last frame's list, so one that is disabled or gone by the frame that runs it is answered

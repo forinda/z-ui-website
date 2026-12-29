@@ -29,8 +29,8 @@ zig fetch --save git+https://github.com/forinda/z-ui#{zui-version}
 - **[Guide](/guide/getting-started):** [getting started](/guide/getting-started), the [examples](/guide/examples),
   [themes](/guide/themes), [forms](/guide/forms) and [validation](/guide/validation); then
   [contributing](/guide/contributing), [code style](/guide/code-style) and [writing docs](/guide/writing-docs).
-- **[Design](/guide/design):** what z-ui is for and the decisions behind it, the [roadmap](/guide/design/roadmap), and
-  [features](/guide/design/features): where the project stands and what's still missing for general apps.
+- **[Design](/how-it-works/design):** what z-ui is for and the decisions behind it, the [roadmap](/how-it-works/design/roadmap), and
+  [features](/how-it-works/design/features): where the project stands and what's still missing for general apps.
 - **[How it works](/how-it-works):** one page per layer, bottom up: [Wayland](/how-it-works/wayland), the
   [renderer](/how-it-works/renderer), the [font engine](/how-it-works/font-engine),
   [text and frames](/how-it-works/text-and-frames), and the [debug server](/how-it-works/debug-server). swala's

@@ -21,8 +21,8 @@
     <nav aria-label="Project">
       <p>Project</p>
       <ul>
-        <li><a href="/guide/design/features">Features</a></li>
-        <li><a href="/guide/design/roadmap">Roadmap</a></li>
+        <li><a href="/how-it-works/design/features">Features</a></li>
+        <li><a href="/how-it-works/design/roadmap">Roadmap</a></li>
         <li><a href="https://github.com/forinda/z-ui/blob/main/CHANGELOG.md">Changelog</a></li>
         <li><a href="/guide/brand">Brand</a></li>
       </ul>

@@ -49,4 +49,4 @@ buttons at least 24 × 24: the [audit](/guide/testing) flags smaller ones.
 ## Limits
 
 - No spinner inside a busy button: draw one beside it.
-- No toggle state: use a [toggle button](/reference/widgets/choices).
+- No toggle state: use a [toggle button](/how-it-works/reference/widgets/choices).
