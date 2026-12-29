@@ -2,7 +2,7 @@
 title: "Several ways to do one thing"
 description: "Where zui offers more than one way to do the same thing, each way side by side, with when to pick which: screens as widget functions, builder chains or ZON files; dock layouts in code or saved text; styles in code or a file; text roles, spans and headings; media by name, from bytes or built in; untrusted ZON."
 group: "Start"
-order: 22
+order: 23
 ---
 
 # Several ways to do one thing

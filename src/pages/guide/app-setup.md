@@ -2,7 +2,7 @@
 title: "App setup"
 description: "Every switch a zui app sets at the start, in one place: zui_options in the root file (bundled fonts, the debug server), build options (locales), the Ui's fields before run (theme, contrast, motion, fonts, locale, zoom, title bar, closing), what main connects (the desktop, screen readers, one instance), environment variables, and the app's tree as text."
 group: "Start"
-order: 3
+order: 4
 ---
 
 # App setup

@@ -2,7 +2,7 @@
 title: "Network"
 description: "HTTP requests and downloads from frames: f.fetch and f.download on a worker, the answer in a later frame, timeouts and limits on by default, cancel by id."
 group: "Start"
-order: 13
+order: 14
 ---
 
 # Network

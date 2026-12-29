@@ -2,7 +2,7 @@
 title: "Fonts"
 description: "How a zui app's text looks: the bundled Inter by default, an app's own font with its weights, the user's system fonts, fallbacks for emoji and other scripts, mono for code, sizes, variable fonts and font licenses."
 group: "Start"
-order: 9
+order: 10
 ---
 
 # Fonts

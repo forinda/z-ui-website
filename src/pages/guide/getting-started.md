@@ -177,6 +177,8 @@ What the code does:
 - **Testable.** The same app runs on a [headless window](/how-it-works/text-and-frames) with injected clicks; the
   example's test does that.
 
+New to desktop apps from the web? [Coming from the web](/guide/from-the-web) says where `onClick` went.
+
 Next: [building screens](/guide/building-screens), the [widgets](/how-it-works/widgets) there are, and how
 [frames and layout](/how-it-works/text-and-frames) work.
 
