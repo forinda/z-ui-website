@@ -123,13 +123,13 @@ runs, the window follows. Other builds keep the styles they were built with unti
 
 - [styles as data](/guide/styles-as-data): `zui.Styles.load` into `ui.styles`, `zui.LiveStyles` following the file,
   widgets naming their look with `.style_name` in a screen file (`showcase.zon`), nothing of the look in code;
-- [paints and shadows](/reference/styling#paints-borders-shadows-and-the-ring): linear and radial gradients,
+- [paints and shadows](/how-it-works/reference/styling#paints-borders-shadows-and-the-ring): linear and radial gradients,
   translucent tints over the dark theme the file brings (a frosted panel's text has to read over whatever the glass
   shows, so its text and tint belong to one scheme);
-- [looks per state](/reference/styling#looks-per-state): hover, pressed and focus looks, a disabled button's
+- [looks per state](/how-it-works/reference/styling#looks-per-state): hover, pressed and focus looks, a disabled button's
   opacity, a segmented control's chosen segment;
-- [cards](/reference/styling#cards), a [tilted button](/reference/styling#transforms) still clicked where it's drawn,
-  and [frosted glass](/reference/styling#frosted-glass) whose text has a [line height](/reference/styling#line-height)
+- [cards](/how-it-works/reference/styling#cards), a [tilted button](/how-it-works/reference/styling#transforms) still clicked where it's drawn,
+  and [frosted glass](/how-it-works/reference/styling#frosted-glass) whose text has a [line height](/how-it-works/reference/styling#line-height)
   of 1.6.
 
 ## widgets

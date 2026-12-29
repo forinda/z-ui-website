@@ -9,7 +9,7 @@ order: 8
 
 zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, JPEG 2000, QOI, Netpbm, TGA, XPM, XBM, PSD, DDS, OpenEXR, Radiance HDR, ICNS, HEIF, AVIF, JPEG XL, SVG, PDF and XPS, with no library. An
 app shows them by name. `ui.assets` holds the media and decodes each file off the frame's thread, once. Its widgets
-draw it: `picture`, `imageView`, `pdfView` and `preview` ([Media](/reference/widgets/media)).
+draw it: `picture`, `imageView`, `pdfView` and `preview` ([Media](/how-it-works/reference/widgets/media)).
 
 This guide covers three cases:
 

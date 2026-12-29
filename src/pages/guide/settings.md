@@ -13,7 +13,7 @@ it the directories to keep them in, and a small store for settings.
 ## Where files go
 
 `zui.paths.dirs(gpa, env, app_id)` gives four directories for the app, each ending in its
-[app id](/guide/design/features#app-plumbing), following the
+[app id](/how-it-works/design/features#app-plumbing), following the
 [XDG Base Directory spec](https://specifications.freedesktop.org/basedir-spec/latest/):
 
 | Directory | For | From | Else |

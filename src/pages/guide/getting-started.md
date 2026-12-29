@@ -202,7 +202,7 @@ examples/   small apps on zui, each `zig build <name>`
 tools/      generators for Unicode tables
 ```
 
-The design (with background research) is in [Design](/guide/design), the plan in [Roadmap](/guide/design/roadmap), and one note
+The design (with background research) is in [Design](/how-it-works/design), the plan in [Roadmap](/how-it-works/design/roadmap), and one note
 per layer in [How it works](/how-it-works). [AGENTS.md](https://github.com/forinda/z-ui/blob/main/AGENTS.md) has the
 full layout, file by file, and the rules the code follows.
 
@@ -234,7 +234,7 @@ hosting, no keys, always the site as published. Its tools:
 - `list_pages`: every page's path, title, group and description.
 - `read_page(path)`: a page as markdown.
 - `search_docs(query, limit)`: the pages for a query, best first, with the lines that matched.
-- `features(area)`: what zui has built, from the [Features](/guide/design/features) page.
+- `features(area)`: what zui has built, from the [Features](/how-it-works/design/features) page.
 - `example(name)`: an example's whole source, from the z-ui you built it from.
 
 Build it in z-ui:

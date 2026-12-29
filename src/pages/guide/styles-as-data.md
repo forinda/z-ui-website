@@ -7,7 +7,7 @@ order: 19
 
 # Styles as data
 
-A [style](/reference/styling) is a Zig value, but it doesn't have to be written in Zig. `zui.Styles` reads a theme
+A [style](/how-it-works/reference/styling) is a Zig value, but it doesn't have to be written in Zig. `zui.Styles` reads a theme
 and named styles from a ZON file at run time, so a look can change without building the app again: a designer's
 file, or one an app ships beside itself. In a Debug build, `zui.LiveStyles` reads the file again each time it's
 saved, and the window follows.
@@ -77,7 +77,7 @@ The file is untrusted, so `Styles.load` refuses, never crashes on:
 `problem`, when given, says what and where: `problem.fmt(path)` writes `path:line:column: error: ...` lines, out of
 range values named by their place in the file (`card.states.hover.border.width`). What loads is audited for
 contrast (`Styles.audit`: the theme's pairs, each style's colours as the theme they make, then its paints and the
-looks its states make, as [the style audit](/reference/styling#the-style-audit) reads them) and its findings are warned
+looks its states make, as [the style audit](/how-it-works/reference/styling#the-style-audit) reads them) and its findings are warned
 of with the style's name, the first 8 KiB of them: a file with many failing styles may have some left unwarned. For
 every finding, call `look.audit(writer)` with a writer of your own. Widgets drawing a style check it again in debug
 builds, for what they know of where it's used.
@@ -106,7 +106,7 @@ ui.panel("Ocean").set(.style_name, "card").mount(.{
 } } },
 ```
 
-A builder panel with a hover look gets an id from its place in the tree, so it's a [card](/reference/styling#cards).
+A builder panel with a hover look gets an id from its place in the tree, so it's a [card](/how-it-works/reference/styling#cards).
 An unknown name draws the widget unstyled.
 
 ## Following the file live
@@ -146,7 +146,7 @@ High contrast drops paints, shadows and backdrops whichever way the file is writ
 
 ## Limits
 
-- No selectors and no cascade between named styles: one can't extend another. Lay two over each other in code ([Composing styles in code](/reference/styling#composing-styles-in-code)).
+- No selectors and no cascade between named styles: one can't extend another. Lay two over each other in code ([Composing styles in code](/how-it-works/reference/styling#composing-styles-in-code)).
 - `Frame.style` scans the names: fine for a few hundred styles, not for many lookups a frame.
 - `LiveStyles` draws its error bar over the app's window rather than laying it out above it, and only while a file
   doesn't load.

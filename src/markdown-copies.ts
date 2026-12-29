@@ -9,7 +9,7 @@ import { withVersion } from './zui-version.ts'
 
 /** One entry of pages.json. */
 export type PageEntry = {
-  /** Its route under the base: `/guide/design/features`, `/` for the home page, `/guide/design` for a folder's index. */
+  /** Its route under the base: `/how-it-works/design/features`, `/` for the home page, `/how-it-works/design` for a folder's index. */
   path: string
   title: string
   description: string

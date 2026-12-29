@@ -45,7 +45,6 @@ const section = (key: SectionKey) => schema(page(groups[key].map((g) => g.title)
 /** One schema per folder, keyed by the glob vite.config.ts applies it to (the first match wins). */
 export const schemas = {
   'guide/**/*.md': section('guide'),
-  'reference/**/*.md': section('reference'),
   'how-it-works/**/*.md': section('how-it-works'),
   'index.md': schema(home),
 }

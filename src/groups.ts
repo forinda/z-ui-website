@@ -8,7 +8,6 @@ type G = readonly { title: string; icon: GroupIcon }[]
 
 export const sections = {
   guide: 'Guide',
-  reference: 'Reference',
   'how-it-works': 'How it works',
 } as const
 
@@ -16,23 +15,21 @@ export type SectionKey = keyof typeof sections
 
 export const groups = {
   // Getting going; apps built step by step (guide/tutorials/, one group per tutorial, each step's code a project in
-  // code/tutorials/<name>/steps/); what z-ui is for and what comes next (guide/design/); then working on z-ui and its
-  // docs.
+  // code/tutorials/<name>/steps/); then working on z-ui and its docs.
   guide: [
     { title: 'Start', icon: 'rocket' },
     { title: 'Tasks: an issue tracker', icon: 'form' },
-    { title: 'Decisions and plan', icon: 'book' },
     { title: 'Contributing', icon: 'wrench' },
   ],
-  // One page per concept and per family of widgets: the smallest example, every option with a picture drawn by
-  // z-ui's `zig build docs-shots`, how it combines, its limits.
-  reference: [
-    { title: 'Concepts', icon: 'box' },
-    { title: 'Widgets', icon: 'pointer' },
-  ],
-  // zui's layers bottom up, then the tools that drive a running app. swala's pages are on swala.forinda.org.
+  // zui's layers bottom up, then the tools that drive a running app (swala's pages are on swala.forinda.org); the
+  // reference (how-it-works/reference/): one page per concept and per family of widgets, the smallest example, every
+  // option with a picture drawn by z-ui's `zig build docs-shots`, how it combines, its limits; what z-ui is for and
+  // why, and what comes next (how-it-works/design/).
   'how-it-works': [
     { title: 'Layers', icon: 'layers' },
     { title: 'Tools', icon: 'terminal' },
+    { title: 'Concepts', icon: 'box' },
+    { title: 'Widgets', icon: 'pointer' },
+    { title: 'Decisions and plan', icon: 'book' },
   ],
 } as const satisfies Record<SectionKey, G>
