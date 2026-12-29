@@ -38,6 +38,19 @@ defer audio.deinit();
 `ready` once the stream is made, and `unavailable` when there is no sound server. If the server goes away (it
 restarts, the user logs out of it) the thread connects again after `retry_ms` (5 s).
 
+To redraw when the status changes (so sound controls switch off and on at once, not at the next click), give it
+`on_status`. The audio thread calls it at each change; `Ui.wake` is the usual choice:
+
+```zig
+.on_status = .{ .ctx = &ui, .call = struct {
+    fn wake(ctx: *anyopaque) void {
+        zui.Ui.wake(@ptrCast(@alignCast(ctx)));
+    }
+}.wake },
+```
+
+Make the `Ui` first, and stop the `Audio` (`deinit`) before the `Ui` goes.
+
 ## Sounds
 
 A sound is loaded once and played as often as needed:
@@ -60,6 +73,9 @@ Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
 - `audio.stop(v)` ends it.
+
+A sound that ends by itself plays out to its last sample. One you pause or stop goes quiet at once: what the server
+still holds of it is dropped.
 - `audio.setVolume(v, 0.5)` sets its volume, from 0 to 2 (1 as recorded).
 - `audio.setMasterVolume(x)` scales every voice.
 - `audio.playing(v)` is false once the voice has ended or been stopped. After that the voice is stale: calls with it
@@ -91,7 +107,9 @@ const Tone = struct {
 _ = try audio.stream(.{ .ctx = &tone, .fill = Tone.fill }, .{});
 ```
 
-The callback runs on another thread than the app's frames: what it reads, the app must not change unguarded.
+The callback runs on the audio thread, with the `Audio`'s lock held. It must not call that `Audio`'s methods
+(`play`, `stop`, `playing`...): they'd wait for the lock it holds, for ever. What it shares with the app's frames it
+must guard itself.
 
 ## No sound server
 
