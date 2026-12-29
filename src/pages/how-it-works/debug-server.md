@@ -278,7 +278,9 @@ window's input, like the user's own, and is heard.
 `zui-mcp` is an [MCP](https://modelcontextprotocol.io/specification) server on stdio that exposes the methods above
 as tools: `screenshot`, `tree`, `click`, `type`, `key`, `scroll`, `stats`, `wait_idle`, `audit`, `windows`, `logs`,
 `events`, `about`, `actions`, `fire`, `values`, `get` and `set`, then the app's own methods, each a tool named with
-`_` for `.` (`app.rename_node` is `app_rename_node`) whose `inputSchema` is the schema it registered. Each tool call
+`-` for `.` (`app.rename_node` is `app-rename_node`) whose `inputSchema` is the schema it registered. That way no two
+methods share a tool name, and a name never passes to another method as methods come and go; a method whose name has
+a `-` of its own isn't listed. Each tool call
 becomes a debug request of the same name, its arguments the params. `logs` and `events` don't follow (a tool answers once), and `events` offers no
 `text`. Screenshots come back as image content, the rest as the debug server's JSON in text; a debug server error,
 or no app listening, is a tool result with `isError`.
