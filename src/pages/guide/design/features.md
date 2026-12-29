@@ -8,7 +8,7 @@ order: 3
 # Features
 
 What zui has today, and what it still needs before it can carry any desktop app, not only swala. Updated as work
-lands; the [roadmap](/design/roadmap) says how the work is planned and the
+lands; the [roadmap](/guide/design/roadmap) says how the work is planned and the
 [milestones](https://github.com/forinda/z-ui/milestones) have the live state.
 
 ## Where we are
@@ -42,7 +42,7 @@ Counts of stories, as of December 2026. swala lives in its own repository,
 package, then [v0.2.0](https://github.com/forinda/z-ui/releases/tag/v0.2.0) (the app id, the notices apps ship;
 [what's in each](https://github.com/forinda/z-ui/blob/main/CHANGELOG.md)). **What's next:** zui v0.4.0, a heavy
 release that makes zui complete on Linux; then zui v1.0, which stabilizes it and ships apps on Windows and macOS too.
-The [roadmap](/design/roadmap) lists the epics.
+The [roadmap](/guide/design/roadmap) lists the epics.
 
 ## Needed for general apps
 

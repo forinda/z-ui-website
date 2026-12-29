@@ -11,13 +11,13 @@ This tutorial builds **Tasks**, an issue tracker for one person, in eight steps:
 step is a whole project that builds and passes its tests, and each adds one thing zui does:
 
 1. A window (this page)
-2. [Issues as cards](/tutorials/tasks/02-issues)
-3. [A form that checks what's typed](/tutorials/tasks/03-validation)
-4. [Due dates and times](/tutorials/tasks/04-dates)
-5. [Saving to a file](/tutorials/tasks/05-saving)
-6. [A profile](/tutorials/tasks/06-profile)
-7. [Search, filter, sort](/tutorials/tasks/07-finding)
-8. [Preferences](/tutorials/tasks/08-preferences)
+2. [Issues as cards](/guide/tutorials/tasks/02-issues)
+3. [A form that checks what's typed](/guide/tutorials/tasks/03-validation)
+4. [Due dates and times](/guide/tutorials/tasks/04-dates)
+5. [Saving to a file](/guide/tutorials/tasks/05-saving)
+6. [A profile](/guide/tutorials/tasks/06-profile)
+7. [Search, filter, sort](/guide/tutorials/tasks/07-finding)
+8. [Preferences](/guide/tutorials/tasks/08-preferences)
 
 The finished app is also zui's `tasks` example
 ([examples/tasks.zig](https://github.com/forinda/z-ui/blob/main/examples/tasks.zig)). You need Zig 0.17 and, to see
@@ -117,4 +117,4 @@ zig build test
 <<< @/code/tutorials/tasks/steps/01-window/src/main.zig [main.zig]
 :::
 
-Next: [issues as cards](/tutorials/tasks/02-issues).
+Next: [issues as cards](/guide/tutorials/tasks/02-issues).

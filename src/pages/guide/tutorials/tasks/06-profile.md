@@ -60,4 +60,4 @@ Lines starting with `+` were added, `-` removed. For comparing only: copy the fi
 
 </details>
 
-Next: [search, filter, sort](/tutorials/tasks/07-finding).
+Next: [search, filter, sort](/guide/tutorials/tasks/07-finding).

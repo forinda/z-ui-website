@@ -226,7 +226,7 @@
           </p>
           <ul>
             <li><a href="/guide/getting-started">Getting started</a></li>
-            <li><a href="/design/features">Features and status</a></li>
+            <li><a href="/guide/design/features">Features and status</a></li>
             <li><a href="https://forinda.github.io/z-ui/">API reference</a></li>
             <li>
               <a href="https://github.com/forinda/z-ui">forinda/z-ui</a> (MIT from v0.6.0; v0.5.0 and earlier MPL-2.0)
@@ -275,7 +275,7 @@
       <div class="actions">
         <a class="button primary" href="/guide/contributing">How to contribute</a>
         <a class="button" href="https://github.com/forinda/z-ui/issues">Open issues</a>
-        <a class="button" href="/design/roadmap">Roadmap</a>
+        <a class="button" href="/guide/design/roadmap">Roadmap</a>
       </div>
     </div>
   </section>

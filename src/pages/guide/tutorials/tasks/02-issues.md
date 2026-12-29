@@ -86,4 +86,4 @@ Lines starting with `+` were added, `-` removed. For comparing only: copy the fi
 
 </details>
 
-Next: [a form that checks what's typed](/tutorials/tasks/03-validation).
+Next: [a form that checks what's typed](/guide/tutorials/tasks/03-validation).

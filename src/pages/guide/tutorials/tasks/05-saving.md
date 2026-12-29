@@ -72,4 +72,4 @@ Lines starting with `+` were added, `-` removed. For comparing only: copy the fi
 
 </details>
 
-Next: [a profile](/tutorials/tasks/06-profile).
+Next: [a profile](/guide/tutorials/tasks/06-profile).
