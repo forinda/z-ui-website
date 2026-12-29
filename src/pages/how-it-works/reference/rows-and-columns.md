@@ -91,7 +91,7 @@ its height at the width it was given.
 ## How it combines
 
 - Rows and columns nest: a column of rows is a form, a row of columns a toolbar of groups.
-- A [grid](/reference/grids) is a child like any other, and a grid's cell can hold a row.
+- A [grid](/how-it-works/reference/grids) is a child like any other, and a grid's cell can hold a row.
 - In a right-to-left frame (`Frame.direction`) a row runs from the right and `.start` is the right edge.
 - `.set(.cut, true)` on a builder container leaves out children that pass its end.
 

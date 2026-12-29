@@ -289,7 +289,7 @@ A style has:
 - **`line_height`:** how far apart lines of wrapped text are, as a multiple of their size.
 
 A style can also give a widget a look of its own: a gradient background, borders, shadows, a focus ring, a look per
-state, a transform, a transition and frosted glass. Those are in [Styling](/reference/styling), and a whole set of
+state, a transform, a transition and frosted glass. Those are in [Styling](/how-it-works/reference/styling), and a whole set of
 styles can come from a file ([Styles as data](/guide/styles-as-data)).
 
 Each size sets the middle step of its scale: `radius` sets `radii.md`, `padding` sets `spacing.md` and `text_size`
@@ -319,7 +319,7 @@ a panel and a list pop theirs at their `end`. Pushing makes the theme the widget
 the theme in effect with the style's values put over it (`Theme.styled`). Nothing is cascaded but that theme. There
 are no selectors: a style's tokens name the same roles and sizes a theme does, so widgets read tokens as before,
 and a style works on any widget that draws from the theme. Its look per state (hover, pressed...) is the widget's
-to draw ([Styling](/reference/styling#looks-per-state)).
+to draw ([Styling](/how-it-works/reference/styling#looks-per-state)).
 
 Scoped themes and styles follow the same settings as the window's theme:
 
@@ -347,7 +347,7 @@ Scoped themes and styles follow the same settings as the window's theme:
   that sets `background` on a widget that paints none is checked against a colour that isn't on screen: its text is
   really drawn on the enclosing theme's background. After 64 findings, no more are warned of.
 - **Border widths are per widget.** A style's `border` and `outline` set widths for the widgets that draw a style's
-  look ([Styling](/reference/styling#which-widgets-draw-it)); the others keep their own.
+  look ([Styling](/how-it-works/reference/styling#which-widgets-draw-it)); the others keep their own.
 - **Layout sizes don't see a widget's style.** `content` functions (a button's size for layout) read the theme in
   effect. Push the style around them too if its padding or text size should count.
 - **High contrast changes colours only.** Line widths stay, though Windows draws 2 px focus rings and borders in its

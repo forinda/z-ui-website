@@ -7,7 +7,7 @@ order: 5
 
 # Styling
 
-[Theming](/reference/theming) sets the tokens every widget reads: colours by role, radii, spacing, text sizes. A
+[Theming](/how-it-works/reference/theming) sets the tokens every widget reads: colours by role, radii, spacing, text sizes. A
 `zui.Style` can also give one widget a look of its own, as a web page's CSS does: a gradient background, a border, shadows,
 a focus ring, a look for each state (hovered, pressed, focused, disabled, checked), a transform, a transition
 between looks, and frosted glass behind it. The same `Style` value carries both, so a widget takes it in its

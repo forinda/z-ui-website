@@ -129,8 +129,8 @@ input. We own every pixel and the widget tree, so no screen scraping:
 
 ## Left to the builder
 Module/file layout inside `src/`, exact API names, test layout, story order
-within an epic. Roadmap: [Roadmap](/guide/design/roadmap). Reviews check the UI against the
-[Desktop UI review checklist](/guide/design/ui-checklist).
+within an epic. Roadmap: [Roadmap](/how-it-works/design/roadmap). Reviews check the UI against the
+[Desktop UI review checklist](/how-it-works/design/ui-checklist).
 
 ## Background and references
 
