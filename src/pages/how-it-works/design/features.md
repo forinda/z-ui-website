@@ -24,7 +24,7 @@ zui is released ({zui-version}, the latest) and usable for apps on Linux (Waylan
   panes, tabs, panels, a status bar, virtualized lists and trees, a command palette, a combobox that filters as you
   type and a multi-select, a color picker, a date and time picker, menus (context menus, dropdowns, a menu bar), modal dialogs and tooltips, preference rows, an about dialog and a drop zone; and widgets of an app's own on the same pieces ([Custom widgets](/guide/custom-widgets)).
 - **Media:** PNG, GIF and WebP (animated), JPEG, BMP, ICO, TIFF, JPEG 2000, QOI, Netpbm, TGA, XPM, XBM, PSD, DDS, OpenEXR, Radiance HDR, ICNS, HEIF, AVIF and JPEG XL images, SVG, PDF and XPS, all decoded by zui, drawn as images and vector paths.
-- **Not yet:** macOS, Windows' screen readers reading text ([Windows](/how-it-works/windows)), and everything in the gap list below.
+- **Not yet:** macOS, Windows' screen readers setting text ([Windows](/how-it-works/windows)), and everything in the gap list below.
 
 | Milestone | Closed | Open |
 |---|---|---|
@@ -50,7 +50,7 @@ What blocks an app that isn't swala, roughly in the order it would hit you:
 
 - **Widgets.** The basics are built: labels to text fields and areas, popups, split panes, tabs, lists and trees,
   tables, a number field and toasts (see [Widgets](/how-it-works/widgets)).
-- **Windows and macOS.** Linux is the full platform: Wayland, and X11 when there's no Wayland ([X11](/how-it-works/x11), in zui v0.13.0). Windows has windows, dialogs and popups, input, the clipboard, cursors and input methods, DPI, fonts and the debug server ([Windows](/how-it-works/windows)); file dialogs, opening links and files, drag and drop, one instance and the local time zone too; the keyring, keeping awake, global shortcuts, the tray, notifications, `ZUI_DEBUG` and the `zui` and `zui-mcp` tools, printing, `.zip` and MSIX packages, and screen readers through UI Automation, all but its text patterns, which come in zui v1.0. No macOS or Web yet.
+- **Windows and macOS.** Linux is the full platform: Wayland, and X11 when there's no Wayland ([X11](/how-it-works/x11), in zui v0.13.0). Windows has windows, dialogs and popups, input, the clipboard, cursors and input methods, DPI, fonts and the debug server ([Windows](/how-it-works/windows)); file dialogs, opening links and files, drag and drop, one instance and the local time zone too; the keyring, keeping awake, global shortcuts, the tray, notifications, `ZUI_DEBUG` and the `zui` and `zui-mcp` tools, printing, `.zip` and MSIX packages, and screen readers through UI Automation, all but text set from a screen reader. No macOS or Web yet.
 - **Desktop integration.** Tray icons, notifications, file dialogs and single instance are built on Linux; file dialogs aren't modal to the window yet, and a tray app can't keep running with its window closed yet ([#563](https://github.com/forinda/z-ui/issues/563)).
 - **Text layout.** Arabic joins, Indic scripts and those of the Universal Shaping Engine (Sinhala, Tibetan...)
   reorder, Khmer and Myanmar too, marks sit on their letters and emoji show in colour (COLRv1 too)
