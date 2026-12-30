@@ -228,6 +228,29 @@ are shown through one fixed tone curve, Narkowicz's fit of the ACES filmic curve
 looks the same whatever file it came in; `zui.media.exr.decodeLinear`, `hdr.decodeLinear` and `dds.decodeLinear`
 give the light itself.
 
+## Subtitles and captions
+
+`zui.media.subtitles` reads WebVTT and SubRip (`.srt`) files, and a video's own text tracks: Matroska's and WebM's
+S_TEXT/UTF8 and WebVTT tracks, through `video.subtitles(gpa, track, .{})`. `widgets.captions` draws the cues
+showing at the player's time over the video, where the file places them, each line on a backdrop in the theme's
+colours, and screen readers hear each cue as it shows.
+
+```zig
+const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "film.en.vtt", gpa, .limited(8 << 20));
+defer gpa.free(bytes);
+var track = try zui.media.subtitles.parse(gpa, bytes, .{});
+defer track.deinit();
+
+// Each frame, over the video's rect, at the time it shows:
+try zui.widgets.captions(f, @src(), video_rect, &track, player.clock.at(now_ns), .{});
+```
+
+A file next to the video is found by its name: `zui.media.subtitles.sideFile("film.mkv", name)` gives the language
+of `film.vtt`, `film.srt`, `film.en.vtt` or `film.en.srt` (`""` when none is named), null for anything else.
+WebVTT's cue settings place a cue: `line` (a line number, or a percentage of the height), `position`, `size` and
+`align` across; cues without a line stack up from the bottom. Bold and italic show; classes, regions, vertical text,
+ruby and underline don't yet.
+
 ## Thumbnails
 
 An asset grid or a project list shows pictures small. `zui.media.thumbnail(gpa, image, max_side)` gives an image
@@ -315,5 +338,8 @@ try ui.assets.addFile("avatar", avatar);
   [#984](https://github.com/forinda/z-ui/issues/984), [#985](https://github.com/forinda/z-ui/issues/985)). An MP4
   or QuickTime file of H.264, HEVC, AV1 or VP9, the usual ones, is read but not played: `media.load` says
   `Unsupported`. No sound with it, no player widget yet ([E58](https://github.com/forinda/z-ui/issues/981)).
+- Captions: WebVTT's STYLE blocks and cue classes, regions, vertical cues, ruby text and underline aren't applied;
+  MP4's text tracks aren't read; character references are the common named ones and numeric ones
+  ([#995](https://github.com/forinda/z-ui/issues/995)).
 - A file dialog needs the desktop's portal on Linux; Windows has its own; macOS not yet.
 - A preview can't show a file zui doesn't read (a ZIP, an office document); it shows its empty state.
