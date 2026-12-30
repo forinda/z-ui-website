@@ -40,10 +40,10 @@ jobs:
       - name: Diffs up to date
         run: node scripts/tutorial-diffs.ts --check
       - name: Format
-        run: zig fmt --check code/tutorials
+        run: zig fmt --check code/tutorials code/guides
       - name: Build and test each step
         run: |
-          for step in code/tutorials/*/steps/*/; do
+          for step in code/tutorials/*/steps/*/ code/guides/*/; do
             echo "::group::$step"
             (cd "$step" && zig build test --summary all) || { echo "::error::$step failed"; exit 1; }
             echo "::endgroup::"

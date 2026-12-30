@@ -5,7 +5,8 @@
 import { before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { frontmatter, mdUnder } from './rules.ts'
@@ -122,6 +123,45 @@ test('a copy leaves links inside code alone and makes reference links absolute',
     copyOf(page, 'https://x.test/base'),
     '# T\n\nD\n\nSee [a](https://x.test/base/a) and [b][b].\n\n```md\n[c](/c)\n```\n\n[b]: https://x.test/base/b\n',
   )
+})
+
+test('a copy holds the code its snippets name, not their directives', async () => {
+  const { outsideFences } = await import('../src/markdown-copies.ts')
+  // Directives left outside fenced code (an example inside one stays as written).
+  const unresolved = (md: string) => {
+    let found = false
+    outsideFences(md, (line) => ((found ||= /^[ \t]*<<<[ \t]+@\//.test(line)), line))
+    return found
+  }
+  const md = readFileSync(join(CLIENT, 'guide/external-data.md'), 'utf8')
+  assert.ok(!unresolved(md))
+  // database.zig's `driver` region, without its markers, in a zig fence.
+  assert.match(md, /^```zig\n[^`]*pub const Driver = struct/m)
+  assert.doesNotMatch(md, /#region|#endregion/)
+  for (const file of mdUnder(PAGES)) {
+    assert.ok(!unresolved(readFileSync(join(CLIENT, copyOf(file)), 'utf8')), copyOf(file))
+  }
+})
+
+test("snippets: fenced examples kept as written, fences closed only by their own kind, the wrapper longer than the code's backticks", async () => {
+  const { withSnippets } = await import('../src/markdown-copies.ts')
+  const root = mkdtempSync(join(tmpdir(), 'snippets-'))
+  try {
+    writeFileSync(join(root, 'a.zig'), '// #region r\nconst a = 1;\n// #endregion r\n')
+    writeFileSync(join(root, 'b.md'), 'Text\n\n```zig\nx\n```\n')
+    // A four-backtick fence holding a three-backtick one and a directive naming no file: all kept.
+    const fenced = '````md\n```\n<<< @/missing.zig\n```\n````\n'
+    assert.equal(withSnippets(fenced, root), fenced)
+    // Tildes closed only by tildes; an indented fence; one never closed runs to the end.
+    assert.equal(withSnippets('~~~\n```\n<<< @/missing.zig\n~~~\n', root), '~~~\n```\n<<< @/missing.zig\n~~~\n')
+    assert.equal(withSnippets('   ```\n<<< @/missing.zig\n', root), '   ```\n<<< @/missing.zig\n')
+    // Outside fences: expanded, the region alone.
+    assert.equal(withSnippets('<<< @/a.zig#r\n', root), '```zig\nconst a = 1;\n```\n')
+    // A snippet with a fence of its own: the wrapper longer than it.
+    assert.equal(withSnippets('<<< @/b.md [b.md]\n', root), '````md b.md\nText\n\n```zig\nx\n```\n````\n')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test("the pages name zui's latest release from ZUI_VERSION: the HTML, the markdown copies and llms-full.txt; no placeholder left", () => {

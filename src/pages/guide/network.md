@@ -99,9 +99,7 @@ never logged: they carry tokens.
 
 An app fetching a URL that came from untrusted input (a document's `$schema`, a link in a file) sets
 `.public_only = true`, so the request can't reach the user's own machine or network
-([#1015](https://github.com/forinda/z-ui/issues/1015)). On Windows such requests are all refused for now
-(`error.RefusedAddress`), as the connection's address can't be read there yet
-([#1065](https://github.com/forinda/z-ui/issues/1065)):
+([#1015](https://github.com/forinda/z-ui/issues/1015)):
 
 ```zig
 _ = try f.fetch(.{ .url = schema_url, .public_only = true });
@@ -111,12 +109,18 @@ Each hop, redirects too, has its host looked up before connecting; an address th
 ends the request `error.RefusedAddress`, never tried again. IPv4's special-purpose blocks are refused (loopback,
 private, link-local, shared CGNAT, documentation, benchmarking, multicast, reserved), and IPv6 counts only global
 unicast (2000::/3) less Teredo and the documentation ranges; forms that carry an IPv4 address (mapped, NAT64, 6to4)
-are judged by it. The connection is checked again once made, by the address the system connected it to, before a byte
+are judged by it. Elsewhere than on Windows (below), the connection is checked again once made, by the address the system connected it to, before a byte
 of the request goes, so a name that answers otherwise the second time (DNS rebinding) gains nothing; such a server
 over HTTPS still sees the TLS handshake's first message, never a request, header or credential. Over HTTPS the
 handshake comes before that check, so a rebound name whose server has no certificate for the host ends as
 `error.Tls`, not `RefusedAddress`. `zui.net.Net.isPublic`
-is the check. On Windows, where the connection's address can't be read yet, every such request is refused.
+is the check.
+
+On Windows the connection's address can't be read back, so zui doesn't look it up twice: the connection is made to
+the address it just checked, the first the lookup gave, while TLS still names the host (its certificate is checked
+against the name) ([#1065](https://github.com/forinda/z-ui/issues/1065)). A rebound name has no second answer to
+give. That address is tried alone: when it's down the request fails, where elsewhere the next address would be
+tried.
 
 ## Downloading a file
 

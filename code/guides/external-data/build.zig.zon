@@ -1,0 +1,13 @@
+.{
+    .name = .shelf,
+    .version = "0.0.1",
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .z_ui = .{
+            .url = "git+https://github.com/forinda/z-ui?ref=v0.19.0#52e247628f119d8db237403c79fe17db026c19a7",
+            .hash = "z_ui-0.19.0-Jcy4k5OhIgYQmhvHR4rVZGzPHZPDjmY3BpgnOpyfsrQp",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+    .fingerprint = 0xa5475be35a41f771,
+}
