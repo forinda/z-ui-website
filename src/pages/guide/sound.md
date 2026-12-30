@@ -54,9 +54,54 @@ To redraw when the status changes (so sound controls switch off and on at once, 
 
 Make the `Ui` first, and stop the `Audio` (`deinit`) before the `Ui` goes.
 
+## Where sounds come from
+
+zui doesn't come with sounds, and nothing in std plays them: the app brings its own files. There are two ways in.
+
+**Built into the app.** Put the WAV files in a folder beside `build.zig`, say `sounds/`:
+
+```text
+my-app/
+├── build.zig
+├── sounds/
+│   ├── chime.wav
+│   └── rain.wav
+└── src/main.zig
+```
+
+Turn the folder into a module with `assetSet`, the same call that builds in pictures
+([Images, files and assets](/guide/images-files-and-assets#the-apps-own-pictures)), and give it to the app under a name
+of your choosing:
+
+```zig
+// build.zig, after the executable (Getting started's)
+const zui_dep = b.dependency("z_ui", .{ .target = target, .optimize = optimize });
+const sounds = @import("z_ui").assetSet(b, zui_dep, b.path("sounds"));
+exe.root_module.addImport("sounds", sounds);
+```
+
+`@import("sounds")` is then that module: one declaration per file, named after it without its extension (`-` and
+`.` as `_`), so `sounds/chime.wav` is `@import("sounds").chime`. Each is a `zui.media.Embedded`: its `name`, its
+`kind` (`.wav`) and its `bytes`, the file built into the binary. Every file is checked when the app builds: one
+zui can't read fails the build and names it. A new file in the folder is picked up by the next build.
+
+**Read at run time.** A sound the user picks, or one next to the app, is a file like any other: read its bytes, then
+decode them the same way.
+
+```zig
+const bytes = (try zui.Assets.readWhole(gpa, io, "/usr/share/my-app/bell.wav", 16 << 20)) orelse
+    return error.FileNotFound;
+defer gpa.free(bytes);
+var pcm = try zui.media.wav.decode(gpa, bytes, .{});
+```
+
+`readWhole` reads a regular file whole (at most the limit given; it never waits on a pipe) and returns null when it
+can't be read. Its bytes are untrusted: `wav.decode` checks them and returns an error for a file that isn't a WAV it
+can read.
+
 ## Sounds
 
-A sound is loaded once and played as often as needed:
+A sound is loaded once and played as often as needed, whichever way its bytes came:
 
 ```zig
 var pcm = try zui.media.wav.decode(gpa, @import("sounds").chime.bytes, .{});
