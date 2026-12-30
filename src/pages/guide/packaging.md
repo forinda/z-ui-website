@@ -92,10 +92,12 @@ On Windows, with the Windows SDK installed, pack it and sign the package:
 
 ```powershell
 makeappx pack /d zig-out\msix /p App.msix
-signtool sign /fd SHA256 /f cert.pfx /p "your PFX password" App.msix
+$cert = Import-PfxCertificate -FilePath cert.pfx -CertStoreLocation Cert:\CurrentUser\My -Password (Read-Host -AsSecureString "PFX password")
+signtool sign /fd SHA256 /sha1 $cert.Thumbprint App.msix
 ```
 
-Put the PFX file's own password in the quotes.
+`signtool` finds the certificate in your certificate store by its thumbprint, so the password is typed once at the
+prompt and never written on the command line, where PowerShell could change it.
 
 Windows installs only signed packages. For the Store, Microsoft signs it when you submit; to share it yourself, sign
 it with a code-signing certificate from a certificate authority, whose subject is your `publisher`. To try a package
@@ -104,12 +106,11 @@ on your own computer, a self-signed certificate does, once it's trusted there:
 ```powershell
 $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Example Ltd, O=Example Ltd, C=KE" -KeyUsage DigitalSignature `
   -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-$password = Read-Host -AsSecureString "PFX password"
-Export-PfxCertificate -Cert $cert -FilePath cert.pfx -Password $password
+Export-PfxCertificate -Cert $cert -FilePath cert.pfx -Password (Read-Host -AsSecureString "PFX password")
 Export-Certificate -Cert $cert -FilePath cert.cer
 Import-Certificate -FilePath cert.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople  # as administrator
 makeappx pack /d zig-out\msix /p App.msix
-signtool sign /fd SHA256 /f cert.pfx /p ([System.Net.NetworkCredential]::new("", $password).Password) App.msix
+signtool sign /fd SHA256 /sha1 $cert.Thumbprint App.msix
 Add-AppxPackage App.msix
 ```
 
