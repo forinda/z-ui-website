@@ -309,10 +309,11 @@ try ui.assets.addFile("avatar", avatar);
 
 ## Limits
 
-- Video is WebM's and Matroska's VP8 alone, and its picture alone: `media.load` gives a video (its poster in a
-  `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding on the frame's thread
-  ([#982](https://github.com/forinda/z-ui/issues/982), [#984](https://github.com/forinda/z-ui/issues/984),
-  [#985](https://github.com/forinda/z-ui/issues/985)). No sound with it, no player widget, no MP4, VP9 or AV1 yet
-  ([E58](https://github.com/forinda/z-ui/issues/981)).
+- Video is VP8 alone, in WebM, Matroska or MP4, and its picture alone: `media.load` gives a video (its poster in
+  a `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding on the frame's thread
+  ([#982](https://github.com/forinda/z-ui/issues/982), [#983](https://github.com/forinda/z-ui/issues/983),
+  [#984](https://github.com/forinda/z-ui/issues/984), [#985](https://github.com/forinda/z-ui/issues/985)). An MP4
+  or QuickTime file of H.264, HEVC, AV1 or VP9, the usual ones, is read but not played: `media.load` says
+  `Unsupported`. No sound with it, no player widget yet ([E58](https://github.com/forinda/z-ui/issues/981)).
 - A file dialog needs the desktop's portal on Linux; Windows has its own; macOS not yet.
 - A preview can't show a file zui doesn't read (a ZIP, an office document); it shows its empty state.
