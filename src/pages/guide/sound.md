@@ -7,78 +7,130 @@ order: 24
 
 # Sound
 
-`zui.Audio` plays sounds through the desktop's sound server: PipeWire (through pipewire-pulse) or PulseAudio, over
-PulseAudio's [native protocol](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/src/pulsecore/native-common.h)
-that both speak (it has no written spec: its source is the reference). zui writes that protocol itself, with no
-libpulse. It mixes every sound into one stream at 48 kHz stereo, on an audio thread of its own. Everything that waits
-on the server happens there: the frame thread only asks for things (play, pause, stop, set a volume), each taking
-the mixer's lock for a moment. The audio thread holds that lock while it mixes, so keep a stream's callback short
-(see [Streams](#streams)): a slow one makes those calls wait too.
+`zui.Audio` plays sounds: a chime when a timer ends, rain looping in the background, a tone the app makes as it
+plays. It goes through the desktop's sound server (PipeWire or PulseAudio, on Linux) and mixes everything the app
+plays into one stream. You bring the sounds, as WAV files; zui decodes, mixes and plays them.
 
-The focus example (`zig build focus`) uses everything on this page: rain loops while a session runs, pauses and stops
-with it, and a chime plays at the end of each part.
+This page starts with a whole app that rings a chime when a button is pressed, then goes through each part. The
+focus example (`zig build focus`) uses everything on the page: rain loops while a session runs, pauses and stops with
+it, and a chime plays at the end of each part.
 
-## Starting
+## A first sound
 
-```zig
-var audio: zui.Audio = .init(gpa, .{
-    .name = "Focus", // what the desktop's volume control shows
-    .app_id = "org.example.Focus",
-    .env = .{
-        .xdg_runtime_dir = env.get("XDG_RUNTIME_DIR"),
-        .pulse_server = env.get("PULSE_SERVER"),
-        .pulse_runtime_path = env.get("PULSE_RUNTIME_PATH"),
-        .pulse_cookie = env.get("PULSE_COOKIE"),
-        .xdg_config_home = env.get("XDG_CONFIG_HOME"),
-        .home = env.get("HOME"),
-    },
-});
-audio.start(); // `audio` must not move from here on
-defer audio.deinit();
+Three pieces: a folder holding the sound, two lines in `build.zig` that build it into the app, and the code that
+plays it.
+
+**1. The sound.** Put a WAV file in a folder beside `build.zig` (any short WAV will do):
+
+```text
+chime/
+├── build.zig
+├── sounds/
+│   └── chime.wav
+└── src/main.zig
 ```
 
-`start` returns at once; the thread connects in the background. `audio.status()` is `starting` while it connects,
-`ready` once the stream is made, and `unavailable` when there is no sound server. If the server goes away (it
-restarts, the user logs out of it) the thread connects again after `retry_ms` (5 s).
-
-To redraw when the status changes (so sound controls switch off and on at once, not at the next click), give it
-`on_status`. The audio thread calls it at each change; `Ui.wake` is the usual choice:
+**2. `build.zig`.** After the executable (as [Getting started](/guide/getting-started) makes it), turn the folder
+into a module the app imports as `sounds`:
 
 ```zig
-.on_status = .{ .ctx = &ui, .call = struct {
-    fn wake(ctx: *anyopaque) void {
-        zui.Ui.wake(@ptrCast(@alignCast(ctx)));
+const zui_dep = b.dependency("z_ui", .{ .target = target, .optimize = optimize });
+const sounds = @import("z_ui").assetSet(b, zui_dep, b.path("sounds"));
+exe.root_module.addImport("sounds", sounds);
+```
+
+**3. `src/main.zig`.** The hello app's shape ([Getting started](/guide/getting-started)), with a button that rings:
+
+```zig
+const std = @import("std");
+const zui = @import("zui");
+const sounds = @import("sounds"); // the `sounds/` folder, made a module in build.zig
+
+pub const App = struct {
+    audio: *zui.Audio,
+    chime: zui.audio.Sound,
+
+    pub const Msg = enum { ring };
+
+    pub fn update(app: *App, msg: Msg) void {
+        switch (msg) {
+            // No sound server: `play` says so (`error.NoAudio`) and the app goes on without sound.
+            .ring => _ = app.audio.play(app.chime, .{}) catch {},
+        }
     }
-}.wake },
+
+    fn screen(_: *const App, ui: *Ui) void {
+        _ = ui.root().set(.padding, .all(.xl)).mount(.{
+            ui.button("Ring").set(.kind, .primary).on(.click, .ring),
+        });
+    }
+
+    pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        f.title = "Chime";
+        try zui.builder.render(f, app, screen);
+    }
+};
+
+const Ui = zui.builder.Ui(App);
+
+pub fn main(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const env = init.environ_map;
+
+    var ui = zui.Ui.init(gpa);
+    defer ui.deinit();
+
+    // 1. Connect to the desktop's sound server, on a thread of zui's own.
+    var audio: zui.Audio = .init(gpa, .{
+        .name = "Chime", // what the desktop's volume control shows
+        .app_id = "org.example.Chime",
+        .env = .{ // where the server is: these variables say
+            .xdg_runtime_dir = env.get("XDG_RUNTIME_DIR"),
+            .pulse_server = env.get("PULSE_SERVER"),
+            .pulse_runtime_path = env.get("PULSE_RUNTIME_PATH"),
+            .pulse_cookie = env.get("PULSE_COOKIE"),
+            .xdg_config_home = env.get("XDG_CONFIG_HOME"),
+            .home = env.get("HOME"),
+        },
+    });
+    audio.start(); // returns at once; `audio` must stay where it is from here on (the thread holds it)
+    defer audio.deinit(); // before `ui` goes
+
+    // 2. Decode the WAV and hand it to the mixer, which keeps its own copy.
+    var pcm = try zui.media.wav.decode(gpa, sounds.chime.bytes, .{});
+    defer pcm.deinit(gpa);
+    const chime = try audio.load(pcm);
+
+    // 3. The app holds the `Audio` and the sound; `update` plays it.
+    var window = try zui.Window.openFromEnv(gpa, env, "Chime", null);
+    defer window.close();
+    var app: App = .{ .audio = &audio, .chime = chime };
+    try ui.run(init.io, &window, &app, App.build);
+}
 ```
 
-Make the `Ui` first, and stop the `Audio` (`deinit`) before the `Ui` goes.
+What each part does:
+
+- **`@import("sounds")`** is the module `build.zig` made: `sounds.chime` is `sounds/chime.wav`, its bytes built
+  into the binary ([Where sounds come from](#where-sounds-come-from)).
+- **`zui.Audio`** is the connection to the sound server. `start` returns at once and connects on a thread of its
+  own, so the window opens without waiting for it. That thread keeps a pointer to `audio`, so it stays a local of
+  `main` (it must not be moved or copied once started), and the app holds a pointer to it.
+- **`wav.decode` then `load`**: the WAV's bytes become samples, and the mixer takes its own copy of them (the
+  `pcm` can go right after). `load` gives a `Sound`, a handle the app keeps.
+- **`play`** in `update`, as any other reaction to a message. It returns a `Voice` (one playing of the sound), unused
+  here: a chime ends by itself.
+- **No sound server** (a container, a minimal session): `play` returns `error.NoAudio`. The app catches it and
+  carries on silently.
+- **Order:** the `Ui` is made first and the `Audio` let go (`deinit`) before it, as the `defer`s here do.
 
 ## Where sounds come from
 
 zui doesn't come with sounds, and nothing in std plays them: the app brings its own files. There are two ways in.
 
-**Built into the app.** Put the WAV files in a folder beside `build.zig`, say `sounds/`:
-
-```text
-my-app/
-├── build.zig
-├── sounds/
-│   ├── chime.wav
-│   └── rain.wav
-└── src/main.zig
-```
-
-Turn the folder into a module with `assetSet`, the same call that builds in pictures
-([Images, files and assets](/guide/images-files-and-assets#the-apps-own-pictures)), and give it to the app under a name
-of your choosing:
-
-```zig
-// build.zig, after the executable (Getting started's)
-const zui_dep = b.dependency("z_ui", .{ .target = target, .optimize = optimize });
-const sounds = @import("z_ui").assetSet(b, zui_dep, b.path("sounds"));
-exe.root_module.addImport("sounds", sounds);
-```
+**Built into the app**, as in [A first sound](#a-first-sound). `assetSet` turns a folder into a module, the same
+call that builds in pictures ([Images, files and assets](/guide/images-files-and-assets#the-apps-own-pictures)), and
+`addImport` gives it to the app under a name of your choosing (`sounds` here).
 
 `@import("sounds")` is then that module: one declaration per file, named after it without its extension (`-` and
 `.` as `_`), so `sounds/chime.wav` is `@import("sounds").chime`. Each is a `zui.media.Embedded`: its `name`, its
@@ -95,21 +147,33 @@ defer gpa.free(bytes);
 var pcm = try zui.media.wav.decode(gpa, bytes, .{});
 ```
 
-`readWhole` reads a regular file whole (at most the limit given; it never waits on a pipe) and returns null when it
+`io` is `main`'s `init.io`. `readWhole` reads a regular file whole (at most the limit given; it never waits on a pipe) and returns null when it
 can't be read. Its bytes are untrusted: `wav.decode` checks them and returns an error for a file that isn't a WAV it
 can read.
 
-## Sounds
+## Playing and controlling
 
-A sound is loaded once and played as often as needed, whichever way its bytes came:
+A sound is loaded once and played as often as needed, whichever way its bytes came. Each sound is loaded the same
+way, here a chime and a rain loop:
 
 ```zig
-var pcm = try zui.media.wav.decode(gpa, @import("sounds").chime.bytes, .{});
-defer pcm.deinit(gpa); // `load` copies it
-const chime = try audio.load(pcm);
+const chime = try loadSound(gpa, &audio, @import("sounds").chime.bytes);
+const rain = try loadSound(gpa, &audio, @import("sounds").rain.bytes);
 
 _ = try audio.play(chime, .{}); // once
-const rain_voice = try audio.play(rain, .{ .loop = true, .volume = 0.6 });
+app.rain_voice = try audio.play(rain, .{ .loop = true, .volume = 0.6 }); // kept, to pause or stop it later
+```
+
+A `Voice` worth keeping goes in the app's state (a field of `App`, `rain_voice: ?zui.audio.Voice = null`), so a later
+message can pause or stop it.
+
+```zig
+/// A WAV decoded and handed to `audio`, which keeps its own copy.
+fn loadSound(gpa: std.mem.Allocator, audio: *zui.Audio, bytes: []const u8) !zui.audio.Sound {
+    var pcm = try zui.media.wav.decode(gpa, bytes, .{});
+    defer pcm.deinit(gpa);
+    return audio.load(pcm);
+}
 ```
 
 `zui.media.wav` reads WAV files ([RIFF WAVE](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-),
@@ -135,6 +199,32 @@ stops.
 
 Up to 32 voices play at once and 64 sounds can be loaded. A sound at another rate than 48 kHz is resampled
 linearly. That is fine for chimes and ambience, but can be heard on music far from 48 kHz.
+
+## Following the sound server
+
+`start` returns at once; the thread connects in the background. `audio.status()` is `starting` while it connects,
+`ready` once the stream is made, and `unavailable` when there is no sound server. If the server goes away (it
+restarts, the user logs out of it) the thread connects again after `retry_ms` (5 s).
+
+An app that shows sound controls draws them from `status`: a Sound switch disabled while it's `unavailable`, with a
+line saying why. The window is drawn again only when something happens, so to have it follow a change of status at
+once (not at the next click), give `init` an `on_status`. The audio thread calls it at each change; `Ui.wake` (a
+frame, from any thread) is the usual choice. It goes in `init`'s options, beside `.name`:
+
+```zig
+var audio: zui.Audio = .init(gpa, .{
+    .name = "Chime",
+    // ... as in A first sound
+    .on_status = .{ .ctx = &ui, .call = struct {
+        fn wake(ctx: *anyopaque) void {
+            zui.Ui.wake(@ptrCast(@alignCast(ctx)));
+        }
+    }.wake },
+});
+```
+
+The `Ui` has to exist before the `Audio` (it's what `on_status` wakes), and the `Audio` is let go first, so its
+thread never wakes a `Ui` that's gone.
 
 ## Streams
 
@@ -187,6 +277,16 @@ const v = try audio.play(try audio.load(pcm), .{ .loop = true });
 var out: [960 * 2]f32 = undefined;
 audio.render(&out); // 20 ms of the mix
 ```
+
+## How it works
+
+zui speaks the sound server's protocol itself, with no libpulse: PulseAudio's
+[native protocol](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/src/pulsecore/native-common.h),
+which PipeWire (through pipewire-pulse) speaks too. It has no written spec; its source is the reference. Every sound
+is mixed into one stream at 48 kHz stereo on the audio thread, and everything that waits on the server happens
+there. The frame thread only asks for things (play, pause, stop, set a volume), each taking the mixer's lock for a
+moment. The audio thread holds that lock while it mixes, so a stream's callback must be short: a slow one makes those
+calls wait too.
 
 ## Limits
 
