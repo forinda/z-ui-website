@@ -146,7 +146,8 @@ pub const App = struct {
             error.FileNotFound => "[]",
             else => return err,
         };
-        var file = try std.json.parseFromSliceLeaky(std.json.Value, a, bytes, .{});
+        // Numbers kept as written, so a decimal a float can't hold goes back as it came.
+        var file = try std.json.parseFromSliceLeaky(std.json.Value, a, bytes, .{ .parse_numbers = false });
         if (file != .array) return error.NotAList;
         var book: std.json.ObjectMap = .empty;
         try book.put(a, "title", .{ .string = title });
@@ -326,7 +327,7 @@ test "shelf: an add keeps the fields the app doesn't read, and two adds before a
     defer tmp.cleanup();
     var buf: [256]u8 = undefined;
     const path = try std.fmt.bufPrint(&buf, ".zig-cache/tmp/{s}/books.json", .{tmp.sub_path});
-    try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = "[{\"title\": \"Beloved\", \"rating\": 5}]" });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = "[{\"title\": \"Beloved\", \"rating\": 5, \"price\": 12.3456789012345678901}]" });
 
     var ui = zui.Ui.init(testing.allocator);
     defer ui.deinit();
@@ -347,6 +348,8 @@ test "shelf: an add keeps the fields the app doesn't read, and two adds before a
     const books = parsed.value.array.items;
     try testing.expectEqual(3, books.len);
     try testing.expectEqual(5, books[0].object.get("rating").?.integer);
+    // A decimal past an f64's digits written back as it was.
+    try testing.expect(std.mem.indexOf(u8, written, "12.3456789012345678901") != null);
     try testing.expectEqualStrings("One", books[1].object.get("title").?.string);
     try testing.expectEqualStrings("Two", books[2].object.get("title").?.string);
     // A file that isn't a list is left alone.

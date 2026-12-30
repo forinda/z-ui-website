@@ -38,36 +38,53 @@ const frontmatter = (text: string) => {
 
 const MARKER = /^[ \t]*(?:\/\/|#|<!--)?[ \t]*#(end)?region\b/
 
+/** Each line of `md` outside fenced code given to `fn`, fenced lines kept as they are (CommonMark's rules: a fence
+ * opens with three or more backticks or tildes indented at most three spaces; it closes on a line of the same
+ * character, at least as many, indented at most three, nothing after but spaces; one never closed runs to the end). */
+export function outsideFences(md: string, fn: (line: string) => string): string {
+  let fence: { char: string; len: number } | null = null
+  return md
+    .split('\n')
+    .map((line) => {
+      if (fence) {
+        const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)
+        if (close && close[1]![0] === fence.char && close[1]!.length >= fence.len) fence = null
+        return line
+      }
+      const open = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+      if (open && !(open[1]![0] === '`' && line.slice(open[0].length).includes('`'))) {
+        fence = { char: open[1]![0]!, len: open[1]!.length }
+        return line
+      }
+      return fn(line)
+    })
+    .join('\n')
+}
+
+const SNIPPET = /^[ \t]*<<<[ \t]+@\/(\S+?)(?:#([\w-]+))?(?:\{[^}]*\})?(?:[ \t]+\[([^\]]+)\])?[ \t]*$/
+
 /** `<<< @/path#region` lines outside fenced code made the fenced code they name, as the site's pages show it: the
  * region's lines between `#region name` and `#endregion name` (a file whole without one), markers dropped, indentation
- * taken off; a `[title]` after the language. */
+ * taken off; a `[title]` after the language; the fence longer than any run of backticks in the code. */
 export function withSnippets(md: string, root: string): string {
-  return md
-    .split(/^((?:```|~~~)[\s\S]*?^(?:```|~~~))/m)
-    .map((part, i) =>
-      i % 2
-        ? part
-        : part.replace(
-            /^[ \t]*<<<[ \t]+@\/(\S+?)(?:#([\w-]+))?(?:\{[^}]*\})?(?:[ \t]+\[([^\]]+)\])?[ \t]*$/gm,
-            (_, path: string, name?: string, title?: string) => {
-              let lines = readFileSync(resolve(root, path), 'utf8').replace(/\n$/, '').split('\n')
-              if (name) {
-                const start = lines.findIndex((l) => new RegExp(`#region[ \\t]+${name}[ \\t]*$`).test(l))
-                const end = lines.findIndex(
-                  (l, k) => k > start && new RegExp(`#endregion[ \\t]+${name}[ \\t]*$`).test(l),
-                )
-                if (start === -1) throw new Error(`<<< @/${path}#${name}: no such region`)
-                lines = lines.slice(start + 1, end === -1 ? undefined : end)
-              }
-              lines = lines.filter((l) => !MARKER.test(l))
-              const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => /^[ \t]*/.exec(l)![0].length))
-              const code = lines.map((l) => l.slice(Number.isFinite(indent) ? indent : 0)).join('\n')
-              const lang = /\.([\w-]+)$/.exec(path)?.[1] ?? 'text'
-              return '```' + lang + (title ? ` ${title}` : '') + '\n' + code + '\n```'
-            },
-          ),
-    )
-    .join('')
+  return outsideFences(md, (line) => {
+    const m = SNIPPET.exec(line)
+    if (!m) return line
+    const [, path, name, title] = m as unknown as [string, string, string | undefined, string | undefined]
+    let lines = readFileSync(resolve(root, path), 'utf8').replace(/\n$/, '').split('\n')
+    if (name) {
+      const start = lines.findIndex((l) => new RegExp(`#region[ \\t]+${name}[ \\t]*$`).test(l))
+      const end = lines.findIndex((l, k) => k > start && new RegExp(`#endregion[ \\t]+${name}[ \\t]*$`).test(l))
+      if (start === -1) throw new Error(`<<< @/${path}#${name}: no such region`)
+      lines = lines.slice(start + 1, end === -1 ? undefined : end)
+    }
+    lines = lines.filter((l) => !MARKER.test(l))
+    const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => /^[ \t]*/.exec(l)![0].length))
+    const code = lines.map((l) => l.slice(Number.isFinite(indent) ? indent : 0)).join('\n')
+    const lang = /\.([\w-]+)$/.exec(path)?.[1] ?? 'text'
+    const ticks = '`'.repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((t) => t.length + 1)))
+    return ticks + lang + (title ? ` ${title}` : '') + '\n' + code + '\n' + ticks
+  })
 }
 
 /** Links to our pages (`](/x)`, `]: /x`) made absolute under `site`, outside fenced code. */
