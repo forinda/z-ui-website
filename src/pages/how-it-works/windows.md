@@ -1,6 +1,6 @@
 ---
 title: "Windows"
-description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts, the keyring, keeping awake, global shortcuts, the tray, notifications and the debug server, with no C runtime: what that covers and what it doesn't yet."
+description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts, the keyring, keeping awake, global shortcuts, the tray, notifications, printing and the debug server, with no C runtime: what that covers and what it doesn't yet."
 group: "Layers"
 order: 4
 ---
