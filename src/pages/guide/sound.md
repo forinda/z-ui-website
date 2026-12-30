@@ -7,71 +7,215 @@ order: 24
 
 # Sound
 
-`zui.Audio` plays sounds through the desktop's sound server: PipeWire (through pipewire-pulse) or PulseAudio, over
-PulseAudio's [native protocol](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/src/pulsecore/native-common.h)
-that both speak (it has no written spec: its source is the reference). zui writes that protocol itself, with no
-libpulse. It mixes every sound into one stream at 48 kHz stereo, on an audio thread of its own. Everything that waits
-on the server happens there: the frame thread only asks for things (play, pause, stop, set a volume), each taking
-the mixer's lock for a moment. The audio thread holds that lock while it mixes, so keep a stream's callback short
-(see [Streams](#streams)): a slow one makes those calls wait too.
+`zui.Audio` plays sounds: a chime when a timer ends, rain looping in the background, a tone the app makes as it
+plays. It goes through the desktop's sound server (PipeWire or PulseAudio, on Linux) and mixes everything the app
+plays into one stream. You bring the sounds, as WAV files; zui decodes, mixes and plays them.
 
-The focus example (`zig build focus`) uses everything on this page: rain loops while a session runs, pauses and stops
-with it, and a chime plays at the end of each part.
+This page starts with a whole program, a small WAV player, then goes through each part. The focus example
+(`zig build focus`) uses everything on the page too: rain loops while a session runs, pauses and stops with it, and a
+chime plays at the end of each part.
 
-## Starting
+## A complete player
 
-```zig
-var audio: zui.Audio = .init(gpa, .{
-    .name = "Focus", // what the desktop's volume control shows
-    .app_id = "org.example.Focus",
-    .env = .{
-        .xdg_runtime_dir = env.get("XDG_RUNTIME_DIR"),
-        .pulse_server = env.get("PULSE_SERVER"),
-        .pulse_runtime_path = env.get("PULSE_RUNTIME_PATH"),
-        .pulse_cookie = env.get("PULSE_COOKIE"),
-        .xdg_config_home = env.get("XDG_CONFIG_HOME"),
-        .home = env.get("HOME"),
-    },
-});
-audio.start(); // `audio` must not move from here on
-defer audio.deinit();
-```
-
-`start` returns at once; the thread connects in the background. `audio.status()` is `starting` while it connects,
-`ready` once the stream is made, and `unavailable` when there is no sound server. If the server goes away (it
-restarts, the user logs out of it) the thread connects again after `retry_ms` (5 s).
-
-To redraw when the status changes (so sound controls switch off and on at once, not at the next click), give it
-`on_status`. The audio thread calls it at each change; `Ui.wake` is the usual choice:
+Open… picks a WAV file in the desktop's file dialog; Play and Pause, Stop, Loop and Volume act on it. It's the hello
+app's shape ([Getting started](/guide/getting-started)): one `src/main.zig`, the `build.zig` Getting started makes,
+nothing else.
 
 ```zig
-.on_status = .{ .ctx = &ui, .call = struct {
-    fn wake(ctx: *anyopaque) void {
-        zui.Ui.wake(@ptrCast(@alignCast(ctx)));
+//! A WAV player: Open… picks a file, Play and Pause, Stop, Loop, Volume.
+const std = @import("std");
+const zui = @import("zui");
+
+pub const App = struct {
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    audio: *zui.Audio,
+    /// The file loaded, if any: its sound in the mixer, its name and length for the screen.
+    sound: ?zui.audio.Sound = null,
+    name_buf: [256]u8 = undefined,
+    name: []const u8 = "",
+    seconds: u64 = 0,
+    /// What's playing now (one voice at a time here).
+    voice: ?zui.audio.Voice = null,
+    paused: bool = false,
+    loop: bool = false,
+    volume: f32 = 0.8,
+    /// The open dialog's id while it's up; its answer comes in a later frame's `f.chosen`.
+    dialog: ?u32 = null,
+    problem: []const u8 = "",
+
+    pub const Msg = enum { open, play, stop, volume };
+
+    pub fn update(app: *App, f: *zui.Ui.Frame, msg: Msg) !void {
+        switch (msg) {
+            .open => app.dialog = f.chooseFile(.open, .{
+                .title = "Open a sound",
+                .filters = &.{.{ .name = "WAV sound", .globs = &.{"*.wav"}, .mimes = &.{"audio/wav"} }},
+            }) catch |err| blk: {
+                app.problem = if (err == error.NoPortal) "No file dialog on this desktop." else "The file dialog didn't open.";
+                break :blk null;
+            },
+            .play => app.playOrPause(),
+            .stop => app.stop(),
+            .volume => if (app.voice) |v| app.audio.setVolume(v, app.volume),
+        }
     }
-}.wake },
+
+    fn playOrPause(app: *App) void {
+        if (app.voice) |v| if (app.audio.playing(v)) {
+            app.paused = !app.paused;
+            return app.audio.pause(v, app.paused);
+        };
+        const s = app.sound orelse return;
+        app.voice = app.audio.play(s, .{ .loop = app.loop, .volume = app.volume }) catch {
+            app.problem = "No sound server: nothing can play.";
+            return;
+        };
+        app.paused = false;
+    }
+
+    fn stop(app: *App) void {
+        if (app.voice) |v| app.audio.stop(v);
+        app.voice = null;
+        app.paused = false;
+    }
+
+    /// Reads, decodes and loads the file the dialog gave, in place of the last one.
+    fn load(app: *App, path: []const u8) void {
+        app.problem = "";
+        const z = app.gpa.dupeSentinel(u8, path, 0) catch return;
+        defer app.gpa.free(z);
+        const bytes = (zui.Assets.readWhole(app.gpa, app.io, z, 64 << 20) catch null) orelse {
+            app.problem = "That file can't be read.";
+            return;
+        };
+        defer app.gpa.free(bytes);
+        var pcm = zui.media.wav.decode(app.gpa, bytes, .{}) catch {
+            app.problem = "That isn't a WAV file zui can play.";
+            return;
+        };
+        defer pcm.deinit(app.gpa); // the mixer keeps its own copy
+        const sound = app.audio.load(pcm) catch {
+            app.problem = "No room for another sound.";
+            return;
+        };
+        app.stop();
+        if (app.sound) |old| app.audio.unload(old);
+        app.sound = sound;
+        app.seconds = pcm.durationMs() / 1000;
+        const base = std.fs.path.basename(path);
+        const n = @min(base.len, app.name_buf.len);
+        @memcpy(app.name_buf[0..n], base[0..n]);
+        app.name = app.name_buf[0..n];
+    }
+
+    fn screen(app: *const App, ui: *Ui) void {
+        const quiet = app.audio.status() == .unavailable;
+        const playing = if (app.voice) |v| app.audio.playing(v) and !app.paused else false;
+        const title = if (app.sound == null) "No sound open" else ui.fmt("{s} ({d}:{d:0>2})", .{ app.name, app.seconds / 60, app.seconds % 60 });
+        _ = ui.root().set(.padding, .all(.xl)).set(.gap, .lg).mount(.{
+            ui.label(title).set(.role, .heading),
+            ui.row().set(.gap, .sm).mount(.{
+                ui.button("Open…").on(.click, .open),
+                ui.button(if (playing) "Pause" else "Play").set(.kind, .primary).set(.disabled, app.sound == null or quiet).on(.click, .play),
+                ui.button("Stop").set(.disabled, app.voice == null).on(.click, .stop),
+            }),
+            ui.switch_("Loop", .loop), // read at the next Play
+            ui.slider("Volume", .volume).set(.min, 0).set(.max, 1).on(.change, .volume),
+            ui.label(if (quiet) "No sound server: sound is off." else app.problem).set(.role, .caption),
+        });
+    }
+
+    pub fn build(app: *App, f: *zui.Ui.Frame) !void {
+        f.title = "Player";
+        // The dialog answered: the file chosen, or nothing (cancelled).
+        for (f.chosen) |c| if (app.dialog != null and c.id == app.dialog.?) {
+            app.dialog = null;
+            if (c.result == .chosen and c.paths.len > 0) app.load(c.paths[0]);
+        };
+        // A sound that ended by itself (not looping): back to Play.
+        if (app.voice) |v| if (!app.audio.playing(v)) {
+            app.voice = null;
+        };
+        try zui.builder.render(f, app, screen);
+        // While a sound plays, look again soon, so the button turns back to Play when it ends.
+        if (app.voice != null) f.redrawIn(250);
+    }
+};
+
+const Ui = zui.builder.Ui(App);
+
+pub fn main(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const env = init.environ_map;
+
+    var ui = zui.Ui.init(gpa);
+    defer ui.deinit();
+    try ui.connectDesktop(env); // the file dialog is the desktop's
+
+    var audio: zui.Audio = .init(gpa, .{
+        .name = "Player", // what the desktop's volume control shows
+        .app_id = "org.example.Player",
+        .env = .{ // where the sound server is: these variables say
+            .xdg_runtime_dir = env.get("XDG_RUNTIME_DIR"),
+            .pulse_server = env.get("PULSE_SERVER"),
+            .pulse_runtime_path = env.get("PULSE_RUNTIME_PATH"),
+            .pulse_cookie = env.get("PULSE_COOKIE"),
+            .xdg_config_home = env.get("XDG_CONFIG_HOME"),
+            .home = env.get("HOME"),
+        },
+        // The window follows the sound server coming and going (the Play button's state).
+        .on_status = .{ .ctx = &ui, .call = struct {
+            fn wake(ctx: *anyopaque) void {
+                zui.Ui.wake(@ptrCast(@alignCast(ctx)));
+            }
+        }.wake },
+    });
+    audio.start(); // connects on a thread of its own; `audio` stays here from now on
+    defer audio.deinit(); // before `ui` goes
+
+    var window = try zui.Window.openFromEnv(gpa, env, "Player", null);
+    defer window.close();
+    var app: App = .{ .gpa = gpa, .io = init.io, .audio = &audio };
+    try ui.run(init.io, &window, &app, App.build);
+}
 ```
 
-Make the `Ui` first, and stop the `Audio` (`deinit`) before the `Ui` goes.
+What each part does:
+
+- **`main` makes three things, in order.**
+  - The `Ui`, with `connectDesktop`: the file dialog is the desktop's.
+  - The `Audio`, the connection to the sound server. `start` returns at once and connects on a thread of its own,
+    so the window opens without waiting. That thread keeps a pointer to `audio`, so it stays a local of `main`
+    (never moved or copied once started), and the app holds a pointer to it. `on_status` wakes the window when the
+    server comes or goes, so the buttons follow at once.
+  - The window, then `run`. The `defer`s let go of the `Audio` before the `Ui`.
+- **Open…** sends `.open`; `update` asks for the dialog (`f.chooseFile`) and keeps its id. The answer comes in a later
+  frame's `f.chosen`, which `build` looks for by that id. The dialog stays up as long as the user likes while frames
+  go on.
+- **`load`** reads the file (`zui.Assets.readWhole`: a regular file whole, up to 64 MiB, null when it can't be read),
+  decodes it (`zui.media.wav.decode`, which checks the bytes: another app's file is untrusted) and hands the samples
+  to the mixer (`audio.load`, which keeps its own copy, so the decoded `pcm` goes at once). It gives a `Sound`, a
+  handle the app keeps. A new file stops what played and `unload`s the old sound.
+- **Play** starts a `Voice` (one playing of the sound) with the Loop and Volume set now; pressed again while it
+  plays, it pauses or goes on. **Stop** ends the voice. **Volume** moves the voice playing (`setVolume`); Loop is read
+  at the next Play.
+- **A sound ending by itself:** `audio.playing(v)` turns false, and `build` forgets the voice, so the button says
+  Play again. Nothing tells the frame loop the moment it ends, so while a voice plays the frame asks to be drawn again
+  in 250 ms (`redrawIn`).
+- **No sound server** (a container, a minimal session): `status` is `unavailable` and `play` returns
+  `error.NoAudio`. Play is disabled and a caption says why; the rest of the app works.
+
+To build a sound into the app instead of opening one, see [Where sounds come from](#where-sounds-come-from).
 
 ## Where sounds come from
 
 zui doesn't come with sounds, and nothing in std plays them: the app brings its own files. There are two ways in.
 
-**Built into the app.** Put the WAV files in a folder beside `build.zig`, say `sounds/`:
-
-```text
-my-app/
-├── build.zig
-├── sounds/
-│   ├── chime.wav
-│   └── rain.wav
-└── src/main.zig
-```
-
-Turn the folder into a module with `assetSet`, the same call that builds in pictures
-([Images, files and assets](/guide/images-files-and-assets#the-apps-own-pictures)), and give it to the app under a name
-of your choosing:
+**Built into the app.** Put the WAV files in a folder beside `build.zig`, say `sounds/`, and turn the folder into a
+module with `assetSet`, the same call that builds in pictures
+([Images, files and assets](/guide/images-files-and-assets#the-apps-own-pictures)). `addImport` gives it to the app
+under a name of your choosing:
 
 ```zig
 // build.zig, after the executable (Getting started's)
@@ -85,8 +229,8 @@ exe.root_module.addImport("sounds", sounds);
 `kind` (`.wav`) and its `bytes`, the file built into the binary. Every file is checked when the app builds: one
 zui can't read fails the build and names it. A new file in the folder is picked up by the next build.
 
-**Read at run time.** A sound the user picks, or one next to the app, is a file like any other: read its bytes, then
-decode them the same way.
+**Read at run time**, as the player does: a sound the user picks, or one next to the app, is a file like any other.
+Read its bytes, then decode them the same way.
 
 ```zig
 const bytes = (try zui.Assets.readWhole(gpa, io, "/usr/share/my-app/bell.wav", 16 << 20)) orelse
@@ -95,21 +239,34 @@ defer gpa.free(bytes);
 var pcm = try zui.media.wav.decode(gpa, bytes, .{});
 ```
 
-`readWhole` reads a regular file whole (at most the limit given; it never waits on a pipe) and returns null when it
+`io` is `main`'s `init.io`. `readWhole` reads a regular file whole (at most the limit given; it never waits on a pipe) and returns null when it
 can't be read. Its bytes are untrusted: `wav.decode` checks them and returns an error for a file that isn't a WAV it
 can read.
 
-## Sounds
+## Playing and controlling
 
-A sound is loaded once and played as often as needed, whichever way its bytes came:
+A sound is loaded once and played as often as needed, whichever way its bytes came. Each sound is loaded the same
+way, here a chime and a rain loop built in from a `sounds/` folder holding `chime.wav` and `rain.wav`
+([Where sounds come from](#where-sounds-come-from)):
 
 ```zig
-var pcm = try zui.media.wav.decode(gpa, @import("sounds").chime.bytes, .{});
-defer pcm.deinit(gpa); // `load` copies it
-const chime = try audio.load(pcm);
+const chime = try loadSound(gpa, &audio, @import("sounds").chime.bytes);
+const rain = try loadSound(gpa, &audio, @import("sounds").rain.bytes);
 
 _ = try audio.play(chime, .{}); // once
-const rain_voice = try audio.play(rain, .{ .loop = true, .volume = 0.6 });
+app.rain_voice = try audio.play(rain, .{ .loop = true, .volume = 0.6 }); // kept, to pause or stop it later
+```
+
+A `Voice` worth keeping goes in the app's state (a field of `App`, `rain_voice: ?zui.audio.Voice = null`), so a later
+message can pause or stop it.
+
+```zig
+/// A WAV decoded and handed to `audio`, which keeps its own copy.
+fn loadSound(gpa: std.mem.Allocator, audio: *zui.Audio, bytes: []const u8) !zui.audio.Sound {
+    var pcm = try zui.media.wav.decode(gpa, bytes, .{});
+    defer pcm.deinit(gpa);
+    return audio.load(pcm);
+}
 ```
 
 `zui.media.wav` reads WAV files ([RIFF WAVE](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-),
@@ -135,6 +292,32 @@ stops.
 
 Up to 32 voices play at once and 64 sounds can be loaded. A sound at another rate than 48 kHz is resampled
 linearly. That is fine for chimes and ambience, but can be heard on music far from 48 kHz.
+
+## Following the sound server
+
+`start` returns at once; the thread connects in the background. `audio.status()` is `starting` while it connects,
+`ready` once the stream is made, and `unavailable` when there is no sound server. If the server goes away (it
+restarts, the user logs out of it) the thread connects again after `retry_ms` (5 s).
+
+An app that shows sound controls draws them from `status`: a Sound switch disabled while it's `unavailable`, with a
+line saying why. The window is drawn again only when something happens, so to have it follow a change of status at
+once (not at the next click), give `init` an `on_status`. The audio thread calls it at each change; `Ui.wake` (a
+frame, from any thread) is the usual choice. It goes in `init`'s options, beside `.name`:
+
+```zig
+var audio: zui.Audio = .init(gpa, .{
+    .name = "Chime",
+    // ... as in the player
+    .on_status = .{ .ctx = &ui, .call = struct {
+        fn wake(ctx: *anyopaque) void {
+            zui.Ui.wake(@ptrCast(@alignCast(ctx)));
+        }
+    }.wake },
+});
+```
+
+The `Ui` has to exist before the `Audio` (it's what `on_status` wakes), and the `Audio` is let go first, so its
+thread never wakes a `Ui` that's gone.
 
 ## Streams
 
@@ -187,6 +370,16 @@ const v = try audio.play(try audio.load(pcm), .{ .loop = true });
 var out: [960 * 2]f32 = undefined;
 audio.render(&out); // 20 ms of the mix
 ```
+
+## How it works
+
+zui speaks the sound server's protocol itself, with no libpulse: PulseAudio's
+[native protocol](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/src/pulsecore/native-common.h),
+which PipeWire (through pipewire-pulse) speaks too. It has no written spec; its source is the reference. Every sound
+is mixed into one stream at 48 kHz stereo on the audio thread, and everything that waits on the server happens
+there. The frame thread only asks for things (play, pause, stop, set a volume), each taking the mixer's lock for a
+moment. The audio thread holds that lock while it mixes, so a stream's callback must be short: a slow one makes those
+calls wait too.
 
 ## Limits
 
