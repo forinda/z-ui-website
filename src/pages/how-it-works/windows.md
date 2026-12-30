@@ -1,6 +1,6 @@
 ---
 title: "Windows"
-description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts, the keyring, keeping awake, global shortcuts, the tray, notifications and the debug server, with no C runtime: what that covers and what it doesn't yet."
+description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts, the keyring, keeping awake, global shortcuts, the tray, notifications, printing and the debug server, with no C runtime: what that covers and what it doesn't yet."
 group: "Layers"
 order: 4
 ---
@@ -219,6 +219,15 @@ and its action fired. A click on the icon is an `activate` event. When Explorer 
 a click reports the one it was on. An app with no tray icon still notifies: the program's icon comes for the balloon
 and goes with it. `f.withdraw` takes away the balloon showing.
 
+## Printing
+
+`f.print` shows Windows' print dialog (`PrintDlgExW`), owned by the window, on a thread of its own. When the user
+prints, zui keeps the printer and its settings (the dialog's DEVMODE) under the dialog's id, which is the setup's
+token, and reads the page from the printer itself: its physical size, its orientation, and as margins what it can't
+reach. `f.printPages` with that token reads zui's PDF back page by page, draws each one at the printer's resolution
+(up to 300 dpi) in bands of 256 rows, and puts them on the printer with `StretchDIBits` between `StartPage` and
+`EndPage`. A null token, or one zui no longer keeps (it keeps the last 8), shows the dialog first.
+
 ## The local time zone
 
 The zone comes from the registry (`GetDynamicTimeZoneInformation`), named by its IANA name through CLDR's table
@@ -241,5 +250,7 @@ offsets (`+01`), as tz writes zones with no name of their own.
 - **Scrolls and middle clicks** on the tray icon: the notification area sends none.
 - **Public-only requests** (`.public_only`): refused on Windows, as the connection's address can't be read there yet
   ([#1065](https://github.com/forinda/z-ui/issues/1065)).
+- **Printing text as text:** pages reach the printer as images, page ranges aren't offered, and a last setup doesn't
+  reopen the dialog on its printer.
 - **Frames synced to the refresh** (`DwmFlush` or a swap chain).
 - **Fonts the registry names outside the two folders.**
