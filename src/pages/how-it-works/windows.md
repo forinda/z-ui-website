@@ -248,7 +248,8 @@ Each node of the frame's semantic tree is an element under the window's own, wit
   and paragraph, its caret and selection, finding text, so Narrator reads a field as you move through it;
 - **Selection** for lists, tab strips, radio groups, trees and grids, naming the item chosen, and **SelectionItem**
   for their rows, tabs, radios, tree items and a calendar's days: Narrator says "selected", and selecting one is a
-  click on it ([#1080](https://github.com/forinda/z-ui/issues/1080)).
+  click on it ([#1080](https://github.com/forinda/z-ui/issues/1080)). A grid's items are a calendar's days: a
+  table's rows aren't selection items, so its selection isn't told.
 
 What a screen reader does is done as the app's own input in the next frame, as on Linux: Invoke and Toggle are a
 click at the element's middle (refused when something else lies on top there, a dialog over it), SetFocus moves the
@@ -261,7 +262,7 @@ All of it runs on the frame's thread: UI Automation's calls reach the provider t
 (or its place under the nearest node with one), so it stays the same element from frame to frame; once its node isn't
 built it answers that it's gone.
 
-Text ranges count in UTF-16 units, as UI Automation does: an emoji is one character, two units. A line is a
+Text ranges count in UTF-16 units, as UI Automation does: 😀 is one character, two units. A line is a
 paragraph: the tree has no layout, so a wrapped line isn't one, and a range's rectangle is its field's box.
 
 A test on Windows plays a screen reader: a UI Automation client on another thread finds the window's button, reads
@@ -284,7 +285,7 @@ offsets (`+01`), as tz writes zones with no name of their own.
 - **A mouse hook for menus:** a press on the desktop that takes no focus leaves a menu open.
 - **Snap's tiled state** isn't read, so zui's rounded corners stay on a snapped window.
 - **Changing text from a screen reader:** a field's text, caret and selection are read, not set; wrapped lines aren't
-  lines to it, and a range's rectangle is the field's box. No ExpandCollapse or Grid patterns.
+  lines to it, and a range's rectangle is the field's box. No ExpandCollapse or Grid patterns, and a table's rows aren't selection items.
 - **Notifications with buttons** (toasts, which need the app registered with Windows): balloons only, no buttons.
   A withdrawn balloon still queued shows.
 - **Scrolls and middle clicks** on the tray icon: the notification area sends none.

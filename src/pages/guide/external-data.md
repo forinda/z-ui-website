@@ -119,7 +119,8 @@ What changes from the JSON file:
   the next page as the view nears the end.
 - **Filter and sort in the query.** A search box or a sort order goes into the SQL (`WHERE title LIKE ?1`, `ORDER BY
   added, id`, still bound parameters), and the page is read again from its start; the keyset is then the sort key
-  and the id after it. Filtering the page already loaded only filters what's shown: rows the page never held are
+  and the id after it. A new query changes no version, so it's sent with `seen` at 0, which no version is: the read
+  then never takes it for the page already shown. Filtering the page already loaded only filters what's shown: rows the page never held are
   missed. When the whole set is loaded, as the JSON file is, filter and sort it in memory with a `zui.Derived`
   ([State and Derived](/guide/app-state#state-and-derived)), worked out again only when the rows or the query
   change.
