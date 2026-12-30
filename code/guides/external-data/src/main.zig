@@ -135,7 +135,8 @@ pub const App = struct {
     /// changed it), every field kept, even those the app doesn't read.
     /// Written whole to a file beside the real one, then renamed over it: a
     /// reader never sees half a file. A file that's there but can't be read
-    /// or isn't a list is left alone.
+    /// or isn't a list, or that would grow past what a read takes, is left
+    /// alone.
     fn add(app: *App, title: []const u8) !void {
         var arena: std.heap.ArenaAllocator = .init(app.gpa);
         defer arena.deinit();
@@ -153,6 +154,8 @@ pub const App = struct {
         try book.put(a, "title", .{ .string = title });
         try file.array.append(.{ .object = book });
         const json = try std.json.Stringify.valueAlloc(a, file, .{ .whitespace = .indent_2 });
+        // One no read would take back isn't written: the file stays as it was.
+        if (json.len >= max_bytes) return error.TooLarge;
         const tmp = try std.fmt.allocPrint(a, "{s}.tmp", .{app.path});
         try dir.writeFile(app.io, .{ .sub_path = tmp, .data = json });
         try std.Io.Dir.rename(dir, tmp, dir, app.path, app.io);
@@ -355,5 +358,16 @@ test "shelf: an add keeps the fields the app doesn't read, and two adds before a
     // A file that isn't a list is left alone.
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = "{}" });
     try testing.expectError(error.NotAList, app.add("Three"));
+    // One that would grow past what a read takes isn't written: the file stays as it was.
+    const near = try testing.allocator.alloc(u8, max_bytes - 16);
+    defer testing.allocator.free(near);
+    @memset(near, 'a');
+    const big = try std.fmt.allocPrint(testing.allocator, "[\"{s}\"]", .{near});
+    defer testing.allocator.free(big);
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = big });
+    try testing.expectError(error.TooLarge, app.add("Four"));
+    const kept = try tmp.dir.readFileAlloc(testing.io, "books.json", testing.allocator, .limited(max_bytes));
+    defer testing.allocator.free(kept);
+    try testing.expectEqualStrings(big, kept);
 }
 // #endregion test
