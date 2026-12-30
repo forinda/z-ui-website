@@ -247,6 +247,8 @@ them in [custom widgets](/guide/custom-widgets) and in the parts of the examples
 - **Long work goes off the screen's thread.** A slow file or network call in `update` freezes the window, as a slow
   handler freezes a tab. Use [`f.fetch`](/guide/network) or a [`zui.Task`](/guide/app-state), and update the data
   when the answer comes.
+- **Where's my store and my data-fetching hook?** The store is your `App`; the hook is a `Task` and a look at the
+  source each frame: [External data](/guide/external-data) shows it for a JSON file and a database.
 
 Next: [Building screens](/guide/building-screens) covers every part of the builder; the
 [examples](/guide/examples) show these ideas in whole apps.
