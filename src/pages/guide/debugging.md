@@ -138,7 +138,7 @@ it is written.
 |---|---|
 | 0 | done |
 | 1 | the app refused (its message on stderr), or answered something that doesn't read |
-| 2 | the command line was wrong, or there's no `XDG_RUNTIME_DIR` to find apps in |
+| 2 | the command line was wrong, or there's no `XDG_RUNTIME_DIR` (on Windows `LOCALAPPDATA`) to find apps in |
 | 3 | no app running, several and none named, or the app not answering or gone |
 | 4 | a target not in the tree, or not the only one |
 
@@ -149,7 +149,8 @@ The same server is there for AI tools as MCP: `zui-mcp` with no argument finds t
 
 ## Limits
 
-- Linux only, and only your own apps: the socket is in your runtime directory, mode 0600.
+- Linux and Windows, and only your own apps: the socket is in your runtime directory, mode 0600 (on Windows in
+  `%LOCALAPPDATA%\zui`, a folder only you can open).
 - An app running in another pid namespace (a sandbox) is listed while its socket still answers, but its pid there
   may not be the one you see.
 - No breakpoints or memory: the server shows what the app draws, logs and hears, and the values it registers, nothing

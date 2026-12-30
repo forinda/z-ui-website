@@ -45,7 +45,8 @@ own; an app that wants one passes it in the child's `environ`.
 
 ## Finding running apps
 
-The server started for `ZUI_DEBUG` listens at `$XDG_RUNTIME_DIR/zui/<app id>-<pid>.sock`, the way
+The server started for `ZUI_DEBUG` listens at `$XDG_RUNTIME_DIR/zui/<app id>-<pid>.sock` (on Windows
+`%LOCALAPPDATA%\zui\<app id>-<pid>.sock`, [Windows](/how-it-works/windows#the-debug-server)), the way
 [`adb devices`](https://developer.android.com/tools/adb) finds phones: a tool lists that directory to find every app
 running. The app id is `Ui.app_id` (set by `singleInstance`), cleaned to letters, digits, `.`, `_` and `-`, else the
 program's name.
@@ -272,7 +273,7 @@ window's input, like the user's own, and is heard.
 - Requests are input like any other: an injected click is indistinguishable from a real mouse.
 - `screenshot` and `wait_idle` work with the window hidden: the frame is built off screen.
 - Bad requests get JSON-RPC errors. Line size, buffered data and clients are all capped, so a misbehaving client
-  can't stall the app. Linux only for now.
+  can't stall the app. Linux and Windows.
 
 ## For agents: MCP
 
@@ -291,7 +292,8 @@ zig build                       # in z-ui: builds zig-out/bin/zui-mcp
 ZUI_DEBUG=1 zig build run       # in the app
 ```
 
-With no argument, zui-mcp talks to the one app running with a socket in `$XDG_RUNTIME_DIR/zui`. Claude Code:
+With no argument, zui-mcp talks to the one app running with a socket in `$XDG_RUNTIME_DIR/zui` (on Windows
+`%LOCALAPPDATA%\zui`). Claude Code:
 
 ```sh
 claude mcp add my-app -- /path/to/z-ui/zig-out/bin/zui-mcp
@@ -304,6 +306,6 @@ Or any client's JSON config:
 ```
 
 A socket given as the argument, or in `$ZUI_DEBUG_SOCKET`, names the app instead. With neither, and no app or several
-running, zui-mcp exits with what it found: 2 when there's no `XDG_RUNTIME_DIR` to look in, 3 for none or several
+running, zui-mcp exits with what it found: 2 when there's no `XDG_RUNTIME_DIR` (on Windows `LOCALAPPDATA`) to look in, 3 for none or several
 (those listed, and how many in all). Each call opens its own connection, so the adapter outlives the app's restarts.
 A call waits at most 30 s for its reply.
