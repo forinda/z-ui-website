@@ -109,7 +109,7 @@ Each hop, redirects too, has its host looked up before connecting; an address th
 ends the request `error.RefusedAddress`, never tried again. IPv4's special-purpose blocks are refused (loopback,
 private, link-local, shared CGNAT, documentation, benchmarking, multicast, reserved), and IPv6 counts only global
 unicast (2000::/3) less Teredo and the documentation ranges; forms that carry an IPv4 address (mapped, NAT64, 6to4)
-are judged by it. The connection is checked again once made, by the address the system connected it to, before a byte
+are judged by it. Elsewhere than on Windows (below), the connection is checked again once made, by the address the system connected it to, before a byte
 of the request goes, so a name that answers otherwise the second time (DNS rebinding) gains nothing; such a server
 over HTTPS still sees the TLS handshake's first message, never a request, header or credential. Over HTTPS the
 handshake comes before that check, so a rebound name whose server has no certificate for the host ends as

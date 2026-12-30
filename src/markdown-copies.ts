@@ -1,9 +1,10 @@
 // Every page published as markdown beside its HTML, as llmstxt.org proposes: a tool reads one page, not all of
 // llms-full.txt. At build, after the theme wrote llms.txt: `<page>.md` for each src/pages/**/*.md (its title and
-// description as a heading and a line, then its body as written, links made absolute under the base), llms.txt's links
+// description as a heading and a line, then its body as written, its `<<< @/file#region` snippets filled in as fenced
+// code, links made absolute under the base), llms.txt's links
 // pointed at those copies, and pages.json listing every page for the MCP server (z-ui #778).
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { withVersion } from './zui-version.ts'
 
@@ -33,6 +34,40 @@ const frontmatter = (text: string) => {
     if (kv) out[kv[1]!] = kv[2]!.replace(/^"(.*)"$/, '$1').replaceAll('\\"', '"')
   }
   return out
+}
+
+const MARKER = /^[ \t]*(?:\/\/|#|<!--)?[ \t]*#(end)?region\b/
+
+/** `<<< @/path#region` lines outside fenced code made the fenced code they name, as the site's pages show it: the
+ * region's lines between `#region name` and `#endregion name` (a file whole without one), markers dropped, indentation
+ * taken off; a `[title]` after the language. */
+export function withSnippets(md: string, root: string): string {
+  return md
+    .split(/^((?:```|~~~)[\s\S]*?^(?:```|~~~))/m)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part.replace(
+            /^[ \t]*<<<[ \t]+@\/(\S+?)(?:#([\w-]+))?(?:\{[^}]*\})?(?:[ \t]+\[([^\]]+)\])?[ \t]*$/gm,
+            (_, path: string, name?: string, title?: string) => {
+              let lines = readFileSync(resolve(root, path), 'utf8').replace(/\n$/, '').split('\n')
+              if (name) {
+                const start = lines.findIndex((l) => new RegExp(`#region[ \\t]+${name}[ \\t]*$`).test(l))
+                const end = lines.findIndex(
+                  (l, k) => k > start && new RegExp(`#endregion[ \\t]+${name}[ \\t]*$`).test(l),
+                )
+                if (start === -1) throw new Error(`<<< @/${path}#${name}: no such region`)
+                lines = lines.slice(start + 1, end === -1 ? undefined : end)
+              }
+              lines = lines.filter((l) => !MARKER.test(l))
+              const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => /^[ \t]*/.exec(l)![0].length))
+              const code = lines.map((l) => l.slice(Number.isFinite(indent) ? indent : 0)).join('\n')
+              const lang = /\.([\w-]+)$/.exec(path)?.[1] ?? 'text'
+              return '```' + lang + (title ? ` ${title}` : '') + '\n' + code + '\n```'
+            },
+          ),
+    )
+    .join('')
 }
 
 /** Links to our pages (`](/x)`, `]: /x`) made absolute under `site`, outside fenced code. */
@@ -71,7 +106,7 @@ export function markdownCopies(pages: string, site: string): Plugin {
           const fm = frontmatter(text)
           const target = join(out, name)
           mkdirSync(dirname(target), { recursive: true })
-          writeFileSync(target, copyOf(text, site))
+          writeFileSync(target, copyOf(withSnippets(text, builder.config.root), site))
           const path = '/' + name.replace(/\.md$/, '').replace(/(^|\/)index$/, '')
           const markdown = `${site}/${name}`
           byUrl.set(site + path.replace(/\/$/, ''), markdown)

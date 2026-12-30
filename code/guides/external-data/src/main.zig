@@ -2,8 +2,8 @@
 //! External data guide (https://zui.forinda.org/guide/external-data)
 //! walks through it: the file read off the frame thread (`zui.Task`),
 //! looked at again every half second and read again when it changed
-//! (its size and mtime, `zui.Assets.fileStamp`), and an edit written
-//! back whole, atomically.
+//! (its size and mtime, `zui.Assets.fileStamp`), and an edit made to
+//! the file as it is then, written back whole, atomically.
 //!
 //! `zig build run -- books.json` runs it on that file.
 
@@ -68,7 +68,11 @@ pub const App = struct {
     read: zui.Task(Shelf),
     /// The file as last read, and when to look at it next.
     stamp: ?zui.Assets.Stamp = null,
+    looked: bool = false,
     next_look_ms: i64 = 0,
+    /// Why the last read failed, until one works: read again at each look
+    /// meanwhile (a file missing, or not readable, for now).
+    read_error: ?anyerror = null,
     /// Why the last write failed, until one works.
     write_error: ?anyerror = null,
     /// The read as this frame saw it, for the screen.
@@ -102,37 +106,53 @@ pub const App = struct {
             if (app.shelf) |*old| old.deinit();
             app.shelf = s;
             app.selected = @min(app.selected, s.books.len -| 1);
+            app.read_error = null;
         }
-        const running = app.read.state.peek().status == .running;
+        const was = app.read.state.peek();
+        if (was.status == .failed) app.read_error = was.err;
+        const running = was.status == .running;
         if (f.time_ms >= app.next_look_ms) {
             app.next_look_ms = f.time_ms + look_ms;
             var buf: [std.fs.max_path_bytes]u8 = undefined;
             const path = std.fmt.bufPrintSentinel(&buf, "{s}", .{app.path}, 0) catch return;
             const stamp = zui.Assets.fileStamp(app.io, path);
-            if (!std.meta.eql(stamp, app.stamp) and !running) {
+            const due = !app.looked or app.read_error != null or !std.meta.eql(stamp, app.stamp);
+            if (due and !running) {
+                app.looked = true;
                 app.stamp = stamp;
                 app.read.start(f, Source{ .gpa = app.gpa, .io = app.io, .path = app.path }, readShelf) catch {};
             }
         }
         // Read in the frame, after any start: a read finishing builds it again.
         app.reading = app.read.get(f);
-        f.redrawIn(@intCast(@max(0, app.next_look_ms - f.time_ms)));
+        if (app.reading.status != .running) f.redrawIn(@intCast(@max(0, app.next_look_ms - f.time_ms)));
     }
     // #endregion watch
 
     // #region write
-    /// The shelf with one more book, written whole to a file beside the
-    /// real one, then renamed over it: a reader never sees half a file.
+    /// One more book added to the file as it is now, not as the screen last
+    /// showed it (another program, or an add not yet read back, may have
+    /// changed it), every field kept, even those the app doesn't read.
+    /// Written whole to a file beside the real one, then renamed over it: a
+    /// reader never sees half a file. A file that's there but can't be read
+    /// or isn't a list is left alone.
     fn add(app: *App, title: []const u8) !void {
-        var list: std.ArrayList(Book) = .empty;
-        defer list.deinit(app.gpa);
-        try list.appendSlice(app.gpa, app.books());
-        try list.append(app.gpa, .{ .title = title });
-        const json = try std.json.Stringify.valueAlloc(app.gpa, list.items, .{ .whitespace = .indent_2 });
-        defer app.gpa.free(json);
-        const tmp = try std.fmt.allocPrint(app.gpa, "{s}.tmp", .{app.path});
-        defer app.gpa.free(tmp);
+        var arena: std.heap.ArenaAllocator = .init(app.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
         const dir = std.Io.Dir.cwd();
+        // ponytail: read on the frame thread, as small as the write.
+        const bytes = dir.readFileAlloc(app.io, app.path, a, .limited(max_bytes)) catch |err| switch (err) {
+            error.FileNotFound => "[]",
+            else => return err,
+        };
+        var file = try std.json.parseFromSliceLeaky(std.json.Value, a, bytes, .{});
+        if (file != .array) return error.NotAList;
+        var book: std.json.ObjectMap = .empty;
+        try book.put(a, "title", .{ .string = title });
+        try file.array.append(.{ .object = book });
+        const json = try std.json.Stringify.valueAlloc(a, file, .{ .whitespace = .indent_2 });
+        const tmp = try std.fmt.allocPrint(a, "{s}.tmp", .{app.path});
         try dir.writeFile(app.io, .{ .sub_path = tmp, .data = json });
         try std.Io.Dir.rename(dir, tmp, dir, app.path, app.io);
         // The next look sees the new file and reads it back.
@@ -164,10 +184,10 @@ pub const App = struct {
     /// What the line under the title says: the read, the last failure.
     fn status(app: *const App, ui: *Ui) []const u8 {
         if (app.write_error) |err| return ui.fmt("Couldn't save: {t}", .{err});
+        if (app.read_error) |err| return ui.fmt("Couldn't read {s}: {t}", .{ app.path, err });
         const now = app.reading;
         const n = app.books().len;
         return switch (now.status) {
-            .failed => ui.fmt("Couldn't read {s}: {t}", .{ app.path, now.err.? }),
             .running => if (app.shelf == null) "Reading…" else ui.fmt("{d} {s}", .{ n, if (n == 1) "book" else "books" }),
             else => ui.fmt("{d} {s}", .{ n, if (n == 1) "book" else "books" }),
         };
@@ -274,5 +294,63 @@ test "shelf: a file that isn't a list of books says so, and the last good shelf 
     const find: zui.testing.Finder = .of(&ui);
     _ = try find.one(.{ .label_contains = "Couldn't read" });
     _ = try find.one(.{ .role = .list_item, .label = "Beloved" });
+}
+test "shelf: a file missing at the start says so, and is read once it's there" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [256]u8 = undefined;
+    const path = try std.fmt.bufPrint(&buf, ".zig-cache/tmp/{s}/books.json", .{tmp.sub_path});
+
+    var ui = zui.Ui.init(testing.allocator);
+    defer ui.deinit();
+    var sans: zui.fonts.Sans = undefined;
+    try sans.init(&ui);
+    var app: App = .init(&ui, testing.allocator, testing.io, path);
+    defer app.deinit();
+    var w: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
+    defer w.close();
+    try ui.run(testing.io, &w, &app, App.build);
+    _ = try zui.testing.Finder.of(&ui).one(.{ .label_contains = "FileNotFound" });
+
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = "[{\"title\": \"Beloved\"}]" });
+    var w2: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
+    defer w2.close();
+    w2.advance(App.look_ms + 100);
+    try ui.run(testing.io, &w2, &app, App.build);
+    _ = try zui.testing.Finder.of(&ui).one(.{ .role = .list_item, .label = "Beloved" });
+    _ = try zui.testing.Finder.of(&ui).one(.{ .label = "1 book" });
+}
+
+test "shelf: an add keeps the fields the app doesn't read, and two adds before a read both land" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [256]u8 = undefined;
+    const path = try std.fmt.bufPrint(&buf, ".zig-cache/tmp/{s}/books.json", .{tmp.sub_path});
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = "[{\"title\": \"Beloved\", \"rating\": 5}]" });
+
+    var ui = zui.Ui.init(testing.allocator);
+    defer ui.deinit();
+    var sans: zui.fonts.Sans = undefined;
+    try sans.init(&ui);
+    var app: App = .init(&ui, testing.allocator, testing.io, path);
+    defer app.deinit();
+    var w: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
+    defer w.close();
+    try ui.run(testing.io, &w, &app, App.build);
+    // Two adds in turn, without a read between them: the second adds to the first's file.
+    try app.add("One");
+    try app.add("Two");
+    const written = try tmp.dir.readFileAlloc(testing.io, "books.json", testing.allocator, .limited(max_bytes));
+    defer testing.allocator.free(written);
+    const parsed = try std.json.parseFromSlice(std.json.Value, testing.allocator, written, .{});
+    defer parsed.deinit();
+    const books = parsed.value.array.items;
+    try testing.expectEqual(3, books.len);
+    try testing.expectEqual(5, books[0].object.get("rating").?.integer);
+    try testing.expectEqualStrings("One", books[1].object.get("title").?.string);
+    try testing.expectEqualStrings("Two", books[2].object.get("title").?.string);
+    // A file that isn't a list is left alone.
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = "{}" });
+    try testing.expectError(error.NotAList, app.add("Three"));
 }
 // #endregion test

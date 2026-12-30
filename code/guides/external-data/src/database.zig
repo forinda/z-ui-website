@@ -26,6 +26,9 @@ pub const Driver = struct {
         mutex: std.Io.Mutex = .init,
         orders: std.ArrayList(Order) = .empty,
         version: u64 = 1,
+        /// How often each was asked: what a test counts.
+        version_asks: usize = 0,
+        page_reads: usize = 0,
     };
 
     pub const Conn = struct {
@@ -41,6 +44,7 @@ pub const Driver = struct {
         pub fn version(c: *Conn) !u64 {
             try c.db.mutex.lock(c.io);
             defer c.db.mutex.unlock(c.io);
+            c.db.version_asks += 1;
             return c.db.version;
         }
 
@@ -48,6 +52,7 @@ pub const Driver = struct {
         /// its parameters bound, never spliced into the text.
         pub fn ordersAfter(c: *Conn, after: i64, limit: usize) !Rows {
             try c.db.mutex.lock(c.io);
+            c.db.page_reads += 1;
             return .{ .c = c, .after = after, .left = limit };
         }
     };
@@ -186,7 +191,8 @@ pub const App = struct {
         }
         // Read in the frame, after any start: a read finishing builds it again.
         app.reading = app.read.get(f);
-        f.redrawIn(@intCast(@max(0, app.next_poll_ms - f.time_ms)));
+        // A frame at the next poll; while a read runs its end brings one.
+        if (app.reading.status != .running) f.redrawIn(@intCast(@max(0, app.next_poll_ms - f.time_ms)));
     }
 
     pub fn update(app: *App, _: *zui.Ui.Frame, msg: Msg) void {
@@ -254,10 +260,13 @@ test "orders: a page read off the frame thread, read again only once the databas
     try testing.expect(app.page.?.version > first);
 
     // Nothing written: the next poll asks the version alone and keeps the page.
-    const kept = app.page.?.orders.ptr;
+    const asks = db.version_asks;
+    const reads = db.page_reads;
     var w3: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
     defer w3.close();
-    w3.advance(App.poll_ms + 100);
+    // Each window's clock starts at 0: past the poll the last one set.
+    w3.advance(@intCast(app.next_poll_ms + 100));
     try ui.run(testing.io, &w3, &app, App.build);
-    try testing.expectEqual(kept, app.page.?.orders.ptr);
+    try testing.expect(db.version_asks > asks);
+    try testing.expectEqual(reads, db.page_reads);
 }

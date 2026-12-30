@@ -51,7 +51,7 @@ pub fn main(init: std.process.Init) !void {
 ```
 
 Each line is optional. Without `connectDesktop` the app runs on its own settings: the dark theme, no file dialogs,
-no notifications. Without a `Bridge` screen readers don't see it.
+no notifications. Without a `Bridge` screen readers don't see it on Linux; on Windows each window answers them itself.
 
 ## In the root file: `zui_options`
 
