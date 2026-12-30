@@ -1,6 +1,6 @@
 ---
 title: "Packaging"
-description: "An app as an AppImage, built by its own build.zig with no tool but the AppImage runtime; and a Flatpak manifest to start from."
+description: "An app as an AppImage, a Windows .zip or an MSIX package, built by its own build.zig; and a Flatpak manifest to start from."
 group: "Start"
 order: 22
 ---
@@ -48,7 +48,71 @@ zui's own `zig build hello-appimage -Dappimage-runtime=<path>` packages the hell
 is a Flatpak manifest to start from. It installs a binary built outside the sandbox with Zig, with its desktop file,
 icon and notices.
 
+## Windows: a .zip
+
+`windowsZip` puts an app's Windows build in a `.zip`, for people to unpack and run
+([#470](https://github.com/forinda/z-ui/issues/470)):
+
+```zig
+const zip = @import("z_ui").windowsZip(b, zui_dep, exe); // exe built with -Dtarget=x86_64-windows
+b.getInstallStep().dependOn(&b.addInstallFile(zip, "App-windows.zip").step);
+```
+
+It holds `<exe>/<exe>.exe` and zui's notices under `<exe>/licenses/`.
+
+## Windows: MSIX
+
+MSIX is the package Windows installs, updates and removes cleanly, and the one the Microsoft Store takes.
+`msixLayout` makes the folder Windows' `makeappx` packs into one:
+
+```zig
+const layout = @import("z_ui").msixLayout(b, zui_dep, exe, .{
+    .app_id = "org.example.App",
+    .title = "App",
+    .description = "Does one thing well",
+    .publisher = "CN=Example Ltd, O=Example Ltd, C=KE",
+    .publisher_name = "Example Ltd",
+    .version = "1.2.0",
+    .icon = b.path("icon.svg"),
+});
+b.getInstallStep().dependOn(&b.addInstallDirectory(.{ .source_dir = layout, .install_dir = .prefix, .install_subdir = "msix" }).step);
+```
+
+- **`app_id`**: the package's identity. A reverse DNS name of letters, digits, `.` and `-` (no `_`), 3 to 50 long.
+- **`publisher`**: the X.500 name of whoever signs the package. It must be the signing certificate's subject,
+  exactly.
+- **`version`**: `major.minor.patch` (a prerelease such as `-dev` is dropped), or four parts, each up to 65535.
+- **`icon`**: a PNG or an SVG. zui draws it square at 44, 50 and 150 pixels for the Start menu, the taskbar and the
+  Store.
+
+The folder holds `AppxManifest.xml` (a desktop app that runs with the user's full rights, on Windows 10 version 1809
+and later, for the exe's processor), the logos under `Assets/`, the program and zui's notices.
+
+On Windows, with the Windows SDK installed, pack it and sign the package:
+
+```powershell
+makeappx pack /d zig-out\msix /p App.msix
+signtool sign /fd SHA256 /f cert.pfx /p <password> App.msix
+```
+
+Windows installs only signed packages. For the Store, Microsoft signs it when you submit; to share it yourself, sign
+it with a code-signing certificate from a certificate authority, whose subject is your `publisher`. To try a package
+on your own computer, a self-signed certificate does, once it's trusted there:
+
+```powershell
+$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Example Ltd, O=Example Ltd, C=KE" -KeyUsage DigitalSignature `
+  -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+Export-PfxCertificate -Cert $cert -FilePath cert.pfx -Password (Read-Host -AsSecureString)
+Export-Certificate -Cert $cert -FilePath cert.cer
+Import-Certificate -FilePath cert.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople  # as administrator
+Add-AppxPackage App.msix
+```
+
+zui's own `zig build hello-windows -Dtarget=x86_64-windows` makes both for the hello example
+(zig-out/hello-windows.zip and zig-out/hello-msix/), and CI packs, signs and installs it.
+
 ## Limits
 
 - The AppImage is stored uncompressed, so it's larger than a compressed one.
-- There are no Windows or macOS installers yet (.zip/MSIX, .app/.dmg).
+- The MSIX layout has one language (English) and logos at one scale.
+- No macOS packages yet (.app, .dmg).

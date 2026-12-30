@@ -8,9 +8,9 @@ order: 18
 # Printing and PDF
 
 An app prints the way it draws: it builds pages with the same widgets it puts in a window, and zui writes them as a
-PDF. That PDF goes to the desktop's printer through the
-[Print portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Print.html), or into a
-file the user picks. The widgets example does both: File › Print… (Ctrl+P) and File › Export as PDF…
+PDF. On Linux that PDF goes to the desktop's printer through the
+[Print portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Print.html); on Windows
+zui draws its pages on the printer Windows' print dialog chose. It can also go into a file the user picks. The widgets example does both: File › Print… (Ctrl+P) and File › Export as PDF…
 (Ctrl+Shift+E) put its Code tab on pages.
 
 ## Printing
@@ -18,7 +18,7 @@ file the user picks. The widgets example does both: File › Print… (Ctrl+P) a
 Printing goes in three steps, each answer in a later frame, as a file dialog's is:
 
 ```zig
-// 1. File › Print…: the desktop's print dialog (GTK's, KDE's).
+// 1. File › Print…: the desktop's print dialog (GTK's, KDE's, Windows').
 app.print_dialog = try f.print(.{ .title = "Print Code" });
 
 // 2. A later frame: what the user chose. Draw the pages at its size and send them.
@@ -37,7 +37,14 @@ printer's `settings`, and the `page_setup`: the paper's size and margins in mill
 otherwise, with `pageSize()` in pixels and `printable()`, the area inside the margins. To open the dialog next time on
 the same choices, keep one with `PrintSetup.dupe` and pass it as `PrintOptions.last`.
 
-`printPages` with a null token lets the portal ask itself.
+`printPages` with a null token asks first: the portal's dialog, or Windows'.
+
+### On Windows
+
+The dialog is Windows' own. Its `page_setup` is the printer's paper: its size, its orientation, and as margins the
+edges the printer can't reach. Its `settings` are `printer` (the printer's name) and `n-copies`. `printPages` draws
+each page at the printer's resolution, up to 300 dpi, and sends it to that printer as an image. The printer applies the
+copies the user chose. The dialog offers no page ranges, as zui prints every page.
 
 ## Drawing a page
 
@@ -87,14 +94,16 @@ user can act on.
 
 ## Errors
 
-- `NoPortal`: no desktop connection (`ui.connectDesktop`), or not Linux. `printPages` also says so where the bus can't
+- `NoPortal`: no desktop connection (`ui.connectDesktop`), or neither Linux nor Windows. `printPages` also says so where the bus can't
   pass files, before any PDF is written.
 - `InvalidOptions`: no pages, or a title that isn't UTF-8.
 - `NoIo`: `savePdf` outside `Ui.run`.
 
 ## Limits
 
-- Linux only, through the portal: the dialog is the desktop's (GNOME's, KDE's), and so is what it offers.
+- Linux through the portal: the dialog is the desktop's (GNOME's, KDE's), and so is what it offers.
+- On Windows pages go to the printer as images, not text, so a document printed to a PDF printer there has no text to
+  select. `PrintOptions.last` doesn't reopen the dialog on the last printer yet.
 - Laying text out across pages is the app's: zui breaks no pages for it. The widgets example cuts long lines rather
   than wrapping them.
 - No print preview of zui's own; the desktop's dialog shows its own.
