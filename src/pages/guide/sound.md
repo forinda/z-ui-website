@@ -246,7 +246,8 @@ can read.
 ## Playing and controlling
 
 A sound is loaded once and played as often as needed, whichever way its bytes came. Each sound is loaded the same
-way, here a chime and a rain loop:
+way, here a chime and a rain loop built in from a `sounds/` folder holding `chime.wav` and `rain.wav`
+([Where sounds come from](#where-sounds-come-from)):
 
 ```zig
 const chime = try loadSound(gpa, &audio, @import("sounds").chime.bytes);
