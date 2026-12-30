@@ -1,6 +1,6 @@
 ---
 title: "Windows"
-description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts, the keyring, keeping awake, global shortcuts, the tray, notifications, printing and the debug server, with no C runtime: what that covers and what it doesn't yet."
+description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts, the keyring, keeping awake, global shortcuts, the tray, notifications, printing, screen readers and the debug server, with no C runtime: what that covers and what it doesn't yet."
 group: "Layers"
 order: 4
 ---
@@ -228,6 +228,36 @@ reach. `f.printPages` with that token reads zui's PDF back page by page, draws e
 (up to 300 dpi) in bands of 256 rows, and puts them on the printer with `StretchDIBits` between `StartPage` and
 `EndPage`. A null token, or one zui no longer keeps (it keeps the last 8), shows the dialog first.
 
+## Screen readers
+
+Narrator, NVDA and JAWS read an app through UI Automation, and each zui window is a UI Automation provider
+([#331](https://github.com/forinda/z-ui/issues/331)). Nothing is set up for it: the provider is made the first time a
+screen reader asks the window for it (`WM_GETOBJECT`), and costs nothing until then.
+
+Each node of the frame's semantic tree is an element under the window's own, with:
+
+- a control type from its role (a button `Button`, a text field `Edit`, a tab `TabItem`, a heading `Text` with its
+  heading level), its label as its name, its description as its help text, its shortcut as its accelerator key;
+- its states: enabled, focused, focusable, off screen (clipped), required, invalid, busy, a password;
+- its bounds on the screen, and the element at a point;
+- patterns: **Invoke** for buttons, links, menu items, tabs and list rows; **Toggle** for checkboxes, switches,
+  toggle buttons and checkable items; **Value** for text fields and comboboxes (read only); **RangeValue** for
+  sliders, number fields, progress bars and scrollbars.
+
+What a screen reader does is done as the app's own input in the next frame, as on Linux: Invoke and Toggle are a
+click at the element's middle (refused when something else lies on top there, a dialog over it), SetFocus moves the
+keyboard focus, and a RangeValue set is the value a widget takes (`Frame.requestedValue`). After each frame the
+changes are told: the focus, a name, value, toggle state, range value or enabled state, and the children read again
+when the tree's shape changed.
+
+All of it runs on the frame's thread: UI Automation's calls reach the provider through the window's message loop
+(COM's single-threaded apartment), between frames, so no lock is taken. An element names its node by its widget id
+(or its place under the nearest node with one), so it stays the same element from frame to frame; once its node isn't
+built it answers that it's gone.
+
+A test on Windows plays a screen reader: a UI Automation client on another thread finds the window's button, reads
+its name and control type and presses it.
+
 ## The local time zone
 
 The zone comes from the registry (`GetDynamicTimeZoneInformation`), named by its IANA name through CLDR's table
@@ -244,12 +274,13 @@ offsets (`+01`), as tz writes zones with no name of their own.
 - **Copying an image for apps that read only bitmaps** (`CF_DIB`, such as Paint): copies go as PNG alone.
 - **A mouse hook for menus:** a press on the desktop that takes no focus leaves a menu open.
 - **Snap's tiled state** isn't read, so zui's rounded corners stay on a snapped window.
-- **Screen readers** (UI Automation, [#331](https://github.com/forinda/z-ui/issues/331)).
+- **Reading text to screen readers:** UI Automation's Text and Selection patterns
+  ([#1080](https://github.com/forinda/z-ui/issues/1080)); a field's value can be read but not set.
 - **Notifications with buttons** (toasts, which need the app registered with Windows): balloons only, no buttons.
   A withdrawn balloon still queued shows.
 - **Scrolls and middle clicks** on the tray icon: the notification area sends none.
-- **Public-only requests** (`.public_only`): refused on Windows, as the connection's address can't be read there yet
-  ([#1065](https://github.com/forinda/z-ui/issues/1065)).
+- **Public-only requests tried at one address** (`.public_only`): the first address looked up, not the next when it's
+  down ([#1065](https://github.com/forinda/z-ui/issues/1065)).
 - **Printing text as text:** pages reach the printer as images, page ranges aren't offered, and a last setup doesn't
   reopen the dialog on its printer.
 - **Frames synced to the refresh** (`DwmFlush` or a swap chain).
