@@ -34,8 +34,9 @@ for (f.printed) |p| if (p.id == app.print_job and p.result == .failed) _ = app.t
 
 A `PrintSetup` holds the dialog's `token` (so `printPages` prints as chosen there, without asking again), the
 printer's `settings`, and the `page_setup`: the paper's size and margins in millimetres, A4 unless the dialog says
-otherwise, with `pageSize()` in pixels and `printable()`, the area inside the margins. To open the dialog next time on
-the same choices, keep one with `PrintSetup.dupe` and pass it as `PrintOptions.last`.
+otherwise, with `pageSize()` in pixels and `printable()`, the area inside the margins. On Windows zui remembers the
+last 8 printers chosen; a token older than those asks again. To open the dialog next time on the same choices, keep
+one with `PrintSetup.dupe` and pass it as `PrintOptions.last` (on Linux: Windows' dialog doesn't reopen on them yet).
 
 `printPages` with a null token asks first: the portal's dialog, or Windows'.
 
@@ -67,8 +68,8 @@ page are drawn on it. One page at a time; `PageView.cancel` gives one up (an `er
 was.
 
 The pages are written by zui's own [PDF writer](https://github.com/forinda/z-ui/blob/main/src/ui/render/pdf_writer.zig):
-vector shapes, text as text (the fonts embedded), images compressed, so a printout is sharp and its text can be
-selected.
+vector shapes, text as text (the fonts embedded), images compressed, so a printout is sharp and the text of an
+exported PDF, or of one printed to a file through the Linux portal, can be selected.
 
 ## Exporting a PDF
 
