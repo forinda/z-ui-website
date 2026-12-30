@@ -152,10 +152,15 @@ is a link or a junction. `zui` and `zui-mcp` build and run on Windows and find a
 process is gone is removed; one whose process zui can't ask about is kept.
 
 ```powershell
-$env:ZUI_DEBUG = "1"; .\notes.exe
-zui devices
-zui tree
+$env:ZUI_DEBUG = "1"
+Start-Process .\notes.exe       # a Debug build; started without waiting, ZUI_DEBUG passed on
+.\zig-out\bin\zui.exe devices  # zui itself: zig build zui-cli
+.\zig-out\bin\zui.exe tree
 ```
+
+`Start-Process` starts the app and gives the prompt back; run directly, PowerShell would wait for the app to end
+first. As on Linux, `ZUI_DEBUG` starts the server in Debug builds, or in any build whose `zui_options` has
+`.debug_server = .allow`.
 
 ## File dialogs and opening things
 
