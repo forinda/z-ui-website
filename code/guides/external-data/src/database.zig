@@ -144,13 +144,15 @@ pub const App = struct {
     page: ?Page = null,
     read: zui.Task(Fresh),
     next_poll_ms: i64 = 0,
+    /// The read as this frame saw it, for the screen.
+    reading: zui.task.Snapshot = .{},
     selected: usize = 0,
 
     /// How often the version is asked: one cheap query, not the page.
     const poll_ms = 2000;
     const page_size = 50;
 
-    pub const Msg = enum {};
+    pub const Msg = enum { refresh };
 
     pub fn init(ui: *zui.Ui, gpa: std.mem.Allocator, io: std.Io, db: *Driver.Database) App {
         return .{ .gpa = gpa, .io = io, .db = db, .read = .init(ui) };
@@ -170,8 +172,8 @@ pub const App = struct {
             if (app.page) |*old| old.deinit();
             app.page = fresh;
         };
-        const now = app.read.get(f);
-        if (f.time_ms >= app.next_poll_ms and now.status != .running) {
+        const running = app.read.state.peek().status == .running;
+        if (f.time_ms >= app.next_poll_ms and !running) {
             app.next_poll_ms = f.time_ms + poll_ms;
             app.read.start(f, Query{
                 .gpa = app.gpa,
@@ -182,25 +184,31 @@ pub const App = struct {
                 .seen = if (app.page) |p| p.version else 0,
             }, readPage) catch {};
         }
+        // Read in the frame, after any start: a read finishing builds it again.
+        app.reading = app.read.get(f);
         f.redrawIn(@intCast(@max(0, app.next_poll_ms - f.time_ms)));
     }
 
-    pub fn update(_: *App, _: *zui.Ui.Frame, msg: Msg) void {
-        switch (msg) {}
+    pub fn update(app: *App, _: *zui.Ui.Frame, msg: Msg) void {
+        switch (msg) {
+            // Asked now, not at the next poll.
+            .refresh => app.next_poll_ms = 0,
+        }
     }
 
     fn screen(app: *const App, ui: *Ui) void {
-        const now = app.read.state.peek();
+        const now = app.reading;
         _ = ui.root().set(.padding, .all(.xl)).set(.gap, .md).mount(.{
             ui.label("Orders").set(.role, .title),
             ui.label(if (now.status == .failed) ui.fmt("Couldn't read the orders: {t}", .{now.err.?}) else ui.fmt("{d} shown", .{app.orders().len})).set(.role, .caption),
             ui.list(app.orders().len, .selected, row).set(.height, .grow),
+            ui.button("Refresh").on(.click, .refresh),
         });
     }
 
     fn row(app: *const App, ui: *Ui, i: usize) Ui.Node {
         const o = app.orders()[i];
-        return ui.label(ui.fmt("#{d} {s}: {d}.{d:0>2}", .{ o.id, o.customer, @divTrunc(o.total_cents, 100), @mod(o.total_cents, 100) })).node();
+        return ui.label(ui.fmt("#{d} {s}: {d}.{d:0>2}", .{ o.id, o.customer, @divTrunc(o.total_cents, 100), @as(u64, @intCast(@mod(o.total_cents, 100))) })).node();
     }
 
     pub fn build(app: *App, f: *zui.Ui.Frame) !void {
@@ -230,7 +238,7 @@ test "orders: a page read off the frame thread, read again only once the databas
     var w: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
     defer w.close();
     try ui.run(testing.io, &w, &app, App.build);
-    _ = try zui.testing.Finder.of(&ui).one(.{ .label = "#1 Ada: 12.50" });
+    _ = try zui.testing.Finder.of(&ui).one(.{ .role = .list_item, .label = "#1 Ada: 12.50" });
     const first = app.page.?.version;
 
     // Another client writes a row; its trigger bumps the version.
@@ -240,16 +248,16 @@ test "orders: a page read off the frame thread, read again only once the databas
     db.mutex.unlock(testing.io);
     var w2: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
     defer w2.close();
-    w2.advance(App.poll_ms);
+    w2.advance(App.poll_ms + 100);
     try ui.run(testing.io, &w2, &app, App.build);
-    _ = try zui.testing.Finder.of(&ui).one(.{ .label = "#2 Grace: 9.00" });
+    _ = try zui.testing.Finder.of(&ui).one(.{ .role = .list_item, .label = "#2 Grace: 9.00" });
     try testing.expect(app.page.?.version > first);
 
     // Nothing written: the next poll asks the version alone and keeps the page.
     const kept = app.page.?.orders.ptr;
     var w3: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
     defer w3.close();
-    w3.advance(App.poll_ms);
+    w3.advance(App.poll_ms + 100);
     try ui.run(testing.io, &w3, &app, App.build);
     try testing.expectEqual(kept, app.page.?.orders.ptr);
 }

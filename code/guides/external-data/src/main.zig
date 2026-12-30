@@ -71,6 +71,8 @@ pub const App = struct {
     next_look_ms: i64 = 0,
     /// Why the last write failed, until one works.
     write_error: ?anyerror = null,
+    /// The read as this frame saw it, for the screen.
+    reading: zui.task.Snapshot = .{},
     selected: usize = 0,
 
     pub const Msg = enum { add };
@@ -101,18 +103,19 @@ pub const App = struct {
             app.shelf = s;
             app.selected = @min(app.selected, s.books.len -| 1);
         }
-        // Read in the frame, so a read finishing builds it again.
-        const now = app.read.get(f);
+        const running = app.read.state.peek().status == .running;
         if (f.time_ms >= app.next_look_ms) {
             app.next_look_ms = f.time_ms + look_ms;
             var buf: [std.fs.max_path_bytes]u8 = undefined;
             const path = std.fmt.bufPrintSentinel(&buf, "{s}", .{app.path}, 0) catch return;
             const stamp = zui.Assets.fileStamp(app.io, path);
-            if (!std.meta.eql(stamp, app.stamp) and now.status != .running) {
+            if (!std.meta.eql(stamp, app.stamp) and !running) {
                 app.stamp = stamp;
                 app.read.start(f, Source{ .gpa = app.gpa, .io = app.io, .path = app.path }, readShelf) catch {};
             }
         }
+        // Read in the frame, after any start: a read finishing builds it again.
+        app.reading = app.read.get(f);
         f.redrawIn(@intCast(@max(0, app.next_look_ms - f.time_ms)));
     }
     // #endregion watch
@@ -161,7 +164,7 @@ pub const App = struct {
     /// What the line under the title says: the read, the last failure.
     fn status(app: *const App, ui: *Ui) []const u8 {
         if (app.write_error) |err| return ui.fmt("Couldn't save: {t}", .{err});
-        const now = app.read.state.peek();
+        const now = app.reading;
         const n = app.books().len;
         return switch (now.status) {
             .failed => ui.fmt("Couldn't read {s}: {t}", .{ app.path, now.err.? }),
@@ -218,7 +221,7 @@ test "shelf: the file's books shown, read again when another program changes it,
     defer w.close();
     try ui.run(testing.io, &w, &app, App.build);
     const find: zui.testing.Finder = .of(&ui);
-    _ = try find.one(.{ .label = "Middlemarch, George Eliot" });
+    _ = try find.one(.{ .role = .list_item, .label = "Middlemarch, George Eliot" });
     _ = try find.one(.{ .label = "1 book" });
 
     // Another program writes the file: the next look reads it again.
@@ -227,9 +230,10 @@ test "shelf: the file's books shown, read again when another program changes it,
     });
     var w2: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
     defer w2.close();
-    w2.advance(App.look_ms);
+    // Past the next look, with time for its read to land.
+    w2.advance(App.look_ms + 100);
     try ui.run(testing.io, &w2, &app, App.build);
-    _ = try zui.testing.Finder.of(&ui).one(.{ .label = "Beloved, Toni Morrison" });
+    _ = try zui.testing.Finder.of(&ui).one(.{ .role = .list_item, .label = "Beloved, Toni Morrison" });
 
     // Add Book writes the file; the shelf read back from it shows the book.
     const add = try zui.testing.Finder.of(&ui).one(.{ .role = .button, .label = "Add Book" });
@@ -237,7 +241,7 @@ test "shelf: the file's books shown, read again when another program changes it,
     defer w3.close();
     zui.testing.click(&w3, add);
     try ui.run(testing.io, &w3, &app, App.build);
-    _ = try zui.testing.Finder.of(&ui).one(.{ .label = "Untitled" });
+    _ = try zui.testing.Finder.of(&ui).one(.{ .role = .list_item, .label = "Untitled" });
     const written = try tmp.dir.readFileAlloc(testing.io, "books.json", testing.allocator, .limited(max_bytes));
     defer testing.allocator.free(written);
     try testing.expect(std.mem.indexOf(u8, written, "\"Untitled\"") != null);
@@ -259,15 +263,16 @@ test "shelf: a file that isn't a list of books says so, and the last good shelf 
     var w: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
     defer w.close();
     try ui.run(testing.io, &w, &app, App.build);
-    _ = try zui.testing.Finder.of(&ui).one(.{ .label = "Beloved" });
+    _ = try zui.testing.Finder.of(&ui).one(.{ .role = .list_item, .label = "Beloved" });
 
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "books.json", .data = "{\"not\": \"a list\"}" });
     var w2: zui.headless.Window = try .open(testing.allocator, 480, 360, 1);
     defer w2.close();
-    w2.advance(App.look_ms);
+    // Past the next look, with time for its read to land.
+    w2.advance(App.look_ms + 100);
     try ui.run(testing.io, &w2, &app, App.build);
     const find: zui.testing.Finder = .of(&ui);
     _ = try find.one(.{ .label_contains = "Couldn't read" });
-    _ = try find.one(.{ .label = "Beloved" });
+    _ = try find.one(.{ .role = .list_item, .label = "Beloved" });
 }
 // #endregion test

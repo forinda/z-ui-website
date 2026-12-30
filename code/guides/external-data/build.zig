@@ -14,7 +14,6 @@ pub fn build(b: *std.Build) void {
     const exe = b.addExecutable(.{ .name = "shelf", .root_module = root });
     b.installArtifact(exe);
     const run = b.addRunArtifact(exe);
-    if (b.args) |args| run.addArgs(args);
     b.step("run", "Run the app").dependOn(&run.step);
 
     // The app's tests and the database snippets', on a headless window.
