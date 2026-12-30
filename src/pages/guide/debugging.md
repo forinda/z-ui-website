@@ -17,6 +17,12 @@ a command line in the spirit of Android's `adb`, asks them. It talks to the app'
 ZUI_DEBUG=1 zig build run
 ```
 
+On Windows, in PowerShell:
+
+```powershell
+$env:ZUI_DEBUG = "1"; zig build run
+```
+
 With `ZUI_DEBUG` set (to anything but empty or `0`), `Ui.run` starts the debug server and logs where it listens:
 
 ```text

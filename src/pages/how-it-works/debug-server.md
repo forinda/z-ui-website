@@ -53,7 +53,8 @@ program's name.
 
 - **Only yours.** The directory is made mode 0700 and must be the user's own, not a link; the socket is 0600. A
   listing passes over anything else in it.
-- **Never /tmp.** With no absolute `XDG_RUNTIME_DIR` there is no server for the variable (logged at info).
+- **Never /tmp.** On Linux, with no absolute `XDG_RUNTIME_DIR` there is no server for the variable (logged at info);
+  on Windows, with no absolute `LOCALAPPDATA`, which every user's session has.
 - **Stale sockets.** A socket whose pid is gone is removed by the next listing, unless it still answers: an app in
   another pid namespace (a sandbox) has a pid this one doesn't see, and keeps its socket.
 

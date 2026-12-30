@@ -99,7 +99,9 @@ never logged: they carry tokens.
 
 An app fetching a URL that came from untrusted input (a document's `$schema`, a link in a file) sets
 `.public_only = true`, so the request can't reach the user's own machine or network
-([#1015](https://github.com/forinda/z-ui/issues/1015)):
+([#1015](https://github.com/forinda/z-ui/issues/1015)). On Windows such requests are all refused for now
+(`error.RefusedAddress`), as the connection's address can't be read there yet
+([#1065](https://github.com/forinda/z-ui/issues/1065)):
 
 ```zig
 _ = try f.fetch(.{ .url = schema_url, .public_only = true });
