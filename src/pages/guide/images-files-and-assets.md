@@ -311,7 +311,9 @@ try ui.assets.addFile("avatar", avatar);
 
 - No video files yet. The playback core is built (`zui.media.video`: a video's tracks, its first frame as a poster,
   a player with a clock, frames decoded ahead, seeking, late frames dropped,
-  [#982](https://github.com/forinda/z-ui/issues/982)); MP4, WebM and their codecs come next
+  [#982](https://github.com/forinda/z-ui/issues/982)), and WebM and Matroska files are read
+  (`zui.media.mkv`, [#984](https://github.com/forinda/z-ui/issues/984)), their tracks and packets; nothing plays
+  until VP8 decodes. MP4 and the codecs come next
   ([E58](https://github.com/forinda/z-ui/issues/981)).
 - A file dialog needs the desktop's portal on Linux; Windows has its own; macOS not yet.
 - A preview can't show a file zui doesn't read (a ZIP, an office document); it shows its empty state.
