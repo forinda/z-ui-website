@@ -358,12 +358,15 @@ try ui.assets.addFile("avatar", avatar);
 
 ## Limits
 
-- Video is VP8 alone, in WebM, Matroska or MP4, and its picture alone: `media.load` gives a video (its poster in
-  a `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding on the frame's thread
+- Video is VP8 and VP9, in WebM, Matroska or MP4, and its picture alone: `media.load` gives a video (its poster
+  in a `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding on the frame's thread
   ([#982](https://github.com/forinda/z-ui/issues/982), [#983](https://github.com/forinda/z-ui/issues/983),
-  [#984](https://github.com/forinda/z-ui/issues/984), [#985](https://github.com/forinda/z-ui/issues/985)). An MP4
-  or QuickTime file of H.264, HEVC, AV1 or VP9, the usual ones, is read but not played: `media.load` says
-  `Unsupported`. No sound with it ([E58](https://github.com/forinda/z-ui/issues/981)).
+  [#984](https://github.com/forinda/z-ui/issues/984), [#985](https://github.com/forinda/z-ui/issues/985),
+  [#986](https://github.com/forinda/z-ui/issues/986)). VP9's profiles 1 and 3 (4:2:2, 4:4:4) and RGB aren't
+  decoded, and a reference of another size is scaled as the
+  [specification's section 8.5.2.3](https://storage.googleapis.com/downloads.webmproject.org/docs/vp9/vp9-bitstream-specification-v0.6-20160331-draft.pdf)
+  says (motion vector scaling) but unchecked against libvpx. An
+  MP4 or QuickTime file of H.264, HEVC or AV1 is read but not played: `media.load` says `Unsupported`. No sound with it ([E58](https://github.com/forinda/z-ui/issues/981)).
 - Ogg files are read (`zui.media.ogg`: streams, packets, Opus, Vorbis, FLAC and Theora headers) but not played:
   no audio codec decodes yet ([#990](https://github.com/forinda/z-ui/issues/990)).
 - The video player has no volume or mute (no sound is decoded yet) and no `zui.builder` node yet; frames decode on
