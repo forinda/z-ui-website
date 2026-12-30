@@ -57,17 +57,21 @@ Each frame, before the screen is built, `watch` does three things:
 1. takes a finished read, if there is one, and frees the shelf it replaces;
 2. reads the task's state in the frame (`app.read.get(f)`), so the window is built again when a read finishes;
 3. every half second, looks at the file's size and modification time (`zui.Assets.fileStamp`, a `stat`, no read)
-   and, when they changed, starts a read.
+   and starts a read when they changed, at the first look, or while the last read failed (a file missing or not
+   readable yet).
 
 <<< @/code/guides/external-data/src/main.zig#watch
 
-`f.redrawIn` asks for a frame at the next look, so the app notices a change without input coming. A look costs one
+`f.redrawIn` asks for a frame at the next look (not while a read runs: its end brings a frame), so the app notices a change without input coming. A look costs one
 `stat`; a read happens only when the file changed. zui's own live screens and styles
 ([styles as data](/guide/styles-as-data)) watch their files the same way.
 
 ### Writing back
 
-An edit writes the whole file to one beside it, then renames that over the real one. A reader, Shelf's next look or
+An edit starts from the file as it is now, not from what the screen last showed: another program, or an add not read
+back yet, may have changed it. It's read again and parsed as plain JSON (`std.json.Value`), so the fields Shelf
+doesn't read stay, the book added to it, and the whole written to a file beside it, then renamed over the real one. A
+file that's there but can't be read, or isn't a list, is left alone and the edit fails. A reader, Shelf's next look or
 another program, sees the old file or the new one, never half of it. The write's look then reads it back, so what
 the screen shows is what's in the file.
 
@@ -117,7 +121,9 @@ What changes from the JSON file:
 <<< @/code/guides/external-data/src/database.zig#page
 
 To stay live, the app asks the database a cheap question on a timer: a version a trigger bumps on every write (a
-`meta` table with one row), or `PRAGMA data_version` in SQLite. Only when it moved is the page read again. A database
+`meta` table with one row), or `PRAGMA data_version` in SQLite, asked on a connection kept open from one look to
+the next (a fresh connection's starts over, so it never says another changed the file). Only when it moved is the page
+read again. A database
 that sends change signals (Postgres's `LISTEN`/`NOTIFY`) can wake the app instead: its socket watched with
 `ui.sources.watchFd`, or a worker thread of the app's own calling `ui.post`.
 
@@ -159,7 +165,7 @@ A write can show at once and be confirmed or taken back, or show a busy state un
 - **No drivers, by design.** Apps bring their own.
 - **Watching is polling.** A file is looked at every half second, not followed through inotify or
   `ReadDirectoryChangesW`; a copy that keeps its size and modification time isn't seen.
-- **One read at a time per task.** A second waits for the first (`error.Busy`); an app that needs several keeps
-  several tasks.
+- **One read at a time per task.** A second `start` while one runs is refused (`error.Busy`), not queued: start it
+  again once the first is done, or keep several tasks.
 
 API: [zui reference](https://forinda.github.io/z-ui/).

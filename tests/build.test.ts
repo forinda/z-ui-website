@@ -124,6 +124,17 @@ test('a copy leaves links inside code alone and makes reference links absolute',
   )
 })
 
+test('a copy holds the code its snippets name, not their directives', () => {
+  const md = readFileSync(join(CLIENT, 'guide/external-data.md'), 'utf8')
+  assert.doesNotMatch(md, /^[ \t]*<<<[ \t]/m)
+  // database.zig's `driver` region, without its markers, in a zig fence.
+  assert.match(md, /^```zig\n[^`]*pub const Driver = struct/m)
+  assert.doesNotMatch(md, /#region|#endregion/)
+  for (const file of mdUnder(PAGES)) {
+    assert.doesNotMatch(readFileSync(join(CLIENT, copyOf(file)), 'utf8'), /^[ \t]*<<<[ \t]+@\//m, copyOf(file))
+  }
+})
+
 test("the pages name zui's latest release from ZUI_VERSION: the HTML, the markdown copies and llms-full.txt; no placeholder left", () => {
   const html = readFileSync(join(CLIENT, 'guide/getting-started.html'), 'utf8')
   assert.match(html, /z-ui#v9\.9\.9/)

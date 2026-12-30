@@ -230,9 +230,10 @@ reach. `f.printPages` with that token reads zui's PDF back page by page, draws e
 
 ## Screen readers
 
-Narrator, NVDA and JAWS read an app through UI Automation, and each zui window is a UI Automation provider
+Narrator, NVDA and JAWS read an app through [UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/entry-uiauto-win32), and each zui window is a UI Automation provider
 ([#331](https://github.com/forinda/z-ui/issues/331)). Nothing is set up for it: the provider is made the first time a
-screen reader asks the window for it (`WM_GETOBJECT`), and costs nothing until then.
+screen reader asks the window for it (`WM_GETOBJECT`), and costs nothing until then. (The `Bridge` the
+[app setup](/guide/app-setup) opens is Linux's AT-SPI; on Windows it's left out.)
 
 Each node of the frame's semantic tree is an element under the window's own, with:
 
