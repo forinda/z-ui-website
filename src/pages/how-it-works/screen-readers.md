@@ -279,7 +279,8 @@ The tests play the registry and a client on a fake bus.
   `DoAction` said true, and the pointer stays where it clicked, so the widget shows hovered until the mouse moves.
 - **Scrollbars' values can't be set.**
 - **Linux only.** This page is AT-SPI's. Windows has UI Automation
-  ([#331](https://github.com/forinda/z-ui/issues/331), [Windows](/how-it-works/windows#screen-readers)); NSAccessibility
+  ([#331](https://github.com/forinda/z-ui/issues/331), [#1080](https://github.com/forinda/z-ui/issues/1080),
+  [Windows](/how-it-works/windows#screen-readers)); NSAccessibility
   on macOS ([#332](https://github.com/forinda/z-ui/issues/332)) comes in zui v1.0.
 - **Groups are the app's.** A panel holds its widgets when the app opens it with `beginPanel`; a split's panes are
   only rectangles. No widget declares `labelled_by` yet, and no toolbar or link widget exists (the roles do).

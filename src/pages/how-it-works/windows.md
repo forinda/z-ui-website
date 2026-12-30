@@ -240,23 +240,31 @@ Each node of the frame's semantic tree is an element under the window's own, wit
   heading level), its label as its name, its description as its help text, its shortcut as its accelerator key;
 - its states: enabled, focused, focusable, off screen (clipped), required, invalid, busy, a password;
 - its bounds on the screen, and the element at a point;
-- patterns: **Invoke** for buttons, links, menu items, tabs and list rows; **Toggle** for checkboxes, switches,
-  toggle buttons and checkable items; **Value** for text fields and comboboxes (read only); **RangeValue** for
-  sliders, number fields, progress bars and scrollbars.
+- patterns: **Invoke** for buttons, links and menu items; **Toggle** for checkboxes, switches, toggle buttons and
+  checkable items; **Value** for text fields and comboboxes (read only); **RangeValue** for sliders, number fields,
+  progress bars and scrollbars;
+- **Text** for text, password and search fields and an editable combobox: the field's text by character, word, line
+  and paragraph, its caret and selection, finding text, so Narrator reads a field as you move through it;
+- **Selection** for lists, tab strips, radio groups, trees and grids, naming the item chosen, and **SelectionItem**
+  for their rows, tabs, radios, tree items and a calendar's days: Narrator says "selected", and selecting one is a
+  click on it ([#1080](https://github.com/forinda/z-ui/issues/1080)).
 
 What a screen reader does is done as the app's own input in the next frame, as on Linux: Invoke and Toggle are a
 click at the element's middle (refused when something else lies on top there, a dialog over it), SetFocus moves the
 keyboard focus, and a RangeValue set is the value a widget takes (`Frame.requestedValue`). After each frame the
-changes are told: the focus, a name, value, toggle state, range value or enabled state, and the children read again
-when the tree's shape changed.
+changes are told: the focus, a name, value, toggle state, range value or enabled state, a field's text or selection,
+an item newly chosen, and the children read again when the tree's shape changed.
 
 All of it runs on the frame's thread: UI Automation's calls reach the provider through the window's message loop
 (COM's single-threaded apartment), between frames, so no lock is taken. An element names its node by its widget id
 (or its place under the nearest node with one), so it stays the same element from frame to frame; once its node isn't
 built it answers that it's gone.
 
+Text ranges count in UTF-16 units, as UI Automation does: an emoji is one character, two units. A line is a
+paragraph: the tree has no layout, so a wrapped line isn't one, and a range's rectangle is its field's box.
+
 A test on Windows plays a screen reader: a UI Automation client on another thread finds the window's button, reads
-its name and control type and presses it.
+its name and control type and presses it, then reads a field's text through its Text pattern.
 
 ## The local time zone
 
@@ -274,8 +282,8 @@ offsets (`+01`), as tz writes zones with no name of their own.
 - **Copying an image for apps that read only bitmaps** (`CF_DIB`, such as Paint): copies go as PNG alone.
 - **A mouse hook for menus:** a press on the desktop that takes no focus leaves a menu open.
 - **Snap's tiled state** isn't read, so zui's rounded corners stay on a snapped window.
-- **Reading text to screen readers:** UI Automation's Text and Selection patterns
-  ([#1080](https://github.com/forinda/z-ui/issues/1080)); a field's value can be read but not set.
+- **Changing text from a screen reader:** a field's text, caret and selection are read, not set; wrapped lines aren't
+  lines to it, and a range's rectangle is the field's box. No ExpandCollapse or Grid patterns.
 - **Notifications with buttons** (toasts, which need the app registered with Windows): balloons only, no buttons.
   A withdrawn balloon still queued shows.
 - **Scrolls and middle clicks** on the tray icon: the notification area sends none.
