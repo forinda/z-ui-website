@@ -66,7 +66,9 @@ pub const App = struct {
 
     pub fn build(app: *App, f: *zui.Ui.Frame) !void {
         // Every widget is drawn in the frame's theme: the label's text, the button, the background.
-        f.theme = if (app.light) &zui.Theme.light else &zui.Theme.dark;
+        // pushTheme keeps what the user asked of every theme: high contrast, the desktop's accent.
+        try f.pushTheme(if (app.light) zui.Theme.light else zui.Theme.dark);
+        defer f.pop();
         try zui.builder.render(f, app, screen);
     }
 };
