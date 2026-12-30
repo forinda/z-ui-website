@@ -122,7 +122,8 @@ What changes from the JSON file:
 
 To stay live, the app asks the database a cheap question on a timer: a version a trigger bumps on every write (a
 `meta` table with one row), or `PRAGMA data_version` in SQLite, asked on a connection kept open from one look to
-the next (a fresh connection's starts over, so it never says another changed the file). Only when it moved is the page
+the next and used for nothing else (a fresh connection's starts over, and a connection's own writes don't move it,
+so the app reads its page again after it writes). Only when it moved is the page
 read again. A database
 that sends change signals (Postgres's `LISTEN`/`NOTIFY`) can wake the app instead: its socket watched with
 `ui.sources.watchFd`, or a worker thread of the app's own calling `ui.post`.
