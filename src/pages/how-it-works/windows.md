@@ -1,6 +1,6 @@
 ---
 title: "Windows"
-description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts and the debug server, with no C runtime: what that covers and what it doesn't yet."
+description: "zui's Win32 backend: windows drawn with GDI and paced by their monitor, an app-drawn title bar with Snap Layouts, popups on windows of their own, the clipboard, cursors and input methods, its messages as zui's events, per-monitor DPI, the desktop's settings, the app's folders, child processes, the system's fonts, the keyring, keeping awake, global shortcuts, the tray, notifications and the debug server, with no C runtime: what that covers and what it doesn't yet."
 group: "Layers"
 order: 4
 ---
@@ -145,12 +145,16 @@ listens to beside its messages. A sleeping loop wakes at once, as the eventfd do
 
 The [debug server](/how-it-works/debug-server) listens on an AF_UNIX socket on Windows too (Windows 10 version 1803
 and later). Each socket is tied by `WSAEventSelect` to one event the window waits on, so a request wakes the loop.
-On Windows the app starts it itself:
 
-```zig
-var server = try zui.DebugServer.listen(gpa, path); // in a folder of the user's own
-defer server.deinit();
-ui.debug = &server;
+`ZUI_DEBUG=1` starts it, as on Linux: the socket is `%LOCALAPPDATA%\zui\<app id>-<pid>.sock`. The `zui` folder is
+made with an access list granting the current user alone, which the sockets in it inherit, and is refused when it
+is a link or a junction. `zui` and `zui-mcp` build and run on Windows and find apps there: a socket file whose
+process is gone is removed; one whose process zui can't ask about is kept.
+
+```powershell
+$env:ZUI_DEBUG = "1"; .\notes.exe
+zui devices
+zui tree
 ```
 
 ## File dialogs and opening things
@@ -187,6 +191,29 @@ checks the first runs as the same user at no lower integrity level, lets it come
 (made absolute from its folder) and links, then exits. The first hears them in `f.activations` and its window comes
 forward. Anything failing on the way, the second runs as its own.
 
+## The keyring, keeping awake and shortcuts
+
+- **Secrets** (`f.storeSecret`, `f.lookUpSecret`, `f.deleteSecret`) go to Credential Manager as generic credentials
+  kept on this machine: the account is the credential's user name and the label its comment, as Windows' Credential
+  Manager shows them. Answers come in the next frame's `f.secrets`, a looked-up secret zeroed after its frame, as on
+  Linux. A secret can be at most 2,560 bytes (Credential Manager's limit), else `TooLarge`. A logon with no
+  credential store (a service, an SSH session signed in by key) is `NoKeyring`.
+- **Keeping awake** (`f.keepAwake`) holds off idling (the screen stays on) and sleep. Windows lets no app hold off
+  logging out or switching users, so those ask nothing.
+- **Global shortcuts** (`f.globalShortcuts`) are hotkeys: each action's shortcut bound system wide, its presses heard
+  as on Linux. A shortcut another app already holds is logged and left out; the rest still work.
+
+## The tray and notifications
+
+`f.tray` puts one icon in the notification area: the app's icon at the size Windows asks for (or the program's own
+icon), its tooltip, and its menu on a right click, one level of submenus deep, each choice heard in `f.tray_events`
+and its action fired. A click on the icon is an `activate` event. When Explorer restarts, the icon comes back.
+
+`f.notify` shows a balloon from that icon, with the notification's title and body; a click on it is its
+`default_action`, heard in `f.notification_actions`. Balloons Windows queues behind one on screen are told apart, so
+a click reports the one it was on. An app with no tray icon still notifies: the program's icon comes for the balloon
+and goes with it. `f.withdraw` takes away the balloon showing.
+
 ## The local time zone
 
 The zone comes from the registry (`GetDynamicTimeZoneInformation`), named by its IANA name through CLDR's table
@@ -204,6 +231,10 @@ offsets (`+01`), as tz writes zones with no name of their own.
 - **A mouse hook for menus:** a press on the desktop that takes no focus leaves a menu open.
 - **Snap's tiled state** isn't read, so zui's rounded corners stay on a snapped window.
 - **Screen readers** (UI Automation, [#331](https://github.com/forinda/z-ui/issues/331)).
-- **`ZUI_DEBUG=1`** starting the debug server, and the `zui` command line and `zui-mcp` on Windows.
+- **Notifications with buttons** (toasts, which need the app registered with Windows): balloons only, no buttons.
+  A withdrawn balloon still queued shows.
+- **Scrolls and middle clicks** on the tray icon: the notification area sends none.
+- **Public-only requests** (`.public_only`): refused on Windows, as the connection's address can't be read there yet
+  ([#1065](https://github.com/forinda/z-ui/issues/1065)).
 - **Frames synced to the refresh** (`DwmFlush` or a swap chain).
 - **Fonts the registry names outside the two folders.**
