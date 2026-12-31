@@ -408,5 +408,6 @@ calls wait too.
 - WAV and Opus only: MP3, Vorbis, FLAC and AAC are not read yet. An Opus file is decoded whole, not streamed.
 - A sound of more than two channels plays its first two (front left and right).
 - A video's sound isn't played with it yet ([#993](https://github.com/forinda/z-ui/issues/993)).
-- Opus: of a chained Ogg file, the first stream only; a lost packet is filled in by the RFC's simpler concealment,
-  which sounds rougher than libopus's for long losses.
+- Opus: of a chained Ogg file, the first stream only. A lost packet is filled in as RFC 6716's own decoder fills it
+  in (for music, from noise shaped like what came before, not by repeating its pitch), which sounds rougher than
+  today's libopus over long losses.
