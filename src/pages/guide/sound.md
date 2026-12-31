@@ -276,6 +276,24 @@ to 8 channels. A file cut short keeps its whole frames. A WAV in an `assetSet` f
 builds, like a picture, and `zui.media.load` gives it as `.sound`. `load` keeps its own copy of the samples, so the
 app can free or reload its copy straight away. `unload` stops the sound's voices and frees it.
 
+Opus files play the same way. `zui.media.opus.file.decode` reads an Ogg Opus file (`.opus`, `.ogg`), or a WebM,
+Matroska or MP4 file holding Opus and no picture, and gives the same `Pcm`, at 48 kHz:
+
+```zig
+var pcm = try zui.media.opus.file.decode(gpa, @import("sounds").theme.bytes, .{});
+defer pcm.deinit(gpa);
+const theme = try audio.load(pcm);
+```
+
+`zui.media.load` gives these as `.sound` too, so an Opus file in an `assetSet` folder is checked when the app builds
+and its kind is `.ogg` (or `.webm`, `.matroska`, `.mp4`). The decoder is [RFC 6716](https://www.rfc-editor.org/rfc/rfc6716)'s
+(with [RFC 8251](https://www.rfc-editor.org/rfc/rfc8251)'s fixes), all three of its layers: SILK for speech, CELT
+for music, and the two together. The file's header ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845)) says what to
+skip at the start, how loud to play it and how its channels are laid out, mono and stereo or up to 8 channels in
+the surround order; the end is cut where the file says the sound ends. A damaged packet is filled in from the ones
+before it, as a dropped packet on a call is. The whole file is decoded when it loads, at most 2^25 samples (about
+five minutes of stereo) by default: `.{ .max_samples = ... }` takes more.
+
 Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
@@ -387,4 +405,8 @@ calls wait too.
 - One stream for the whole app: the desktop's volume control shows the app, not each sound.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
-- WAV only: compressed formats (MP3, Ogg, FLAC) are not read.
+- WAV and Opus only: MP3, Vorbis, FLAC and AAC are not read yet. An Opus file is decoded whole, not streamed.
+- A sound of more than two channels plays its first two (front left and right).
+- A video's sound isn't played with it yet ([#993](https://github.com/forinda/z-ui/issues/993)).
+- Opus: of a chained Ogg file, the first stream only; a lost packet is filled in by the RFC's simpler concealment,
+  which sounds rougher than libopus's for long losses.

@@ -367,8 +367,8 @@ try ui.assets.addFile("avatar", avatar);
   [specification's section 8.5.2.3](https://storage.googleapis.com/downloads.webmproject.org/docs/vp9/vp9-bitstream-specification-v0.6-20160331-draft.pdf)
   says (motion vector scaling) but unchecked against libvpx. An
   MP4 or QuickTime file of H.264, HEVC or AV1 is read but not played: `media.load` says `Unsupported`. No sound with it ([E58](https://github.com/forinda/z-ui/issues/981)).
-- Ogg files are read (`zui.media.ogg`: streams, packets, Opus, Vorbis, FLAC and Theora headers) but not played:
-  no audio codec decodes yet ([#990](https://github.com/forinda/z-ui/issues/990)).
+- Ogg files are read (`zui.media.ogg`: streams, packets, Opus, Vorbis, FLAC and Theora headers); those holding Opus
+  load as sounds ([Sound](/guide/sound), [#990](https://github.com/forinda/z-ui/issues/990)), the rest not yet.
 - The video player has no volume or mute (no sound is decoded yet) and no `zui.builder` node yet; frames decode on
   the frame's thread ([#994](https://github.com/forinda/z-ui/issues/994)).
 - Captions: WebVTT's STYLE blocks and cue classes, regions, vertical cues, ruby text and underline aren't applied;
