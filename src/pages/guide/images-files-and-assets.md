@@ -254,6 +254,22 @@ the window for fullscreen, C turns captions on and off. `.autoplay = true` start
 desktop asks for reduced motion. Screen readers hear one node, named by `label`, saying the state and the time
 ("Playing, 0:12 of 1:30").
 
+### Its sound
+
+A video's own sound plays with it once the view is given an `Audio` to play it through: `withSound` decodes its
+first audio track zui reads (Opus, FLAC, Vorbis or AAC) and returns false when it has none.
+
+```zig
+var sound_out: zui.Audio = .init(gpa, .{ .name = "Films", .app_id = "org.example.Films" });
+sound_out.start();
+_ = try view.withSound(gpa, &sound_out);
+```
+
+The sound is then the clock: each frame the picture is drawn toward the time being heard, holding or dropping a
+frame at a time, and a jump (a stall, a seek) is taken at once. Pausing, seeking and the end go to both, and
+`view.setRate(2, now)` plays both faster (the sound's pitch moves with it). M mutes, Up and Down change the volume,
+and the bar gains a mute button.
+
 ## Subtitles and captions
 
 `zui.media.subtitles` reads WebVTT and SubRip (`.srt`) files, and a video's own text tracks: Matroska's and WebM's
