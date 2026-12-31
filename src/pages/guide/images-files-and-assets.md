@@ -216,7 +216,7 @@ To show one kind yourself, use `picture`, `imageView` or `pdfView` with the same
 | OpenEXR | Scanline and tiled files; half, float and uint channels (R, G, B or Y, A); none, RLE, ZIPS, ZIP, PIZ, PXR24; the data window in the display window | Multipart and deep files, B44 and DWA, subsampled channels, mipmap levels past the first |
 | Radiance HDR | RGBE and XYZE, run-length and flat scanlines, every orientation, exposure | Primaries and color correction lines |
 | ICNS | The entry nearest `icon_size`: PNG or JPEG 2000 inside, ARGB, the run-length coded icons and their masks | The pre-8.5 icons |
-| HEIF | JPEG-coded images: grids, alpha, color profiles, crops, turns and mirrors | HEIC (HEVC), sequences |
+| HEIF, HEIC | JPEG-, AV1- and HEVC-coded images (HEVC Main and Main 10, 4:2:0): grids, alpha, color profiles, crops, turns and mirrors | Sequences, HEVC 4:2:2 and 4:4:4 |
 | AVIF | AV1 stills: 8 to 12 bits, every chroma layout and gray, every intra tool and in-loop filter, the file's color matrix and range, alpha, grids | Film grain, animation, color primaries and transfer |
 | JPEG XL | Lossless Modular (8 to 16 bits, sRGB or gray) and lossy VarDCT images, bare or in the container | Lossless files from libjxl's effort 9, lossy Modular, color profiles, animation, Brotli-coded boxes |
 | SVG | Paths, shapes, gradients, clip paths, masks, filters, text, CSS | Images, patterns, markers, animation |
@@ -374,18 +374,18 @@ try ui.assets.addFile("avatar", avatar);
 
 ## Limits
 
-- Video is VP8, VP9, AV1 and H.264, in WebM, Matroska or MP4, with its sound: `media.load` gives a video (its poster
+- Video is VP8, VP9, AV1, H.264 and HEVC, in WebM, Matroska or MP4, with its sound: `media.load` gives a video (its poster
   in a `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding in a task on `run`'s `Io`
   (`Player.useIo`, which the video player calls) or, without one, in `Player.update` ([#982](https://github.com/forinda/z-ui/issues/982), [#983](https://github.com/forinda/z-ui/issues/983),
   [#984](https://github.com/forinda/z-ui/issues/984), [#985](https://github.com/forinda/z-ui/issues/985),
   [#986](https://github.com/forinda/z-ui/issues/986), [#987](https://github.com/forinda/z-ui/issues/987),
-  [#988](https://github.com/forinda/z-ui/issues/988), [#993](https://github.com/forinda/z-ui/issues/993)). VP9's profiles 1 and 3 (4:2:2, 4:4:4) and RGB aren't
+  [#988](https://github.com/forinda/z-ui/issues/988), [#989](https://github.com/forinda/z-ui/issues/989), [#993](https://github.com/forinda/z-ui/issues/993)). VP9's profiles 1 and 3 (4:2:2, 4:4:4) and RGB aren't
   decoded, and a reference of another size is scaled as the
   [specification's section 8.5.2.3](https://storage.googleapis.com/downloads.webmproject.org/docs/vp9/vp9-bitstream-specification-v0.6-20160331-draft.pdf)
   says (motion vector scaling) but unchecked against libvpx. H.264 is progressive 4:2:0 at 8 bits: interlaced,
   4:2:2, 4:4:4 and high bit depths say `Unsupported`, and a stream that skips frame numbers isn't concealed. HEVC
-  is read but not played: `media.load` says `Unsupported` ([E58](https://github.com/forinda/z-ui/issues/981)).
-  H.264 and HEVC are covered by patent pools; whether an app may ship them is its maker's call.
+  is Main and Main 10 at 4:2:0 ([#989](https://github.com/forinda/z-ui/issues/989)); a picture's missing
+  references aren't made up (8.3.3), so a stream cut at a CRA starts at the next one. H.264 and HEVC are covered by patent pools; whether an app may ship them is its maker's call.
 - Ogg files are read (`zui.media.ogg`: streams, packets, Opus, Vorbis, FLAC and Theora headers); those holding Opus
   load as sounds ([Sound](/guide/sound), [#990](https://github.com/forinda/z-ui/issues/990)), the rest not yet.
 - The video player has no `zui.builder` node yet; no buffering
