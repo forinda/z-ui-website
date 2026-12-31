@@ -290,8 +290,9 @@ and its kind is `.ogg` (or `.webm`, `.matroska`, `.mp4`). The decoder is [RFC 67
 (with [RFC 8251](https://www.rfc-editor.org/rfc/rfc8251)'s fixes), all three of its layers: SILK for speech, CELT
 for music, and the two together. The file's header ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845)) says what to
 skip at the start, how loud to play it and how its channels are laid out, mono and stereo or up to 8 channels in
-the surround order; the end is cut where the file says the sound ends. A damaged packet is filled in from the ones
-before it, as a dropped packet on a call is. The whole file is decoded when it loads, at most 2^25 samples (about
+the surround order; the end is cut where the file says the sound ends. A packet that reaches the decoder but doesn't parse is
+filled in from the ones before it, as a dropped packet on a call is; an Ogg page that fails its checksum is
+dropped with its packets, and nothing fills that gap. The whole file is decoded when it loads, at most 2^25 samples (about
 five minutes of stereo) by default: `.{ .max_samples = ... }` takes more.
 
 Each `play` returns a `Voice`:
@@ -406,8 +407,11 @@ calls wait too.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
 - WAV and Opus only: MP3, Vorbis, FLAC and AAC are not read yet. An Opus file is decoded whole, not streamed.
-- A sound of more than two channels plays its first two (front left and right).
+- A sound of more than two channels plays its first two channels. For Opus those are front left and front
+  centre with 3, 5, 6, 7 or 8 channels, and front left and right with 4
+  ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845), section 5.1.1.2).
 - A video's sound isn't played with it yet ([#993](https://github.com/forinda/z-ui/issues/993)).
-- Opus: of a chained Ogg file, the first stream only. A lost packet is filled in as RFC 6716's own decoder fills it
-  in (for music, from noise shaped like what came before, not by repeating its pitch), which sounds rougher than
-  today's libopus over long losses.
+- Opus: of a chained Ogg file, the first stream only. In an MP4 file an edit list's trim isn't read: the end is the
+  movie's duration. A lost packet of speech (SILK) is filled in exactly as RFC 6716's own decoder fills it in. For
+  music (CELT), that decoder repeats the last pitch for the first five lost frames and fills in noise after them;
+  zui always fills in noise shaped like what came before, which sounds rougher on short losses.
