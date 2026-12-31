@@ -359,8 +359,8 @@ try ui.assets.addFile("avatar", avatar);
 ## Limits
 
 - Video is VP8 and VP9, in WebM, Matroska or MP4, and its picture alone: `media.load` gives a video (its poster
-  in a `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding on the frame's thread
-  ([#982](https://github.com/forinda/z-ui/issues/982), [#983](https://github.com/forinda/z-ui/issues/983),
+  in a `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding in a task on `run`'s `Io`
+  (`Player.useIo`, which the video player calls) or, without one, in `Player.update` ([#982](https://github.com/forinda/z-ui/issues/982), [#983](https://github.com/forinda/z-ui/issues/983),
   [#984](https://github.com/forinda/z-ui/issues/984), [#985](https://github.com/forinda/z-ui/issues/985),
   [#986](https://github.com/forinda/z-ui/issues/986)). VP9's profiles 1 and 3 (4:2:2, 4:4:4) and RGB aren't
   decoded, and a reference of another size is scaled as the
@@ -369,8 +369,8 @@ try ui.assets.addFile("avatar", avatar);
   MP4 or QuickTime file of H.264, HEVC or AV1 is read but not played: `media.load` says `Unsupported`. No sound with it ([E58](https://github.com/forinda/z-ui/issues/981)).
 - Ogg files are read (`zui.media.ogg`: streams, packets, Opus, Vorbis, FLAC and Theora headers); those holding Opus
   load as sounds ([Sound](/guide/sound), [#990](https://github.com/forinda/z-ui/issues/990)), the rest not yet.
-- The video player has no volume or mute (no sound is decoded yet) and no `zui.builder` node yet; frames decode on
-  the frame's thread ([#994](https://github.com/forinda/z-ui/issues/994)).
+- The video player has no volume or mute (no sound is decoded yet) and no `zui.builder` node yet; no buffering
+  spinner: while decoding catches up the last frame stays ([#994](https://github.com/forinda/z-ui/issues/994)).
 - Captions: WebVTT's STYLE blocks and cue classes, regions, vertical cues, ruby text and underline aren't applied;
   MP4's text tracks aren't read; character references are the common named ones and numeric ones
   ([#995](https://github.com/forinda/z-ui/issues/995)).
