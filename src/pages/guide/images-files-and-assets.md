@@ -374,18 +374,21 @@ try ui.assets.addFile("avatar", avatar);
 
 ## Limits
 
-- Video is VP8 and VP9, in WebM, Matroska or MP4, and its picture alone: `media.load` gives a video (its poster
+- Video is VP8, VP9, AV1 and H.264, in WebM, Matroska or MP4, with its sound: `media.load` gives a video (its poster
   in a `picture` or a preview), and `zui.media.video`'s `Player` plays it, decoding in a task on `run`'s `Io`
   (`Player.useIo`, which the video player calls) or, without one, in `Player.update` ([#982](https://github.com/forinda/z-ui/issues/982), [#983](https://github.com/forinda/z-ui/issues/983),
   [#984](https://github.com/forinda/z-ui/issues/984), [#985](https://github.com/forinda/z-ui/issues/985),
-  [#986](https://github.com/forinda/z-ui/issues/986)). VP9's profiles 1 and 3 (4:2:2, 4:4:4) and RGB aren't
+  [#986](https://github.com/forinda/z-ui/issues/986), [#987](https://github.com/forinda/z-ui/issues/987),
+  [#988](https://github.com/forinda/z-ui/issues/988), [#993](https://github.com/forinda/z-ui/issues/993)). VP9's profiles 1 and 3 (4:2:2, 4:4:4) and RGB aren't
   decoded, and a reference of another size is scaled as the
   [specification's section 8.5.2.3](https://storage.googleapis.com/downloads.webmproject.org/docs/vp9/vp9-bitstream-specification-v0.6-20160331-draft.pdf)
-  says (motion vector scaling) but unchecked against libvpx. An
-  MP4 or QuickTime file of H.264, HEVC or AV1 is read but not played: `media.load` says `Unsupported`. No sound with it ([E58](https://github.com/forinda/z-ui/issues/981)).
+  says (motion vector scaling) but unchecked against libvpx. H.264 is progressive 4:2:0 at 8 bits: interlaced,
+  4:2:2, 4:4:4 and high bit depths say `Unsupported`, and a stream that skips frame numbers isn't concealed. HEVC
+  is read but not played: `media.load` says `Unsupported` ([E58](https://github.com/forinda/z-ui/issues/981)).
+  H.264 and HEVC are covered by patent pools; whether an app may ship them is its maker's call.
 - Ogg files are read (`zui.media.ogg`: streams, packets, Opus, Vorbis, FLAC and Theora headers); those holding Opus
   load as sounds ([Sound](/guide/sound), [#990](https://github.com/forinda/z-ui/issues/990)), the rest not yet.
-- The video player has no volume or mute (no sound is decoded yet) and no `zui.builder` node yet; no buffering
+- The video player has no `zui.builder` node yet; no buffering
   spinner: while decoding catches up the last frame stays ([#994](https://github.com/forinda/z-ui/issues/994)).
 - Captions: WebVTT's STYLE blocks and cue classes, regions, vertical cues, ruby text and underline aren't applied;
   MP4's text tracks aren't read; character references are the common named ones and numeric ones
