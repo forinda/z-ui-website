@@ -307,6 +307,11 @@ does), they're trimmed, so a loop made of an MP3 starts and ends on the samples 
 `zui.media.mp3.probe` reads the first frame alone (rate, channels, frame count) and `seekOffset` turns a share of
 the time into where in the file to look.
 
+Vorbis too: `zui.media.vorbis.file.decode` reads Ogg Vorbis, WebM and Matroska holding Vorbis, and `load` gives
+them as sounds of the container's kind. An Ogg stream ends where its last page says, so a loop is the samples
+encoded. Vorbis lays out 5.1 as front left, centre, front right, rear left, rear right, LFE, and the samples come in
+that order.
+
 Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
@@ -418,8 +423,8 @@ calls wait too.
 - One stream for the whole app: the desktop's volume control shows the app, not each sound.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
-- WAV, Opus, FLAC and MP3 only: Vorbis and AAC are not read yet. A file is decoded whole, not streamed; a FLAC
-  stream's MD5 isn't checked.
+- WAV, Opus, FLAC, MP3 and Vorbis only: AAC is not read yet. A file is decoded whole, not streamed; a FLAC
+  stream's MD5 isn't checked. Vorbis streams using floor 0 (none written since libvorbis 1.0) are refused.
 - A sound of more than two channels plays its first two channels. For Opus those are front left and front
   centre with 3, 5, 6, 7 or 8 channels, and front left and right with 4
   ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845), section 5.1.1.2).
