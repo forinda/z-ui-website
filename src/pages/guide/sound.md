@@ -301,6 +301,12 @@ MP4, each giving the same `Pcm` at the file's own rate, the samples exactly as t
 `zui.media.load` its kind is `.flac` (or the container's). Each frame carries two checksums; a frame that fails
 them is passed over, the rest still play. Its budget is `max_samples` too.
 
+MP3 files the same way: `zui.media.mp3.decode` gives the `Pcm`, its kind through `load` `.mp3`. Tags before
+and after the audio are stepped over, and when the encoder left its delay and padding in the first frame (LAME
+does), they're trimmed, so a loop made of an MP3 starts and ends on the samples that were encoded.
+`zui.media.mp3.probe` reads the first frame alone (rate, channels, frame count) and `seekOffset` turns a share of
+the time into where in the file to look.
+
 Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
@@ -412,7 +418,7 @@ calls wait too.
 - One stream for the whole app: the desktop's volume control shows the app, not each sound.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
-- WAV, Opus and FLAC only: MP3, Vorbis and AAC are not read yet. A file is decoded whole, not streamed; a FLAC
+- WAV, Opus, FLAC and MP3 only: Vorbis and AAC are not read yet. A file is decoded whole, not streamed; a FLAC
   stream's MD5 isn't checked.
 - A sound of more than two channels plays its first two channels. For Opus those are front left and front
   centre with 3, 5, 6, 7 or 8 channels, and front left and right with 4
