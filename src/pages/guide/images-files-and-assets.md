@@ -7,7 +7,7 @@ order: 9
 
 # Images, files and assets
 
-zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, JPEG 2000, QOI, Netpbm, TGA, XPM, XBM, PSD, DDS, OpenEXR, Radiance HDR, ICNS, HEIF, AVIF, JPEG XL, SVG, PDF and XPS, with no library. An
+zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, JPEG 2000, QOI, Netpbm, TGA, XPM, XBM, PSD, DDS, OpenEXR, Radiance HDR, ICNS, HEIF, AVIF, JPEG XL, SVG, PDF, XPS, DjVu, PostScript and EPS, with no library. An
 app shows them by name. `ui.assets` holds the media and decodes each file off the frame's thread, once. Its widgets
 draw it: `picture`, `imageView`, `pdfView` and `preview` ([Media](/how-it-works/reference/widgets/media)).
 
@@ -189,7 +189,7 @@ pub fn main(init: std.process.Init) !void {
   ready.
 
 The preview chooses the viewer for what the file turned out to be: an image, animation or SVG in an image view
-(zoom, pan, pixel grid), a PDF or an XPS document in a PDF view (pages, zoom, text selection, find), anything else
+(zoom, pan, pixel grid), a PDF, XPS, DjVu or PostScript document in a PDF view (pages, zoom, text selection, find), anything else
 a quiet "Can't Preview This File" with its type and size. A file renamed to the wrong extension still works: formats are known by
 their bytes, never their names.
 
@@ -222,6 +222,8 @@ To show one kind yourself, use `picture`, `imageView` or `pdfView` with the same
 | SVG | Paths, shapes, gradients, clip paths, masks, filters, text, CSS | Images, patterns, markers, animation |
 | PDF | Pages as vectors, fonts, images, annotations; files encrypted with no password | Password-protected files, filling in forms, JavaScript |
 | XPS, OpenXPS | Pages as vectors, as a PDF's: paths, strokes, clips, opacity masks, gradient and image brushes, embedded and obfuscated fonts | Visual and tiled brushes, JPEG XR images, signatures |
+| DjVu | Single pages and bundled documents, as a PDF's: the bilevel mask (JB2, shared dictionaries), IW44 and JPEG backgrounds, foreground colors, the text layer for search | Indirect documents (pages in other files), MMR masks, JPEG foregrounds, annotations |
+| PostScript, EPS | An EPS's preview (a DOS EPS's TIFF, an EPSI's), else the program's first page run by zui's own interpreter: paths, strokes, clips, images and masks, gradients, embedded Type 1, Type 42 and Type 3 fonts, the standard fonts drawn with zui's | Pages past the first, Level 3 shadings past axial and radial, patterns (gray), CID fonts, WMF previews |
 
 High dynamic range pictures (OpenEXR, Radiance HDR, BC6H textures, 32-bit PSD) hold light brighter than white. They
 are shown through one fixed tone curve, Narkowicz's fit of the ACES filmic curve at exposure 0, so the same scene
