@@ -312,6 +312,12 @@ them as sounds of the container's kind. An Ogg stream ends where its last page s
 encoded. Vorbis lays out 5.1 as front left, centre, front right, rear left, rear right, LFE, and the samples come in
 that order.
 
+AAC as well: `zui.media.aac.decode` reads ADTS streams (`.aac`, their kind through `load` `.aac`), and MP4,
+QuickTime, WebM and Matroska files holding AAC. In MP4 the encoder's priming is dropped as the edit list says,
+and the sound ends at the movie's duration. AAC's 5.1 comes centre first: centre, front left, front right, rear
+left, rear right, LFE. Only AAC-LC is decoded. AAC's core patents have largely expired, but patent pools still
+license AAC: an app shipping it should check what applies to it.
+
 Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
@@ -423,8 +429,10 @@ calls wait too.
 - One stream for the whole app: the desktop's volume control shows the app, not each sound.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
-- WAV, Opus, FLAC, MP3 and Vorbis only: AAC is not read yet. A file is decoded whole, not streamed; a FLAC
-  stream's MD5 isn't checked. Vorbis streams using floor 0 (none written since libvorbis 1.0) are refused.
+- WAV, Opus, FLAC, MP3, Vorbis and AAC-LC only. A file is decoded whole, not streamed; a FLAC stream's MD5 isn't
+  checked. Vorbis streams using floor 0 (none written since libvorbis 1.0) are refused. HE-AAC plays its AAC core
+  alone (half the rate, no high band); Main, LTP and other AAC object types, 960-sample frames, and streams
+  laid out by a program config element are refused.
 - A sound of more than two channels plays its first two channels. For Opus those are front left and front
   centre with 3, 5, 6, 7 or 8 channels, and front left and right with 4
   ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845), section 5.1.1.2).
