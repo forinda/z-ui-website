@@ -295,6 +295,12 @@ filled in from the ones before it, as a dropped packet on a call is; an Ogg page
 dropped with its packets, and nothing fills that gap. The whole file is decoded when it loads, at most 2^25 samples (about
 five minutes of stereo) by default: `.{ .max_samples = ... }` takes more.
 
+FLAC files too: `zui.media.flac.decode` reads a `.flac` file and `decodeContainer` FLAC in Ogg, WebM, Matroska or
+MP4, each giving the same `Pcm` at the file's own rate, the samples exactly as they were recorded
+([RFC 9639](https://www.rfc-editor.org/rfc/rfc9639)); `zui.Audio` resamples them to its 48 kHz. Through
+`zui.media.load` its kind is `.flac` (or the container's). Each frame carries two checksums; a frame that fails
+them is passed over, the rest still play. Its budget is `max_samples` too.
+
 Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
@@ -406,12 +412,13 @@ calls wait too.
 - One stream for the whole app: the desktop's volume control shows the app, not each sound.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
-- WAV and Opus only: MP3, Vorbis, FLAC and AAC are not read yet. An Opus file is decoded whole, not streamed.
+- WAV, Opus and FLAC only: MP3, Vorbis and AAC are not read yet. A file is decoded whole, not streamed; a FLAC
+  stream's MD5 isn't checked.
 - A sound of more than two channels plays its first two channels. For Opus those are front left and front
   centre with 3, 5, 6, 7 or 8 channels, and front left and right with 4
   ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845), section 5.1.1.2).
 - A video's sound isn't played with it yet ([#993](https://github.com/forinda/z-ui/issues/993)).
-- Opus: of a chained Ogg file, the first stream only. In an MP4 file an edit list's trim isn't read: the end is the
+- Opus and FLAC: of a chained Ogg file, the first stream only. In an MP4 file an edit list's trim isn't read: the end is the
   movie's duration. A lost packet of speech (SILK) is filled in exactly as RFC 6716's own decoder fills it in. For
   music (CELT), that decoder repeats the last pitch for the first five lost frames and fills in noise after them;
   zui always fills in noise shaped like what came before, which sounds rougher on short losses.
