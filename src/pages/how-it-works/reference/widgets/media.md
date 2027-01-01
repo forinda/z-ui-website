@@ -23,7 +23,7 @@ ui.preview("file", .preview).set(.label, "Preview"),
 | `picture(what)` | `image`, `animation` | An image, an animation playing, an SVG drawn sharp, or one page of a PDF, fitted in its rect. Its fit size is the media's. |
 | `imageView(what)` | `imageView` | A picture to look at closely: the wheel zooms about the pointer, a drag pans, + and - zoom, 0 fits, 1 is 100 %. Pixels show as squares with a grid from 8×. |
 | `pdfView(what, .bind)` | `pdfView` | A PDF's pages one under another. The wheel and scrollbars scroll; Ctrl+= and Ctrl+- zoom; Ctrl+0 fits; text selects and copies. Pages are read off the frame's thread. |
-| `preview(what, .bind)` | `preview` | Whatever the asset turned out to be: an image, animation or SVG in an image view, a PDF or XPS document in a PDF view, else a quiet empty state. |
+| `preview(what, .bind)` | `preview` | Whatever the asset turned out to be: an image, animation or SVG in an image view, a PDF, XPS, DjVu or PostScript document in a PDF view, else a quiet empty state. |
 
 `what` is an asset's name (`f.asset`) or a `*const zui.media.Media`. `pdfView` binds a `?zui.widgets.PdfView` field
 and `preview` a `?zui.widgets.Preview` field, made with `App.gpa`.
