@@ -335,6 +335,30 @@ stops.
 Up to 32 voices play at once and 64 sounds can be loaded. A sound at another rate than 48 kHz is resampled
 linearly. That is fine for chimes and ambience, but can be heard on music far from 48 kHz.
 
+## A player for a sound
+
+`widgets.audioPlayer` plays a sound in a rect, as the video player plays a video: play and pause, the time, a seek
+bar over an overview of the sound's levels, mute and a volume slider. The view keeps its own copy of the samples
+in the `Audio` it plays through.
+
+```zig
+// Once, after decoding the file:
+var memo = try zui.widgets.AudioView.init(&app.sound, pcm);
+defer memo.deinit();
+
+// Each frame:
+try zui.widgets.audioPlayer(f, @src(), rect, &memo, .{ .label = "Voice memo" });
+```
+
+The time shown is what's being heard (`Audio.position`: the mixer's place less what the sound server holds
+queued), not the wall clock. A focused player takes Space or K to play and pause, J and L to go back and on 10
+seconds, Left and Right 5, Home and End, Up and Down for the volume, and M to mute. Nothing plays until asked
+(`.autoplay = true` plays at once, except under reduced motion). With no sound server the play button is off and
+the player says why; the length and the overview still show. Screen readers hear one node, named by `label`,
+saying the state and the time ("Playing, 0:12 of 3:30", "Ended").
+
+`AudioView`'s `play`, `pause`, `seek` and `setVolume` drive it from code too.
+
 ## Following the sound server
 
 `start` returns at once; the thread connects in the background. `audio.status()` is `starting` while it connects,
