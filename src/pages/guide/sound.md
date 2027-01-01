@@ -442,9 +442,12 @@ Seeking doesn't read the file from the start. It halves its way to the page 80 m
 ([RFC 7845 §4.6](https://www.rfc-editor.org/rfc/rfc7845#section-4.6)), decodes from there, and drops what comes
 before the time. A chained file, where each song is a stream of its own (an internet radio recording), plays on from
 one to the next. Each song's `OpusTags` are in `stream.tags` (`tags.get("TITLE")`), and `stream.chain` counts the
-songs, so the app sees the title change.
+songs. The decoding runs up to 2 seconds ahead of what's heard, so `streamed.chain()`, `position()` and `length()`
+are the song being heard, and a seek goes into that song, even when the decoding has reached the next one.
+`stream.seekIn(chain, frame)` goes back to an earlier song.
 
-If the decoding falls behind, the player plays silence until it catches up; it never stops early. Close them in
+If the decoding falls behind, the player plays silence until it catches up; it never stops early. A pause goes
+back to what was heard: the mixer drops what it had queued, so it's decoded again from there. Close them in
 the reverse order: the view, `streamed.deinit()`, `stream.close()`, then `file.close()`.
 
 ## No sound server
@@ -483,7 +486,8 @@ calls wait too.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
 - WAV, Opus, FLAC, MP3, Vorbis and AAC-LC only. A file is decoded whole, except an Ogg Opus file played through
-  `zui.Streamed`, which seeks only within the song being played and plays at normal speed; a FLAC stream's MD5 isn't
+  `zui.Streamed`, which plays at normal speed and whose `stream.tags` are those of the song being decoded (up to 2
+seconds ahead); a FLAC stream's MD5 isn't
   checked. Vorbis streams using floor 0 (none written since libvorbis 1.0) are refused. HE-AAC plays its AAC core
   alone (half the rate, no high band); Main, LTP and other AAC object types, 960-sample frames, and streams
   laid out by a program config element are refused.
