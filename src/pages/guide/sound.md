@@ -446,9 +446,9 @@ songs. The decoding runs up to 2 seconds ahead of what's heard, so `streamed.cha
 are the song being heard, and a seek goes into that song, even when the decoding has reached the next one.
 `stream.seekIn(chain, frame)` goes back to an earlier song.
 
-If the decoding falls behind, the player plays silence until it catches up; it never stops early. A pause goes
-back to what was heard: the mixer drops what it had queued, so it's decoded again from there. While another voice
-plays, the queue isn't dropped, so the stream plays out what it had sent and goes on from there. Close them in
+If the decoding falls behind, the player plays silence until it catches up; it never stops early. A pause keeps
+what was heard. If the sound server then drops what it had queued (nothing else playing), it's decoded again from
+there when it plays on; if another voice keeps the queue going, what was sent plays out and it goes on after it. Close them in
 the reverse order: the view, `streamed.deinit()`, `stream.close()`, then `file.close()`.
 
 ## No sound server
