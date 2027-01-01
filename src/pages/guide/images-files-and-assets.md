@@ -342,6 +342,30 @@ switch (f.asset("file")) {
 }
 ```
 
+## Large files
+
+Readers take a file's bytes through `zui.media.Source`: bytes at an offset, from wherever they are. `.memory` is a
+slice (an embedded asset, a file read whole). `.file` is a local file opened with `media.source.File.open`: it is
+read as needed into a cache of fixed size (4 MiB by default, in 64 KiB blocks, the least recently used block dropped
+first), so a file of any size costs the same memory. Read end to end, a 3 GiB file peaked at about 6 MB.
+
+```zig
+const file = try zui.media.source.File.open(gpa, io, std.Io.Dir.cwd(), path, .{ .budget = 8 << 20 });
+defer file.close();
+var media = try zui.media.loadSource(gpa, .{ .file = file }, .{}); // read whole within max_bytes
+```
+
+A file is opened only if it's a regular file, so a FIFO never makes it wait. Its length is its size when opened. If
+another program cuts it shorter while it's read, a read past what's left answers `error.Changed`; a file that grows
+is read to its old size.
+
+`.map = true` maps the file instead of reading it. Only do this for the app's own files. If another program cuts a
+mapped file shorter, the app crashes (SIGBUS) when it reads there, so a file the user chose is always read.
+
+Most formats still need the whole file: `loadSource` reads it whole while it fits `max_bytes`, and refuses it past
+that. Long Ogg Opus sounds stream ([Sound](/guide/sound#a-long-sound-streamed)); videos, documents and huge images
+follow.
+
 ## While a file loads
 
 No frame waits for a file. Decoding runs on `run`'s `Io`, and a frame is built when it lands. Until then a picture

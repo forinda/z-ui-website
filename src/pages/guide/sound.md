@@ -418,6 +418,35 @@ The callback runs on the audio thread, with the `Audio`'s lock held. It must not
 (`play`, `stop`, `playing`...): they'd wait for the lock it holds, for ever. What it shares with the app's frames it
 must guard itself.
 
+## A long sound, streamed
+
+An hour of music or an internet radio stream shouldn't be decoded whole before it plays. `zui.Streamed` plays an Ogg
+Opus file as it decodes it: a `media.opus.Stream` reads it a page at a time from a
+[`media.Source`](/guide/images-files-and-assets#large-files), and a task on `run`'s `Io` decodes about 2 seconds
+ahead into a ring that the mixer takes from. A `widgets.AudioView` made with `initStreamed` plays it in the audio
+player, as any other sound:
+
+```zig
+// Kept for as long as the sound plays: the file, its stream and its player.
+app.file = try zui.media.source.File.open(gpa, io, std.Io.Dir.cwd(), "concert.opus", .{});
+app.stream = try zui.media.opus.Stream.open(gpa, .{ .file = app.file });
+app.streamed = try zui.Streamed.init(gpa, &app.audio, app.stream, .{});
+app.view = zui.widgets.AudioView.initStreamed(&app.audio, app.streamed);
+
+// In a frame: decoded off the frame's thread from now on.
+if (f.io) |io| app.streamed.useIo(io);
+try zui.widgets.audioPlayer(f, @src(), rect, &app.view, .{ .label = "Concert" });
+```
+
+Seeking doesn't read the file from the start. It halves its way to the page 80 ms before the time asked
+([RFC 7845 §4.6](https://www.rfc-editor.org/rfc/rfc7845#section-4.6)), decodes from there, and drops what comes
+before the time. A chained file, where each song is a stream of its own (an internet radio recording), plays on from
+one to the next. Each song's `OpusTags` are in `stream.tags` (`tags.get("TITLE")`), and `stream.chain` counts the
+songs, so the app sees the title change.
+
+If the decoding falls behind, the player plays silence until it catches up; it never stops early. Close them in
+the reverse order: the view, `streamed.deinit()`, `stream.close()`, then `file.close()`.
+
 ## No sound server
 
 With no server (a minimal session, a container) `play` and `stream` return `error.NoAudio`. An app keeps working
@@ -453,7 +482,8 @@ calls wait too.
 - One stream for the whole app: the desktop's volume control shows the app, not each sound.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
-- WAV, Opus, FLAC, MP3, Vorbis and AAC-LC only. A file is decoded whole, not streamed; a FLAC stream's MD5 isn't
+- WAV, Opus, FLAC, MP3, Vorbis and AAC-LC only. A file is decoded whole, except an Ogg Opus file played through
+  `zui.Streamed`, which seeks only within the song being played and plays at normal speed; a FLAC stream's MD5 isn't
   checked. Vorbis streams using floor 0 (none written since libvorbis 1.0) are refused. HE-AAC plays its AAC core
   alone (half the rate, no high band); Main, LTP and other AAC object types, 960-sample frames, and streams
   laid out by a program config element are refused.
