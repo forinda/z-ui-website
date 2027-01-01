@@ -295,6 +295,29 @@ filled in from the ones before it, as a dropped packet on a call is; an Ogg page
 dropped with its packets, and nothing fills that gap. The whole file is decoded when it loads, at most 2^25 samples (about
 five minutes of stereo) by default: `.{ .max_samples = ... }` takes more.
 
+FLAC files too: `zui.media.flac.decode` reads a `.flac` file and `decodeContainer` FLAC in Ogg, WebM, Matroska or
+MP4, each giving the same `Pcm` at the file's own rate, the samples exactly as they were recorded
+([RFC 9639](https://www.rfc-editor.org/rfc/rfc9639)); `zui.Audio` resamples them to its 48 kHz. Through
+`zui.media.load` its kind is `.flac` (or the container's). Each frame carries two checksums; a frame that fails
+them is passed over, the rest still play. Its budget is `max_samples` too.
+
+MP3 files the same way: `zui.media.mp3.decode` gives the `Pcm`, its kind through `load` `.mp3`. Tags before
+and after the audio are stepped over, and when the encoder left its delay and padding in the first frame (LAME
+does), they're trimmed, so a loop made of an MP3 starts and ends on the samples that were encoded.
+`zui.media.mp3.probe` reads the first frame alone (rate, channels, frame count) and `seekOffset` turns a share of
+the time into where in the file to look.
+
+Vorbis too: `zui.media.vorbis.file.decode` reads Ogg Vorbis, WebM and Matroska holding Vorbis, and `load` gives
+them as sounds of the container's kind. An Ogg stream ends where its last page says, so a loop is the samples
+encoded. Vorbis lays out 5.1 as front left, centre, front right, rear left, rear right, LFE, and the samples come in
+that order.
+
+AAC as well: `zui.media.aac.decode` reads ADTS streams (`.aac`, their kind through `load` `.aac`), and MP4,
+QuickTime, WebM and Matroska files holding AAC. In MP4 the encoder's priming is dropped as the edit list says,
+and the sound ends at the movie's duration. AAC's 5.1 comes centre first: centre, front left, front right, rear
+left, rear right, LFE. Only AAC-LC is decoded. AAC's core patents have largely expired, but patent pools still
+license AAC: an app shipping it should check what applies to it.
+
 Each `play` returns a `Voice`:
 
 - `audio.pause(v, true)` silences it where it is; `pause(v, false)` goes on from there.
@@ -311,6 +334,30 @@ stops.
 
 Up to 32 voices play at once and 64 sounds can be loaded. A sound at another rate than 48 kHz is resampled
 linearly. That is fine for chimes and ambience, but can be heard on music far from 48 kHz.
+
+## A player for a sound
+
+`widgets.audioPlayer` plays a sound in a rect, as the video player plays a video: play and pause, the time, a seek
+bar over an overview of the sound's levels, mute and a volume slider. The view keeps its own copy of the samples
+in the `Audio` it plays through.
+
+```zig
+// Once, after decoding the file:
+var memo = try zui.widgets.AudioView.init(&app.sound, pcm);
+defer memo.deinit();
+
+// Each frame:
+try zui.widgets.audioPlayer(f, @src(), rect, &memo, .{ .label = "Voice memo" });
+```
+
+The time shown is what's being heard (`Audio.position`: the mixer's place less what the sound server holds
+queued), not the wall clock. A focused player takes Space or K to play and pause, J and L to go back and on 10
+seconds, Left and Right 5, Home and End, Up and Down for the volume, and M to mute. Nothing plays until asked
+(`.autoplay = true` plays at once, except under reduced motion). With no sound server the play button is off and
+the player says why; the length and the overview still show. Screen readers hear one node, named by `label`,
+saying the state and the time ("Playing, 0:12 of 3:30", "Ended").
+
+`AudioView`'s `play`, `pause`, `seek` and `setVolume` drive it from code too.
 
 ## Following the sound server
 
@@ -406,12 +453,15 @@ calls wait too.
 - One stream for the whole app: the desktop's volume control shows the app, not each sound.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
-- WAV and Opus only: MP3, Vorbis, FLAC and AAC are not read yet. An Opus file is decoded whole, not streamed.
+- WAV, Opus, FLAC, MP3, Vorbis and AAC-LC only. A file is decoded whole, not streamed; a FLAC stream's MD5 isn't
+  checked. Vorbis streams using floor 0 (none written since libvorbis 1.0) are refused. HE-AAC plays its AAC core
+  alone (half the rate, no high band); Main, LTP and other AAC object types, 960-sample frames, and streams
+  laid out by a program config element are refused.
 - A sound of more than two channels plays its first two channels. For Opus those are front left and front
   centre with 3, 5, 6, 7 or 8 channels, and front left and right with 4
   ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845), section 5.1.1.2).
 - A video's sound isn't played with it yet ([#993](https://github.com/forinda/z-ui/issues/993)).
-- Opus: of a chained Ogg file, the first stream only. In an MP4 file an edit list's trim isn't read: the end is the
+- Opus and FLAC: of a chained Ogg file, the first stream only. In an MP4 file an edit list's trim isn't read: the end is the
   movie's duration. A lost packet of speech (SILK) is filled in exactly as RFC 6716's own decoder fills it in. For
   music (CELT), that decoder repeats the last pitch for the first five lost frames and fills in noise after them;
   zui always fills in noise shaped like what came before, which sounds rougher on short losses.
