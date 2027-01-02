@@ -41,14 +41,70 @@ The [showcase example](/guide/examples#showcase) is a screen whose whole look co
 }
 ```
 
-- The file holds `Style`'s fields as ZON, spelled as in Zig, with colours as strings: `"#rgb"`, `"#rrggbb"` or
-  `"#rrggbbaa"`. A style names only what it sets.
-- `.theme` is optional. When there, it's a whole `Theme`: every colour role and every kind of code token, as
-  `Theme.dark` spells them. Frames then draw with it in place of `ui.theme`, and high contrast is made from it.
+- The file holds `Style`'s fields as ZON, spelled as in Zig, with colours as strings: `"#rgb"`, `"#rrggbb"`,
+  `"#rrggbbaa"`, `"oklch(0.7 0.15 270)"` or `"oklab(0.7 -0.05 0.1)"` (an alpha after ` / `), or a token's name,
+  `"$brand"`. A style names only what it sets.
+- `.theme` is optional. When there, it's laid over a preset ([#1158](https://github.com/forinda/z-ui/issues/1158)):
+  `.base = .light` (the default) or `.dark`, and only the fields that differ from it. Frames then draw with it in
+  place of `ui.theme`, and high contrast is made from it. `write` writes back only what differs from its preset.
+- A style's `padding` is the widget's own inside (a card of padding 0 reaches its edge); the theme's spacing inside
+  stays as it is.
 - `.styles` is optional too: up to 256 styles, each named with 1 to 64 letters, digits and underscores, not starting
   with a digit.
 - `Styles.write` writes the set back compact, fields at their defaults left out. A file `write` made reads back to
   the same bytes.
+
+## Colours in OKLCH
+
+OKLCH writes a colour as lightness (0 to 1), chroma (how vivid, about 0 to 0.4) and hue (degrees)
+([#1150](https://github.com/forinda/z-ui/issues/1150)). Unlike hex, equal steps in lightness look equal, so a
+palette of one hue at several lightnesses is easy to write and to keep readable. A colour past what the screen shows
+is brought in by lowering its chroma, keeping its hue and lightness. A gradient with `.space = .oklab` mixes its stops
+in OKLab, which keeps blue to yellow from passing through grey. In code: `Color.toOklch`, `fromOklch`, `mixOklab`,
+`lightened`.
+
+## Tokens
+
+`.tokens` names colours once and uses them anywhere a colour goes ([#1152](https://github.com/forinda/z-ui/issues/1152)):
+
+```zig
+.{
+    .tokens = .{ .brand = "oklch(0.6 0.16 270)", .tint = "oklch(0.6 0.16 270 / 0.2)" },
+    .styles = .{
+        .primary = .{ .border = .{ .width = 1, .paint = .{ .solid = "$brand" } } },
+    },
+}
+```
+
+Tokens are resolved when the file loads; a name with no token is `InvalidStyle`.
+
+## Composing by name
+
+`f.style("card raised")` (and `.style_name = "card raised"`) lays `raised` over `card`: what the later style sets
+wins, records such as borders and state looks are merged field by field, lists such as shadows are replaced. So a
+file keeps small styles and a widget combines them.
+
+## A default per kind
+
+`.kinds` gives every builder node of a kind a style to start from:
+
+```zig
+.kinds = .{ .button = .{ .radius = 18 } },
+```
+
+A button then has radius 18 unless its own `style_name` says otherwise; its style is laid over the kind's.
+
+## Layers, conic paint and group looks
+
+- **`.layers`**: up to 4 paints over the `background`, the first lowest, as CSS's several backgrounds
+  ([#1156](https://github.com/forinda/z-ui/issues/1156)). A tint over the theme's surface, a gradient over that.
+- **`.conic`**: a paint of stops round a centre, from `angle` degrees (0 is up), as CSS's `conic-gradient`. A
+  ring's border, a colour wheel.
+- **`.opacity`**: the whole box's opacity before any state's.
+- **`group_hover`, `group_focus`**: looks a widget takes while the builder node marked `.group` around it is hovered
+  or holds the keyboard's focus ([#1154](https://github.com/forinda/z-ui/issues/1154)).
+- In code, `Style.elevation(level)` gives two shadows per level (1 to 5), `Style.concentric(outer, inset)` the radius
+  of something inset in a rounded box, and `Frame.hairline` one device pixel.
 
 ## Loading it
 
@@ -138,7 +194,8 @@ keep a file readable in both:
 - **A theme in the file.** With `.theme`, the file picks the background and text its paints are read against, and
   the app no longer follows the desktop's light or dark.
 
-The showcase's file brings the dark theme. A frosted panel's text has to read over whatever the glass shows, black
+The gallery example's file brings no theme: every paint under text is a translucent tint, and it reads in dark,
+light and high contrast. The showcase's file brings the dark theme. A frosted panel's text has to read over whatever the glass shows, black
 or white, so a glass style's text and tint belong to one scheme. A file used in both schemes would need colours per
 scheme, which styles don't have yet.
 
@@ -146,7 +203,7 @@ High contrast drops paints, shadows and backdrops whichever way the file is writ
 
 ## Limits
 
-- No selectors and no cascade between named styles: one can't extend another. Lay two over each other in code ([Composing styles in code](/how-it-works/reference/styling#composing-styles-in-code)).
+- No selectors and no cascade: styles are composed where they're named (`"card raised"`), not inherited.
 - `Frame.style` scans the names: fine for a few hundred styles, not for many lookups a frame.
 - `LiveStyles` draws its error bar over the app's window rather than laying it out above it, and only while a file
   doesn't load.
