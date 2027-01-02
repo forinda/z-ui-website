@@ -77,7 +77,7 @@ the click.
 | `click` | `x`, `y`, `button` (`left` default) | `true`, after the pointer moved there, pressed and released |
 | `type` | `text` (at most 4096 bytes) | `true`; text events, as a keyboard or input method sends |
 | `key` | `key` (`zui.Key` name: `enter`, `a`, `page_down`), `mods` (`["ctrl", "shift", "alt", "super"]`) | `true`; a press and a release, no text |
-| `scroll` | `x`, `y`, `dx`, `dy` | `true`; the pointer moves there, then scrolls by (dx, dy) pixels |
+| `scroll` | `x`, `y`, `dx`, `dy`, `mods` | `true`; the pointer moves there, then scrolls by (dx, dy) pixels with `mods` held, as `key`'s (`["ctrl"]`: Ctrl+wheel zoom) |
 | `wait_idle` | | `true`, once the app has handled everything and has no frame left to draw |
 | `stats` | | performance numbers: `frames` (shown, and the p50/p95/p99/max of the last 240 frames' `build_us`, `render_us`, `present_us`, `total_us`), `caches` (glyphs: entries, bytes, hits, misses; text runs: entries, hits, misses; widget state), `app` (what the app adds) |
 | `audit` | | the next frame's [accessibility findings](/guide/testing#accessibility-audit): `[{rule, criterion, role, label, bounds, detail}]` |
