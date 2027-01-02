@@ -58,8 +58,31 @@ const Ui = zb.Ui(App);
   (Enter); a dialog has `close` (Escape). Another event, or a message `Msg` doesn't have, doesn't compile.
 - **Mount.** `.mount(.{ a, b, c })` adds children in order. Only containers take children.
 
-`Msg` is usually a tagged union, so a message can carry what it's about: `.on(.change, .{ .toggle = i })`. `update`
-returns `void` or an error union; `render` returns its error. An app without `Msg` uses bindings only.
+`Msg` is your app's list of things that can happen: "the button was clicked", "the draft changed". A widget sends
+one with `.on`, and your `update` decides what it means. It's usually a tagged union, so a message can carry what
+it's about: `.on(.change, .{ .toggle = i })`. `update` returns `void` or an error union; `render` returns its error.
+An app without `Msg`, or with an empty one, uses bindings only. A larger app splits into
+[components](/guide/components), each with a `Msg` of its own and an `Event` it tells the app.
+
+### Modifiers and other buttons
+
+`.onWith(event, msg, options)` narrows when a message is sent ([#1138](https://github.com/forinda/z-ui/issues/1138)):
+
+```zig
+ui.button("Delete").onWith(.click, .delete_forever, .{ .mods = .{ .shift = true } }),
+ui.button("Open").onWith(.click, .open_beside, .{ .button = .middle }),
+ui.label(name).onWith(.click, .{ .menu = i }, .{ .button = .secondary }),
+ui.button("Start tour").onWith(.click, .tour, .{ .once = true }),
+```
+
+`.mods` is compared exactly by default (those held and no others, locks aside); `.match = .at_least` allows more,
+and `.ignore` leaves some out of the comparison. `.button` catches a right or middle click over the node. `.once`
+sends the message the first time only, while the node stays built. A `.button` on an event that isn't a click, or
+`.match` without `.mods`, doesn't compile. Builder events don't bubble: each comes from its own widget.
+
+A shortcut's key can be written with the platform's primary modifier (`Shortcut.primary`: Ctrl, Cmd on macOS), can
+fire on repeats (`.repeat`), is matched by its physical key on a keyboard layout without Latin letters, and fires
+nowhere while an input method is composing.
 
 ## Messages
 
@@ -110,6 +133,10 @@ the window's scale:
 - `.percent(25)`: of its parent's room;
 - `.{ .kind = .grow, .min = 0 }`: one that may shrink past its content.
 
+A column stretches its children across its width by default, as CSS's flex columns do
+([#1158](https://github.com/forinda/z-ui/issues/1158)); `.set(.cross_align, .start)` gives each its fit width
+instead. So do scroll views, panels and context menus, which lay their children out in a column.
+
 Spacing (`.gap`, `.padding`, a grid's `.row_gap`) is a theme step (`.xs`, `.sm`, `.md`, `.lg`, `.xl`, `.xxl`) or
 pixels (`.px(6)`). Padding is `.all(.md)`, `.xy(.lg, .sm)` or per side: `.{ .top = .px(4) }`.
 
@@ -125,6 +152,27 @@ ui.row().set(.gap, .sm).set(.main_align, .end).mount(.{
 ```
 
 They take `main_align` and `cross_align` (`start`, `center`, `end`, `stretch`); a row also takes `wrap`. Every option, with a picture of what it does: [Rows and columns](/how-it-works/reference/rows-and-columns).
+
+More, on any node ([#1153](https://github.com/forinda/z-ui/issues/1153)):
+
+- **`.margin`**: space outside it, in logical px, taken from its parent's flow. A negative margin pulls it over
+  what's beside it.
+- **`.overlay`**: laid over its parent, out of its flow, like CSS's `position: absolute`. `.{ .h = .start, .v = .end,
+  .x = 16, .y = 36 }` puts an avatar over a cover's bottom-left corner, moved 16 right and 36 down.
+- **`.aspect`**: its height is its width over this (`16.0 / 9.0` for a video's box).
+- **`.group`**: while it's hovered, or the keyboard's focus is inside it, the [styles](/guide/styles-as-data) of
+  what it holds take their `group_hover` and `group_focus` looks
+  ([#1154](https://github.com/forinda/z-ui/issues/1154)): a tile's caption lights up wherever the pointer is on the
+  tile.
+
+On rows: **`.equal`** gives every child the same length whatever it holds (tabs of one width), and
+**`.switch_below`** lays the children out as a column when the row is narrower than that many logical px (side by
+side on a wide window, stacked on a narrow one).
+
+On containers: **`.clip`** keeps what's inside within the container's box, like CSS's `overflow: hidden`
+([#1157](https://github.com/forinda/z-ui/issues/1157)). Children are drawn only inside it (a panel's rounded
+corners included) and take the pointer only there; the container's own shadow isn't cut. A picture takes
+`.radius`, rounding its own corners (half its side makes a circle).
 
 ## Grid
 
@@ -247,7 +295,7 @@ exactly. The keys are the props `.set` takes, by the same names. Here is `hello`
 
 ```zig
 // hello.zon
-.{ .column = .{ .padding = .xl, .gap = .xl, .children = .{
+.{ .column = .{ .padding = .xl, .gap = .xl, .cross_align = .start, .children = .{
     .{ .slot = .text },
     .{ .button = .{ .text = "Click me", .kind = .primary, .on_click = .clicked } },
 } } }
@@ -359,12 +407,15 @@ the frame goes through `ui.fmt`, which writes it into the frame's arena. Chains 
 ## Limits
 
 - Messages only, no callbacks.
-- A panel not shown (a tab behind, an area hidden) isn't built, so its widgets' own state goes; so does the center's
+- A panel not shown (an area hidden) isn't built, so its widgets' own state goes (a tab behind keeps it:
+  [`Frame.retain`](/guide/components#keeping-a-hidden-pages-state)); so does the center's
   while an area is maximized. Dialogs inside a panel aren't built. A detached panel's window is the app's to open.
-- The find bar, the gutter, navigation views and popups go through `custom`
-  ([Migrating to the builder](/guide/migrating-to-builder#what-stays-on-widget-functions)).
-- Only `scroll` scrolls. Other containers don't clip: `.set(.cut, true)` leaves out children that pass its end (along a
-  row, past its right; down a column or grid, past its bottom). A dialog taller than the window isn't cut.
+- The find bar, the gutter and popups go through `custom`
+  ([Migrating to the builder](/guide/migrating-to-builder#what-stays-on-widget-functions)); navigation has a node of
+  its own ([Navigation](/guide/navigation)).
+- Only `scroll` scrolls. `.set(.clip, true)` hides what passes a container's box; `.set(.cut, true)` leaves out
+  children that pass its end (along a row, past its right; down a column or grid, past its bottom). A dialog taller
+  than the window isn't cut.
 - A text field shows no label of its own: its first argument is its name for screen readers. Mount it in
   `ui.field(label)` for a label, a hint and an error.
 - Actions (`ui.actions`) are heard after the widgets are built.

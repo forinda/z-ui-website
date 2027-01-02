@@ -11,9 +11,10 @@ zui reads pictures and documents itself: PNG, JPEG, GIF, WebP, BMP, ICO, TIFF, J
 app shows them by name. `ui.assets` holds the media and decodes each file off the frame's thread, once. Its widgets
 draw it: `picture`, `imageView`, `pdfView` and `preview` ([Media](/how-it-works/reference/widgets/media)).
 
-This guide covers three cases:
+This guide covers four cases:
 
 - the app's own pictures, built into its binary;
+- pictures, sounds and videos from a path or a web address;
 - a user's file, opened, dropped or pasted;
 - a preview pane that shows any of them.
 
@@ -93,6 +94,32 @@ Other ways in:
 | `ui.assets.addCopy(name, bytes)` | Bytes copied (a download, a picture from the network). |
 | `ui.assets.addFile(name, path)` | A file, read when first shown and again when it changes. |
 | `ui.assets.remove(name)` | Forgets it; a frame still drawing it keeps it until it ends. |
+
+## From a path or a web address
+
+A picture, a sound or a video comes from a file path or an `http`/`https` address the same way
+([#1130](https://github.com/forinda/z-ui/issues/1130)):
+
+```zig
+ui.picture(.{ .src = "https://example.org/cover.png" }).set(.fit, .cover).set(.aspect, 4),
+ui.picture(.{ .src = "art/cover.png" }).set(.label, "Cover"),
+ui.mediaPlayer(.{ .src = "https://example.org/talk.webm" }, .player).set(.label, "Talk"),
+```
+
+`Frame.assetAt(src)` adds the source under its own name the first time a frame asks for it. A URL is fetched off
+the frame's thread (at most 6 at once, the rest queued), tried again twice when a failure may pass, then decoded
+like any asset: loading, then ready, or failed with the reason in words ("not found (404)", "can't reach the
+server"). Set `ui.assets.cache_dir` and what was fetched is kept there: the next launch shows the kept copy at once
+and asks the server whether it changed (`If-None-Match`, `If-Modified-Since`), offline too. A URL named in a frame this way is
+`public_only`: hosts on the local network, `127.0.0.1` and `localhost` included, are refused, as a URL may come from
+content the user opened (a document's images). For a server you trust there (a local dev server), register it first
+with `ui.assets.addUrl(name, url, .{})` and name it by `name`. Logs never show a URL's user, password, query or fragment.
+
+`widgets.mediaPlayer` ([#1131](https://github.com/forinda/z-ui/issues/1131),
+[#1132](https://github.com/forinda/z-ui/issues/1132)) plays whatever the asset turned out to be: a video in the
+video player (with its sound), a sound in the audio player. Its state is the app's `?zui.widgets.MediaPlayer`, made
+with `App.gpa`. It plays sound through the app's `audio: ?*zui.Audio` field, a started `zui.Audio`
+([Sound](/guide/sound)); without one a sound can't play and a video plays silent. A whole file is downloaded before it plays.
 
 ## A user's file
 

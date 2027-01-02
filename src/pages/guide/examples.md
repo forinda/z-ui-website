@@ -132,6 +132,29 @@ runs, the window follows. Other builds keep the styles they were built with unti
   and [frosted glass](/how-it-works/reference/styling#frosted-glass) whose text has a [line height](/how-it-works/reference/styling#line-height)
   of 1.6.
 
+## gallery
+
+```sh
+zig build gallery
+```
+
+![The gallery example: a profile card with a wide cover picture, a round avatar in a violet-to-pink ring over its bottom-left corner, the name Ada Lovelace, a Follow button and three stats of one width; a Gallery, Listen, Watch segmented control; six picture tiles in three columns, each with its caption under it](/examples/gallery.png)
+
+A profile card and a media gallery, built with the builder and no drawing code, whose whole look is
+`gallery_styles.zon` ([#1157](https://github.com/forinda/z-ui/issues/1157)). Its pictures, a sound and a video come
+from web addresses, and its sound plays through `zui.Audio` (none without a sound server: the Listen player says
+"no sound output", the video plays silent); its tests point them at files (the picture above is a test's, one photo in every tile). It
+reads in dark, light and high contrast. It shows:
+
+- media by URL: `picture(.{ .src = "https://..." })` and `mediaPlayer` for the sound and video
+  ([From a path or a web address](/guide/images-files-and-assets#from-a-path-or-a-web-address));
+- [styles as data](/guide/styles-as-data) past the showcase: OKLCH tokens, styles composed by name
+  (`"card raised"`), a default button radius for every button, a card's layered tint, a conic ring;
+- [layout](/guide/building-screens#flex): the avatar as an `.overlay` over the cover, the cover's `.aspect`, stats
+  in `.equal` columns, a header that stacks below 420 px (`.switch_below`), card and tiles `.clip`ping what's inside,
+  a round avatar by its `.radius`;
+- a caption that lights up while the pointer is anywhere on its tile, or the keyboard's focus is in it (`.group`).
+
 ## focus
 
 ```sh

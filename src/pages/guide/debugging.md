@@ -36,7 +36,11 @@ root file:
 pub const zui_options: zui.Options = .{ .debug_server = .allow }; // .auto (Debug builds only), .allow, .never
 ```
 
-With `.never`, or any release build left at `.auto`, none of it is compiled in.
+With `.never`, or any release build left at `.auto`, none of it is compiled in. A release build that allows it
+starts its server **read-only** ([#1148](https://github.com/forinda/z-ui/issues/1148)): a client can read the tree,
+logs, screenshots and timings, but not click, type or set values. `ZUI_DEBUG=write` lifts that where the app
+allows it. While any client is connected, a thin bar runs across the top of the window: amber when it may write,
+blue when it only reads, so nobody is driven without seeing it.
 
 ## Build the command line
 
@@ -81,6 +85,14 @@ zui -a 12345 shot notes.png
 | `get <name>`, `set <name> <value>` | its [console values](/how-it-works/debug-server#console) |
 | `methods` | its [own methods](/how-it-works/debug-server#app-methods): name, whether it writes, what it does |
 | `call <app.name> [json]` | one of them, its params a JSON object (`{}` when left out); prints its result |
+| `frames` | each frame's times by phase (build, layout, render, present) and why it was built: the last ones, then new ones as they come, until the app goes away (as `logs` and `events`) |
+| `counts [on\|off\|reset]` | how often each builder node was built, skipped, and its time |
+| `overlay <damage\|widgets\|all\|off>` | outlines over the window: what each frame repainted, each widget's region |
+| `profile start`, `profile stop <out.json> [--budget ms]` | a profile as Chrome trace JSON (open it in Perfetto); exits 1 past the budget |
+| `perf [--budget ms]` | a performance audit of the last frames (codes 4001 to 4005) |
+| `inspect <on\|off\|x,y>` | what's at a point: the builder node (kind, style, text), the widget's region and state, the semantic node |
+| `record` | the input from now on, as JSON lines |
+| `replay <file>` | a recording played back, a frame's wait after each step |
 
 `-w` names a window by the id `windows` gives; without it, the main window.
 
@@ -103,6 +115,12 @@ zui tree | grep "Buy milk"
   own name for it (`button`, `checkbox`, `tab`, `list_item`...). A label with a colon in it (`zui tap "Note: draft"`)
   is a label as it is, unless the part before the colon is a role's name.
 - **A point:** `zui tap 120,48`, in the window's pixels.
+
+`tap` and `scroll` wait for their target ([#1147](https://github.com/forinda/z-ui/issues/1147)): the one node named,
+in view, enabled, at the same place on two looks a frame apart, and on top at its centre. `--timeout ms` (5000 by
+default) says how long; if it never settles, the command says why once and exits. `--timeout 0` looks once: the node
+must be the only one named, in view and enabled, but it isn't checked to stay put or to be on top. So a script no
+longer needs a `wait` before each tap.
 
 Nodes out of view, clipped away or of no size, are passed over: a click there would land on something else. A target
 that names no node, or several, is an error (exit 4) listing what matched and counting those out of view, so a script
@@ -153,11 +171,36 @@ it is written.
 The same server is there for AI tools as MCP: `zui-mcp` with no argument finds the one app running. See
 [For agents: MCP](/how-it-works/debug-server#for-agents-mcp).
 
+## Diagnostics
+
+What zui tells you (an accessibility finding, a style's contrast, a Debug check, a slow frame) is one record with a
+stable code ([#1140](https://github.com/forinda/z-ui/issues/1140)): `ZUI-1001` and on for the audit's rules, 2xxx
+styles and themes, 3xxx Debug checks, 4xxx performance. Each code has a summary, why it matters and the fix. They're
+logged as lines, written as JSON or SARIF for CI (`zui.diagnostic`), and the debug server keeps the last 64
+(`diagnostics`).
+
+Debug builds check what types can't see ([#1141](https://github.com/forinda/z-ui/issues/1141)), each said once with
+its fix: a path's segments on the caller's stack, two nodes built with one id, a builder widget its parent left no
+room.
+
+## zui dev
+
+`zui dev [--step name] <app> [args]` is a development loop on Linux
+([#1149](https://github.com/forinda/z-ui/issues/1149)). It runs `zig build` (or the step named), starts the app,
+and looks at the project's files twice a second. When a `.zig` file changes it builds again: if the build works, the
+app saves its focus and scroll offsets (in `.zui/dev.state` in the project folder; add `.zui/` to `.gitignore`),
+quits and starts again where it was. If the build fails, the running app stays and shows the errors in a bar over
+its window until a build works. Any other file changed builds again too, and the app starts again only when its program changed. A screen or
+styles file (ZON) reloads in place only when the app loads it at run time, through
+[`builder.Live`](/guide/building-screens#screens-as-files) or [`zui.LiveStyles`](/guide/styles-as-data); one
+compiled in with `@import` restarts the app like code.
+
 ## Limits
 
 - Linux and Windows, and only your own apps: the socket is in your runtime directory, mode 0600 (on Windows in
   `%LOCALAPPDATA%\zui`, a folder only you can open).
 - An app running in another pid namespace (a sandbox) is listed while its socket still answers, but its pid there
   may not be the one you see.
+- `zui dev` is Linux only and polls the files rather than watching them.
 - No breakpoints or memory: the server shows what the app draws, logs and hears, and the values it registers, nothing
   else of it.

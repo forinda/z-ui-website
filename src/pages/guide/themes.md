@@ -158,29 +158,28 @@ exempted: only lightness and alpha changed, Catppuccin's hues are kept.
 The thumbs are now nearly opaque: at Catppuccin's 38% no colour reaches 3:1 on the light background. The light text
 pairs keep a margin above 4.5:1 so checkers that round differently agree.
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#697](https://github.com/forinda/z-ui/issues/697)),
-the chosen row is tinted toward the accent, as editors show it, still well above 4.5:1 for its text:
-
-| Preset | Colour | Was → now | Text on it |
-|---|---|---|---|
-| Dark | `selection` | #45475a → #434c68 (a fifth of the way to the accent) | 5.9:1 |
-| Light | `selection` | #ccd0da → #becae1 (15% of the way to the accent) | 4.8:1 |
-
-Popovers (menus, dropdowns, pickers) draw a softer shadow and a quiet 1 px edge in `control_hover`, a step off their
-surface, rather than the 3:1 `border` controls use; under high contrast they keep `border`.
-
 ## Type scale
 
-Planned for [zui v0.7.0](https://github.com/forinda/z-ui/milestone/11) ([#697](https://github.com/forinda/z-ui/issues/697)).
-A theme says how text looks by what it is, so apps don't each invent their page titles. `theme.textStyle(role)` gives
-a role's size, weight and colour:
+A theme says how text looks by what it is, so apps don't each invent their page titles
+([#697](https://github.com/forinda/z-ui/issues/697), eight roles since
+[#1151](https://github.com/forinda/z-ui/issues/1151)). `theme.textStyle(role)` gives a role's size, weight, colour,
+letter spacing and case:
 
 | Role | Size | Weight | Colour |
 |---|---|---|---|
+| `display` | `text_sizes.display` (36) | bold | `text` |
+| `headline` | `text_sizes.headline` (28) | bold | `text` |
 | `title` | `text_sizes.title` (20) | bold | `text` |
+| `subtitle` | `text_sizes.subtitle` (17) | semibold | `text` |
 | `heading` | `text_sizes.heading` (15) | semibold | `text` |
 | `body` | `text_sizes.body` (14) | regular | `text` |
 | `caption` | `text_sizes.caption` (12) | regular | `text_muted` |
+| `overline` | `text_sizes.overline` (11) | semibold, uppercase, +0.08 em | `text_muted` |
+
+An overline is drawn in capitals; its node keeps the text as written, so a screen reader reads the words, not the
+letters. `Theme.tracking = .inter` spaces each size as Inter's own metrics suggest (tighter when large). A label
+also takes `tracking` (in ems), `tabular` (figures of one width, for counters and tables), `features` (OpenType
+features by tag) and the `medium` weight.
 
 A label takes one as its `role`; its own `size`, `weight` or `color` still win:
 
