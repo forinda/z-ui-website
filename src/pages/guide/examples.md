@@ -142,7 +142,8 @@ zig build gallery
 
 A profile card and a media gallery, built with the builder and no drawing code, whose whole look is
 `gallery_styles.zon` ([#1157](https://github.com/forinda/z-ui/issues/1157)). Its pictures, a sound and a video come
-from web addresses; its tests point them at files (the picture above is a test's, one photo in every tile). It
+from web addresses, and its sound plays through `zui.Audio` (none without a sound server: the Listen player says
+"no sound output", the video plays silent); its tests point them at files (the picture above is a test's, one photo in every tile). It
 reads in dark, light and high contrast. It shows:
 
 - media by URL: `picture(.{ .src = "https://..." })` and `mediaPlayer` for the sound and video

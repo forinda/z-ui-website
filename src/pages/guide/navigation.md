@@ -76,8 +76,9 @@ fn page(app: *const App, ui: *Ui, depth: usize) Ui.Node {
 
 It draws a header with the top route's title and a Back button, and slides pages in and out as routes are pushed
 and popped. Back, Alt+Left, Escape and the mouse's back button all pop, but only a route that lets go: while the
-editor has unsaved changes its Back is disabled. Pages under the top keep their widget state. The window closes only
-when every route lets go.
+editor has unsaved changes its Back is disabled. Pages under the top keep their widget state. With `ui.confirm_close = true` ([App setup](/guide/app-setup)) the
+window closes only when every route lets go; left `false` (the default), a close ends the app whatever the routes
+say, unsaved edits and all. The same holds for `navigationSplit`.
 
 ## A sidebar beside the pages
 

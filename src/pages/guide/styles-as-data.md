@@ -96,7 +96,7 @@ A button then has radius 18 unless its own `style_name` says otherwise; its styl
 
 ## Layers, conic paint and group looks
 
-- **`.layers`**: up to 4 paints over the `background`, the first lowest, as CSS's several backgrounds
+- **`.layers`**: up to 4 paints over the `background`, the first lowest: the other way round from CSS's several backgrounds, whose first is on top
   ([#1156](https://github.com/forinda/z-ui/issues/1156)). A tint over the theme's surface, a gradient over that.
 - **`.conic`**: a paint of stops round a centre, from `angle` degrees (0 is up), as CSS's `conic-gradient`. A
   ring's border, a colour wheel.

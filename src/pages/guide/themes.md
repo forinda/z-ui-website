@@ -158,6 +158,8 @@ exempted: only lightness and alpha changed, Catppuccin's hues are kept.
 The thumbs are now nearly opaque: at Catppuccin's 38% no colour reaches 3:1 on the light background. The light text
 pairs keep a margin above 4.5:1 so checkers that round differently agree.
 
+## Type scale
+
 A theme says how text looks by what it is, so apps don't each invent their page titles
 ([#697](https://github.com/forinda/z-ui/issues/697), eight roles since
 [#1151](https://github.com/forinda/z-ui/issues/1151)). `theme.textStyle(role)` gives a role's size, weight, colour,

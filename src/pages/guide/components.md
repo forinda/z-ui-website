@@ -1,6 +1,6 @@
 ---
 title: "Components"
-description: "Split a builder app into components: self-contained pieces with their own state, messages and events, checked at compile time. What Msg and Event are, how a component talks to the app, actions scoped to a component, and keeping a hidden page's state."
+description: "Split a builder app into components, self-contained pieces with their own state, messages and events that the compiler checks."
 group: "Start"
 order: 26
 ---
@@ -108,8 +108,6 @@ chosen). Their shortcuts work
 while the keyboard's focus is inside the component, and the nearest scope wins: Ctrl+S in the editor pane saves the
 note even if the app binds Ctrl+S to something else. A shortcut a component takes doesn't reach the app's own list.
 
-Scoped actions aren't listed in the menu bar or the command palette yet.
-
 ## Keeping a hidden page's state
 
 zui drops a widget's state when a frame doesn't build it. That's right for a dialog that closed, and wrong for a tab
@@ -123,3 +121,8 @@ scope while it's hidden, so a text field's caret and a list's scroll are where t
   component reports the change as an `Event`; the app stores it and hands it down when it mounts the next piece.
 - **In a [`zui.State`](/guide/app-state)**, when something outside the frame loop changes it: a worker thread, a
   timer, a server.
+
+## Limits
+
+- A component's scoped actions aren't listed in the menu bar or the command palette yet.
+- A component's view is built every frame its parent builds; nothing skips one whose state didn't change.

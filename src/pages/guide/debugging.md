@@ -85,7 +85,7 @@ zui -a 12345 shot notes.png
 | `get <name>`, `set <name> <value>` | its [console values](/how-it-works/debug-server#console) |
 | `methods` | its [own methods](/how-it-works/debug-server#app-methods): name, whether it writes, what it does |
 | `call <app.name> [json]` | one of them, its params a JSON object (`{}` when left out); prints its result |
-| `frames` | the last frames' times by phase (build, layout, render, present) and why each was built |
+| `frames` | each frame's times by phase (build, layout, render, present) and why it was built: the last ones, then new ones as they come, until the app goes away (as `logs` and `events`) |
 | `counts [on\|off\|reset]` | how often each builder node was built, skipped, and its time |
 | `overlay <damage\|widgets\|all\|off>` | outlines over the window: what each frame repainted, each widget's region |
 | `profile start`, `profile stop <out.json> [--budget ms]` | a profile as Chrome trace JSON (open it in Perfetto); exits 1 past the budget |
@@ -118,7 +118,8 @@ zui tree | grep "Buy milk"
 
 `tap` and `scroll` wait for their target ([#1147](https://github.com/forinda/z-ui/issues/1147)): the one node named,
 in view, enabled, at the same place on two looks a frame apart, and on top at its centre. `--timeout ms` (5000 by
-default; 0 looks once) says how long; if it never settles, the command says why once and exits. So a script no
+default) says how long; if it never settles, the command says why once and exits. `--timeout 0` looks once: the node
+must be the only one named, in view and enabled, but it isn't checked to stay put or to be on top. So a script no
 longer needs a `wait` before each tap.
 
 Nodes out of view, clipped away or of no size, are passed over: a click there would land on something else. A target
@@ -189,7 +190,10 @@ room.
 and looks at the project's files twice a second. When a `.zig` file changes it builds again: if the build works, the
 app saves its focus and scroll offsets (in `.zui/dev.state` in the project folder; add `.zui/` to `.gitignore`),
 quits and starts again where it was. If the build fails, the running app stays and shows the errors in a bar over
-its window until a build works. A change to a screen or styles file (ZON) reloads in place without a restart.
+its window until a build works. Any other file changed builds again too, and the app starts again only when its program changed. A screen or
+styles file (ZON) reloads in place only when the app loads it at run time, through
+[`builder.Live`](/guide/building-screens#screens-as-files) or [`zui.LiveStyles`](/guide/styles-as-data); one
+compiled in with `@import` restarts the app like code.
 
 ## Limits
 

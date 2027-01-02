@@ -110,14 +110,16 @@ ui.mediaPlayer(.{ .src = "https://example.org/talk.webm" }, .player).set(.label,
 the frame's thread (at most 6 at once, the rest queued), tried again twice when a failure may pass, then decoded
 like any asset: loading, then ready, or failed with the reason in words ("not found (404)", "can't reach the
 server"). Set `ui.assets.cache_dir` and what was fetched is kept there: the next launch shows the kept copy at once
-and asks the server whether it changed (`If-None-Match`, `If-Modified-Since`), offline too. For URLs that come from
-content the user opened (a document's images), `addUrl(name, url, .{ .public_only = true })` refuses hosts on the
-local network. Logs never show a URL's user, password, query or fragment.
+and asks the server whether it changed (`If-None-Match`, `If-Modified-Since`), offline too. A URL named in a frame this way is
+`public_only`: hosts on the local network, `127.0.0.1` and `localhost` included, are refused, as a URL may come from
+content the user opened (a document's images). For a server you trust there (a local dev server), register it first
+with `ui.assets.addUrl(name, url, .{})` and name it by `name`. Logs never show a URL's user, password, query or fragment.
 
 `widgets.mediaPlayer` ([#1131](https://github.com/forinda/z-ui/issues/1131),
 [#1132](https://github.com/forinda/z-ui/issues/1132)) plays whatever the asset turned out to be: a video in the
 video player (with its sound), a sound in the audio player. Its state is the app's `?zui.widgets.MediaPlayer`, made
-with `App.gpa`. A whole file is downloaded before it plays.
+with `App.gpa`. It plays sound through the app's `audio: ?*zui.Audio` field, a started `zui.Audio`
+([Sound](/guide/sound)); without one a sound can't play and a video plays silent. A whole file is downloaded before it plays.
 
 ## A user's file
 
