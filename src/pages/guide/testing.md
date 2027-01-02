@@ -64,9 +64,11 @@ try ui.run(std.testing.io, &w2, &app, App.build);
 ```
 
 - **A query** is any of `role`, `label`, `label_contains`, `name`, `description` and `state` (`.{ .focused = true }`:
-  each state given must be set). `name` is the whole name a screen reader reads: the label, the label of the node
-  it's `labelled_by`, or, for a table cell, a row, a list item or a button built from other widgets, the words
-  described inside it. So `.{ .role = .gridcell, .name = "notes.txt" }` finds the cell whose label sits on a child.
+  each state given must be set). `name` is the whole name `zui.testing` works out for a node: its label, the label of
+  the node it's `labelled_by`, or, for a role named by its contents (a table cell, a row, a column header, a list or
+  tree item, a button, a check, a radio, a toggle button, a tab, a menu item, a link, a heading, a tooltip) built
+  from other widgets, the words described inside it. A name built from contents is cut at 256 bytes, on a
+  character. It isn't yet what a screen reader hears: AT-SPI and UI Automation still send the label alone. So `.{ .role = .gridcell, .name = "notes.txt" }` finds the cell whose label sits on a child.
 - **`one`** wants exactly one match. None or several fail, printing what was looked for and the whole tree, so the
   failure says what was there instead. **`all`** gives every match in order, and **`within(node)`** looks only
   among a node's descendants (the fields of a group, the rows of a list).
