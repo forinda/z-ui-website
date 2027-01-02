@@ -72,7 +72,7 @@ zui -a 12345 shot notes.png
 | `shot [-w id] <out.png>` | a screenshot |
 | `wait` | until the app has handled everything and drawn its last frame |
 | `tap [-w id] <target>` | a click at the target's centre |
-| `scroll [-w id] <target> <dy> [dx]` | the pointer over the target, then a scroll by pixels |
+| `scroll [-w id] [-m ctrl+shift] <target> <dy> [dx]` | the pointer over the target, then a scroll by pixels, `-m` the modifiers held (Ctrl+wheel zoom) |
 | `type [-w id] <text>` | text, as if typed |
 | `key [-w id] <ctrl+shift+s>` | a key with its modifiers, typing nothing |
 | `logs [-l level] [-s scope,...]` | its log, then each new line as it comes |
