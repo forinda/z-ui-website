@@ -63,8 +63,12 @@ zui.testing.press(&w2, .enter, .{});
 try ui.run(std.testing.io, &w2, &app, App.build);
 ```
 
-- **A query** is any of `role`, `label`, `label_contains`, `description` and `state` (`.{ .focused = true }`: each
-  state given must be set).
+- **A query** is any of `role`, `label`, `label_contains`, `name`, `description` and `state` (`.{ .focused = true }`:
+  each state given must be set). `name` is the whole name `zui.testing` works out for a node: its label, the label of
+  the node it's `labelled_by`, or, for a role named by its contents (a table cell, a row, a column header, a list or
+  tree item, a button, a check, a radio, a toggle button, a tab, a menu item, a link, a heading, a tooltip) built
+  from other widgets, the words described inside it. A name built from contents is cut at 256 bytes, on a
+  character. It isn't yet what a screen reader hears: AT-SPI and UI Automation still send the label alone. So `.{ .role = .gridcell, .name = "notes.txt" }` finds the cell whose label sits on a child.
 - **`one`** wants exactly one match. None or several fail, printing what was looked for and the whole tree, so the
   failure says what was there instead. **`all`** gives every match in order, and **`within(node)`** looks only
   among a node's descendants (the fields of a group, the rows of a list).
@@ -135,7 +139,8 @@ try findings.expectAccessible(.{});
 
 | Rule | WCAG 2.2 | Finds |
 |---|---|---|
-| `name` | 4.1.2 | a button, field, link or other interactive widget with no label |
+| `name` | 4.1.2 | a button, field, link or other interactive widget, or a list item, row or table cell, with no name: no label, and for those named by their contents nothing described inside them (the advice then is to describe what it holds) |
+| `heading` | 2.4.6 | a heading with no words, its own or inside it |
 | `target_size` | 2.5.8 | an enabled control under 24 × 24 logical pixels (links in text excepted) |
 | `contrast` | 1.4.3 | text under 4.5:1 (3:1 when large) against the pixels drawn behind it; a disabled control's text excepted, and text under an open modal dialog (inactive) |
 | `focus_order` | 2.4.3 | Tab going back up within a column |
