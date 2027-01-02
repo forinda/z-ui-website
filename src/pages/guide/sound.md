@@ -442,7 +442,8 @@ Seeking doesn't read the file from the start. It halves its way to the page 80 m
 ([RFC 7845 §4.6](https://www.rfc-editor.org/rfc/rfc7845#section-4.6)), decodes from there, and drops what comes
 before the time. A chained file, where each song is a stream of its own (an internet radio recording), plays on from
 one to the next. Each song's `OpusTags` are in `stream.tags` (`tags.get("TITLE")`), and `stream.chain` counts the
-songs. The decoding runs up to 2 seconds ahead of what's heard, so `streamed.chain()`, `position()` and `length()`
+songs. Both belong to the decoding: while a task decodes (`useIo`), they change on its thread and aren't safe to read
+from the frame, and they may already be the next song's. The decoding runs up to 2 seconds ahead of what's heard, so `streamed.chain()`, `position()` and `length()`
 are the song being heard, and a seek goes into that song, even when the decoding has reached the next one.
 `stream.seekIn(chain, frame)` goes back to an earlier song.
 
@@ -487,16 +488,16 @@ calls wait too.
 - No recording, no shared memory with the server, no TCP servers.
 - Linear resampling, no filter.
 - WAV, Opus, FLAC, MP3, Vorbis and AAC-LC only. A file is decoded whole, except an Ogg Opus file played through
-  `zui.Streamed`, which plays at normal speed and whose `stream.tags` are those of the song being decoded (up to 2
-seconds ahead); a FLAC stream's MD5 isn't
+  `zui.Streamed`, which plays at normal speed; its `stream.tags` are the decoding's, not the song heard (up to 2
+  seconds ahead), and no call gives the heard song's tags yet. A FLAC stream's MD5 isn't
   checked. Vorbis streams using floor 0 (none written since libvorbis 1.0) are refused. HE-AAC plays its AAC core
   alone (half the rate, no high band); Main, LTP and other AAC object types, 960-sample frames, and streams
   laid out by a program config element are refused.
 - A sound of more than two channels plays its first two channels. For Opus those are front left and front
   centre with 3, 5, 6, 7 or 8 channels, and front left and right with 4
   ([RFC 7845](https://www.rfc-editor.org/rfc/rfc7845), section 5.1.1.2).
-- A video's sound isn't played with it yet ([#993](https://github.com/forinda/z-ui/issues/993)).
-- Opus and FLAC: of a chained Ogg file, the first stream only. In an MP4 file an edit list's trim isn't read: the end is the
+- Opus and FLAC decoded whole (`media.load`): of a chained Ogg file, the first stream only; `zui.Streamed` plays a
+  chained Ogg Opus file through. In an MP4 file an edit list's trim isn't read: the end is the
   movie's duration. A lost packet of speech (SILK) is filled in exactly as RFC 6716's own decoder fills it in. For
   music (CELT), that decoder repeats the last pitch for the first five lost frames and fills in noise after them;
   zui always fills in noise shaped like what came before, which sounds rougher on short losses.

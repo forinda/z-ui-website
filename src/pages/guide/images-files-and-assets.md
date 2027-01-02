@@ -353,6 +353,7 @@ first), so a file of any size costs the same memory. Read end to end, a 3 GiB fi
 const file = try zui.media.source.File.open(gpa, io, std.Io.Dir.cwd(), path, .{ .budget = 8 << 20 });
 defer file.close();
 var media = try zui.media.loadSource(gpa, .{ .file = file }, .{}); // read whole within max_bytes
+defer media.deinit(gpa);
 ```
 
 A file is opened only if it's a regular file, so a FIFO never makes it wait. Its length is its size when opened. If
