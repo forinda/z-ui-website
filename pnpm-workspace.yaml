@@ -1,5 +1,5 @@
 minimumReleaseAgeExclude:
-  - '@clarusjs/content@0.19.1'
-  - '@clarusjs/theme-docs@0.20.0'
-  - clarusjs@0.44.0
-  - '@clarusjs/prettier-plugin@0.4.2'
+  - '@clarusjs/content@0.19.5'
+  - '@clarusjs/theme-docs@0.22.1'
+  - clarusjs@0.47.0
+  - '@clarusjs/prettier-plugin@0.4.3'
