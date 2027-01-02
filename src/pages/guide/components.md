@@ -63,7 +63,7 @@ of `update` is caught, not silently ignored.
 
 ## Mounting it
 
-The app keeps the component's state as a field and mounts it by pointer, with the tag its events arrive under:
+The app keeps the component's state as a field and mounts it by that field's name:
 
 ```zig
 pub const App = struct {
@@ -81,23 +81,21 @@ pub const App = struct {
         }
     }
 
-    fn screen(app: *const App, ui: *Ui) void {
-        const a: *App = @constCast(app);
+    fn screen(_: *const App, ui: *Ui) void {
         _ = ui.root().mount(.{ui.row().set(.height, .grow).mount(.{
-            ui.component(&a.sidebar, .sidebar).set(.width, .fixed(180)),
-            ui.component(&a.list, .list).set(.width, .fixed(240)),
+            ui.component(.sidebar).set(.width, .fixed(180)),
+            ui.component(.list).set(.width, .fixed(240)),
         })});
     }
 };
 ```
 
-`screen` gets the app as `*const App`: it reads the app but doesn't change it. A component's `update` does change its
-state, so `ui.component` takes a mutable pointer to the field that holds it; `@constCast(app)` gives the app back
-as `*App` to take that pointer from (`&a.sidebar`). The builder calls the component's `update` after the frame's
-widgets, as it does the app's, never while `screen` runs.
+`ui.component(.sidebar)` names the field `sidebar`: the builder finds the component's state there and, for its
+events, the `App.Msg` variant of the same name. `screen` gets the app as `*const App` and doesn't change it; the
+builder calls the component's `update` after the frame's widgets, as it does the app's, never while `screen` runs.
 
-The app's `Msg` needs a variant named by the tag, carrying that component's `Event`; a component whose `Event` is
-`void` mounts with `.none`. A component grows unless it's sized, is a `group` node named by its `name`, and keeps its
+The app's `Msg` needs a variant named as the field, carrying that component's `Event`; a component whose `Event` is
+`void` needs none. A field that isn't a component is a compile error naming it. A component grows unless it's sized, is a `group` node named by its `name`, and keeps its
 widgets' state under its own path. Its messages reach its `update` in the order of the input behind them, and the
 events that come back reach the app at the same point in that order. The `notes` example is a sidebar, a list and a
 detail pane built this way.

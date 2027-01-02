@@ -116,7 +116,7 @@ pub const App = struct {
             1 => "Clicked once.",
             else => ui.fmt("Clicked {d} times.", .{app.clicks}),
         };
-        _ = ui.root().set(.padding, .all(.xl)).set(.gap, .xl).mount(.{
+        _ = ui.root().set(.padding, .all(.xl)).set(.gap, .xl).set(.cross_align, .start).mount(.{
             ui.label(text).set(.role, .title),
             ui.button("Click me").set(.kind, .primary).on(.click, .clicked),
         });
@@ -159,7 +159,8 @@ What the code does:
   `zui.builder.render` lays them out and builds each widget at its place.
 - **Messages.** `.on(.click, .clicked)` sends `.clicked` to `update` when the button is clicked. `update` runs once
   per message, after the frame's widgets, in the order of the input behind them.
-- **Layout.** The root is a column with padding and a gap between its children, each as big as its content. Sizes
+- **Layout.** The root is a column with padding and a gap between its children. A column stretches its children across
+  by default; `.cross_align = .start` keeps each as big as its content. Sizes
   are logical pixels and spacing a theme step (`.xl`); `render` multiplies them by the window's scale (2 on a HiDPI
   screen). Rows, columns, grids and sizes that grow are in [Building screens](/guide/building-screens).
 - **Text.** Text is borrowed until the frame is built: literals and your app's data live long enough, and `ui.fmt`

@@ -295,7 +295,7 @@ exactly. The keys are the props `.set` takes, by the same names. Here is `hello`
 
 ```zig
 // hello.zon
-.{ .column = .{ .padding = .xl, .gap = .xl, .children = .{
+.{ .column = .{ .padding = .xl, .gap = .xl, .cross_align = .start, .children = .{
     .{ .slot = .text },
     .{ .button = .{ .text = "Click me", .kind = .primary, .on_click = .clicked } },
 } } }
